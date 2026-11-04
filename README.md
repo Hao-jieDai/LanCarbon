@@ -13,7 +13,11 @@
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
 
-### What's new in 2.5.4
+### What's new in 2.5.5
+
+**Device sync** connects two running Windows installations on a reachable local network. Open **Devices**, create a private invitation on the computer, pair the other device, then select **Sync now** on either device to exchange personal Notes, Books, Library files, attachments and annotations.
+
+### Earlier updates in 2.5.4
 
 This update adds writing tabs and a shared right sidebar for page chat and reading annotations.
 
@@ -27,7 +31,7 @@ Your personal Notes, Books, annotations, model settings and chat history are ret
 
 ### Download and get started
 
-Download **LanCarbon-2.5.4-x64-Setup.exe** from its Release when available. Until this update is published, the latest-release link points to the currently published version. GitHub's Source code archives are for developers, not the Windows installer.
+Download **LanCarbon-2.5.5-x64-Setup.exe** from its Release when available. Until this update is published, the latest-release link points to the currently published version. GitHub's Source code archives are for developers, not the Windows installer.
 
 The installer is not digitally signed; Windows may show an Unknown publisher or SmartScreen notice. Close LanCarbon before upgrading; the installer reuses the existing installation location. Keep a data backup and a working installer for recovery.
 
@@ -64,6 +68,10 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
 
+### 2.5.5 的主要更新
+
+**局域网设备同步**：在电脑的 **Devices** 创建邀请并在另一端配对。两端打开并连通后，任一端点击 **Sync now** 即可双向同步 Notes、Books、Library、附件与阅读批注。
+
 ### 2.5.4 的主要更新
 
 本次更新增加多标签写作，以及用于随页聊天和阅读批注的统一右侧栏。
@@ -78,7 +86,7 @@ LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Wi
 
 ### 下载与开始使用
 
-本版本发布后，请从对应 Release 下载 **LanCarbon-2.5.4-x64-Setup.exe**。发布前，最新版本链接仍指向当前已公开版本。GitHub 的 Source code 压缩包面向开发者，不是 Windows 安装程序。
+本版本发布后，请从对应 Release 下载 **LanCarbon-2.5.5-x64-Setup.exe**。发布前，最新版本链接仍指向当前已公开版本。GitHub 的 Source code 压缩包面向开发者，不是 Windows 安装程序。
 
 安装包尚未进行数字签名，Windows 可能显示“未知发布者”或 SmartScreen 提醒。升级前关闭 LanCarbon；安装程序沿用原有安装位置。请保留数据备份和可用安装包以便恢复。
 

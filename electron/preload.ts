@@ -2,6 +2,12 @@ import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { NotesDesktopApi } from "../src/shared/types";
 
 const api: NotesDesktopApi = {
+  deviceSync: {
+    action: (action, invite) => ipcRenderer.invoke("device-sync:action", action, invite),
+    onPrepare: fn => { const cb=(_:unknown,id:string)=>fn(id); ipcRenderer.on("device-sync:prepare",cb); return ()=>ipcRenderer.off("device-sync:prepare",cb); },
+    ready: (id,error)=>ipcRenderer.send("device-sync:ready",id,error),
+    onFinish: fn=>{ const cb=()=>fn(); ipcRenderer.on("device-sync:finish",cb);return ()=>ipcRenderer.off("device-sync:finish",cb); }
+  },
   retrieval: {
     models: (role, mode, providerId) => ipcRenderer.invoke("retrieval:models", role, mode, providerId),
     settings: () => ipcRenderer.invoke("retrieval:settings"),

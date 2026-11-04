@@ -3,6 +3,8 @@ import { app, BrowserWindow, dialog, ipcMain, net, screen, shell, safeStorage } 
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import { mkdirSync } from "node:fs";
+import { DeviceSyncPeer } from "./device-sync-peer";
+import { recoverSync } from "./device-sync-data";
 import { randomUUID } from "node:crypto";
 import { AssetStore, type ResolveConflict } from "./assets";
 import { LibraryStore, LibraryNameConflict } from "./library";
@@ -183,6 +185,7 @@ app.whenReady().then(async () => {
   };
   dataLocationManager = new DataLocationManager(configurationDirectory, directories.data, directories.data);
   dataDirectory = await dataLocationManager.resolve();
+  await recoverSync({data:dataDirectory,library:directories.library});
   await prepareResearchDirectories(directories.root, dataDirectory);
   const managedAssetDirectory = path.join(directories.library, "assets");
   await migrateAssetsToLibrary(dataDirectory, directories.library);
@@ -341,8 +344,38 @@ app.whenReady().then(async () => {
   const libraryChanged = () => { mainWindow?.webContents.send("library:changed"); knowledgeStores.get(dataDirectory)?.requestRefresh(); };
   const syncEdits = async () => { const disk = await libraryStore().synchronize(); const edited = await edits().sync(); const result = { changed: disk.changed || edited.changed, errors: [...disk.errors, ...edited.errors] }; if (result.changed) libraryChanged(); return result; };
   flushExternal = async () => { await noteExports; await syncEdits(); await shutdownKnowledge(); await reader().flush(); await epub().flush(); await balances().flush(); };
+  let pendingFlush: {id:string;done:(error?:string)=>void}|undefined;
+  ipcMain.on("device-sync:ready",(event,id,error)=>{
+    if(event.sender===mainWindow?.webContents && pendingFlush?.id===id) pendingFlush?.done(error);
+  });
+  const devicePeer = new DeviceSyncPeer(configurationDirectory,{
+    location:()=>({roots:{data:dataDirectory,library:directories.library,systemAssets:systemAssetIds},store}),
+    encrypt:secretCodec.encrypt, decrypt:secretCodec.decrypt,
+    flush:()=>new Promise<void>((resolve,reject)=>{
+      const window=mainWindow;if(!window || window.isDestroyed()){reject(Error("Open LanCarbon before syncing."));return;}
+      const id=randomUUID();
+      const timer=setTimeout(()=>pendingFlush?.done("The editor was not ready to sync."),15000);
+      pendingFlush={id,done:error=>{clearTimeout(timer);pendingFlush=undefined;if(error)reject(Error(error));else resolve();}};
+      window.webContents.send("device-sync:prepare",id);
+    }),
+    settle:async()=>{await noteExports;const report=await syncEdits();if(report.errors.length)throw Error(report.errors.join("\n"));},
+    finished:()=>{mainWindow?.webContents.send("device-sync:finish");libraryChanged();}
+  });
+  ipcMain.handle("device-sync:action",async(event,name,invite)=>{
+    if(event.sender!==mainWindow?.webContents)return {ok:false,error:"Workspace unavailable."};
+    try{
+      if(name==="host")await devicePeer.host();
+      else if(name==="join")await devicePeer.join(invite);
+      else if(name==="forget")await devicePeer.forget();
+      else if(name==="sync")await devicePeer.sync();
+      else if(name!=="status")throw Error("Unknown sync action.");
+      return {ok:true,status:devicePeer.status()};
+    } catch(e){return {ok:false,error:e instanceof Error?e.message:String(e)};}
+  });
+  await devicePeer.restore();
+  app.once("will-quit",()=>devicePeer.close());
   let scanningExternal = false;
-  externalTimer = setInterval(() => { if (scanningExternal) return; scanningExternal = true; void syncEdits().catch(() => undefined).finally(() => { scanningExternal = false; }); }, 3000);
+  externalTimer = setInterval(() => { if (scanningExternal || devicePeer.status().busy) return; scanningExternal = true; void syncEdits().catch(() => undefined).finally(() => { scanningExternal = false; }); }, 3000);
   externalTimer.unref();
   const knowledgeTimer = setInterval(() => knowledgeStores.get(dataDirectory)?.requestRefresh(), 5000); knowledgeTimer.unref();
   if (await fs.stat(path.join(dataDirectory, "Research/Knowledge/scope.json")).catch(() => null)) void knowledge().inspect().catch(() => undefined);
