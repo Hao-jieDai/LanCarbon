@@ -1,6 +1,6 @@
 # RAG 当前状态
 
-2026-11-07 补充：独立鸿蒙验证工程仅保留翻译专用 HTTPS 接口，不包含 Chat/RAG/OCR，不改变 Windows 的模型配置或本文件所述 RAG 路径。326 项离线回归通过；没有真实 API 调用。鸿蒙 SDK 编译已通过并生成未签名 HAP，签名和真机验证尚未完成，见 `docs/harmony-validation.md`。
+2026-11-07 补充：独立鸿蒙验证工程仅保留翻译专用 HTTPS 接口，不包含 Chat/RAG/OCR，不改变 Windows 的模型配置或本文件所述 RAG 路径。326 项离线回归通过；没有真实 API 调用。鸿蒙 SDK 编译、设备签名、USB 安装与基础启动通过，完整真机功能验收仍在进行，见 `docs/harmony-validation.md`。
 
 更新于 2026-10-29。本文只保留当前交付、验证边界和下一步，不累加旧版本日志。修改方法与代码入口见 [RAG 维护指南](rag-update-guide.md)，整体产品和后续阶段见 [项目接手说明](project-handoff.md)。历史状态从 Git 查询，不能继承旧预算或安装指令。
 
