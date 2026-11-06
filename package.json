@@ -6,6 +6,8 @@
   "author": "LanCarbon",
   "license": "MIT",
   "scripts": {
+    "prepare:harmony": "node scripts/prepare-harmony.cjs",
+    "dev:tablet": "vite --config vite.tablet.config.ts --host 127.0.0.1",
     "dev": "node scripts/prepare-pdf.cjs && node scripts/prepare-ocr.cjs && concurrently -k \"vite --host 127.0.0.1\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.electron.json",
     "build": "node scripts/prepare-pdf.cjs && node scripts/prepare-ocr.cjs && npm run typecheck && vite build && tsc -p tsconfig.electron.json",

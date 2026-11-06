@@ -6,6 +6,14 @@
 
 ## 2026-11-05 · 2.5.5 局域网同步（双机验收版）
 
+### 2026-11-06 · 原生鸿蒙验证工程接手补充
+
+用户授权为华为 MatePad Edge 14.2 制作独立真机验证版，保留 Notes/Books、Library/附件、PDF/EPUB、同步和翻译，去掉其他 AI 功能及 Build/Publish。当前 Windows 源码及实际安装为 2.5.5（下文“日常安装仍为 2.5.4”是旧快照）。平板不在用户身边，确认未来可以 USB 连接，系统准确版本待读取。
+
+已添加 `harmony/` ArkTS/ArkWeb 工程、`src/tablet/` 独立前端、IndexedDB 原子元数据存储/附件指纹、翻译专用原生接口、Windows 现有同步协议的平板 guest，以及 `scripts/harmony-sync-bridge.cjs` 验证桥接。桥接以证书验证 TLS + 独立令牌接入，再转接现有 PSK TLS；不改变 Windows 同步或日常数据。前端构建、TypeScript 检查、2 项真实协议/数据检查、4 项 Windows Edge 隔离场景与 326 项离线 RAG 通过。翻译是模拟接口，真实调用 0。
+
+**未完成：本机尚无 DevEco Studio/鸿蒙 SDK、开发者签名和连接真机，因此尚未完成 ArkTS 编译，也没有 HAP。** 不得将 Web 构建或浏览器通过描述成鸿蒙验收完成。已告知用户正确下载入口为 `https://developer.huawei.com/consumer/cn/deveco-studio/`（旧 download 页面用户反馈不存在）。拿到工具安装路径后继续 SDK 编译、修复原生接口、签名、安装和真实设备验收。具体命令、验收表、前端限制和签名资料保护见 [鸿蒙验证说明](harmony-validation.md)。不擅自发布或覆盖日常安装；首次同步用隔离测试工作区，不动用户电脑/虚拟机已有配对。桥接端口 45838 不自动新增防火墙规则。
+
 桌面包新增 **Devices** 配对和 **Sync now** 双向同步。电脑监听 TCP 45837，另一台 Windows 主动连接。使用 TLS 预共享密钥；邀请含配对凭据，保存在 Windows 加密配置中。作用域限个人 Notes、Books、Library、受管理附件及批注。先刷新双方编辑器，再按记录比较上次共同状态，按内容指纹校验文件，仅传缺少的附件。冲突的 Note 内容保留副本，其他记录有冲突时需处理后重试。提交中断可用本地事务日志恢复。双方提交成功后才记录新的共同状态；连接中断时需重试。
 
 入口为 electron/device-sync-peer.ts、electron/device-sync-data.ts、src/components/DeviceSync.tsx 和两端编辑器保存/刷新 IPC。运行 npm test 和打包程序的 tests/e2e/device-sync.spec.ts。tests/device-sync.test.ts 覆盖真实 TCP 中断与重传、只改批注时的传输量、冲突和删除。电脑与华为平板 Windows 虚拟机之间的实际网络、首次配对与大资料库表现需用户验收，详见 [双机步骤](device-sync-acceptance.md)。本轮是 2.5.5 Windows x64 安装包交付，原生平板版、云端中转及对外发布未启动。

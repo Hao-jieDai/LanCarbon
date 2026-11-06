@@ -20,3 +20,20 @@ src/generated/
 __pycache__/
 *.pyc
 build/generated-nsis/
+
+# HarmonyOS generated files and private device signing material
+dist-tablet/
+harmony/.idea/
+harmony/.hvigor/
+harmony/oh_modules/
+harmony/**/oh_modules/
+harmony/**/build/
+harmony/local.properties
+harmony/entry/src/main/resources/rawfile/web/
+harmony/*.p12
+harmony/*.p7b
+harmony/*.cer
+harmony/*signing*.json*
+harmony/**/*.p12
+harmony/**/*.p7b
+harmony/**/*.cer

@@ -17,11 +17,15 @@ export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 Use **Devices** on the computer to create a private invitation. Pair the second Windows device, keep both apps open on a reachable local network, and choose **Sync now** on either device. Personal Notes, Books, Library files, attachments and reading annotations are exchanged. Conflicting Note edits retain a copy. Other conflicting records are reported for review. Chats and service credentials stay on each device.
 
+A separate HarmonyOS validation project is under development for MatePad Edge, retaining writing, reading, sync and translation. Native compilation, signing and device acceptance are still pending; no installable HarmonyOS package is included in this Windows build.
+
 ---
 
 ## 主要更新
 
-在电脑侧栏点击 **Devices** 创建配对邀请，在另一台 Windows 设备中输入。两端打开软件并连通后，任意一端点击 **Sync now** 即可双向同步个人笔记、书籍、资料库文件、附件与阅读批注。双方改动同一篇笔记时保留冲突副本；其他同一条记录的冲突会提示处理。聊天与服务账号凭据保存在各自设备。`;
+在电脑侧栏点击 **Devices** 创建配对邀请，在另一台 Windows 设备中输入。两端打开软件并连通后，任意一端点击 **Sync now** 即可双向同步个人笔记、书籍、资料库文件、附件与阅读批注。双方改动同一篇笔记时保留冲突副本；其他同一条记录的冲突会提示处理。聊天与服务账号凭据保存在各自设备。
+
+面向 MatePad Edge 的独立鸿蒙验证工程正在开发，保留写作、阅读、同步和翻译。鸿蒙编译、签名及真机验收尚未完成；此 Windows 版本不包含可安装的鸿蒙程序。`;
 
 export function makeId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

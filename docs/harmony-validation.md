@@ -1,0 +1,99 @@
+# MatePad Edge 鸿蒙验证工程与真机验收
+
+更新：2026-11-06。目标设备：华为 MatePad Edge 14.2，键盘操作。用户暂时无法提供实际系统版本。官网产品规格列出 HarmonyOS 5.1；这不代表用户设备当前的补丁版本。连接真机后以设备报告为准。
+
+## 当前交付状态
+
+**这是待鸿蒙 SDK 编译的验证工程，不是已经验证可安装的 HAP。** 本机暂未安装 DevEco Studio/鸿蒙 SDK，也未连接用户平板或配置华为签名。前端生产构建和 Windows 上的隔离测试通过，不构成 ArkTS 编译、ArkWeb 或鸿蒙真机通过。
+
+- 独立入口：`tablet.html`、`src/tablet/`；鸿蒙外壳：`harmony/`。应用包名 `cn.lancarbon.tabletvalidation`，显示名“LanCarbon 验证版”，与虚拟机里的 Windows 程序独立。
+- Notes、Book 根级页面、写作标签、CodeMirror 中文输入、MyST 预览、图片/附件、PDF/EPUB 导入阅读、批注列表/导出 Note、选文与连续翻译的验证界面已实现。
+- 本地持久化使用 ArkWeb IndexedDB；元数据原子提交，附件按 SHA-256 校验后保存。真实设备的存储配额、休眠/强制关闭持久性仍须验收。
+- 不提供 AI Chat、RAG、OCR、Build、Publish。翻译使用独立 HTTPS OpenAI-compatible 接口，只有点击“翻译”才调用；API Key 仅在本次进程内保留，不保存、不同步。
+- 同步使用现有 Windows 协议及合并规则，临时电脑桥接进程将证书验证 TLS 连接转接到现有 PSK TLS 连接。桥接不读资料库、不自行合并，也不关闭证书校验。邀请文件绑定桥接证书并携带随机访问令牌，应私下传递。
+- Windows 2.5.5 程序、日常数据、配对状态和防火墙均未被本轮修改或安装覆盖。没有发布 Tag/Release。
+
+## 电脑安装开发工具
+
+1. 在 Windows 电脑访问 [DevEco Studio 官网](https://developer.huawei.com/consumer/cn/deveco-studio/) 或 [资源下载页](https://developer.huawei.com/consumer/cn/deveco-studio/resources/)，下载 Windows 稳定版。旧的 `/consumer/cn/download/` 链接在用户处失效，不再使用。
+2. 安装并完成首次启动，确认包含 HarmonyOS SDK、Node.js、Hvigor、ohpm。使用用户本人的华为开发者账号登录；账号验证和设备授权由用户本人完成。
+3. 将实际安装路径告诉开发者。可运行 `scripts/check-harmony-tools.ps1 "实际 DevEco 安装目录"` 检查工具及连接设备。脚本只读，不更改全局环境变量。
+4. 在项目根目录运行 `npm run prepare:harmony`。这会重新生成 `harmony/entry/src/main/resources/rawfile/web/`，不会生成 HAP，也不会读日常笔记。
+5. 在 DevEco Studio 选择 **Open**，打开本项目的 **harmony** 文件夹。工程当前声明兼容 API 12；必须用实际安装的 SDK 完成 Sync / Build，核对 SDK 版本、ArkTS API 类型、资源路径和原生接口，修正后重新执行前端回归。不要把 IDE 打开成功当作编译成功。
+
+## 平板连接、签名和安装
+
+以下是工具链就绪后的操作流程，当前尚未执行：
+
+1. 平板“设置”搜索“软件版本”，连续点击软件版本七次，按提示开启开发者模式并重启；随后在“设置 → 系统 → 开发者选项”开启 USB 调试。界面以实际系统为准。
+2. 用支持数据传输的 USB 线连接电脑，保持平板解锁，确认由本机发起的调试连接授权。`hdc list targets` 应显示该平板。
+3. DevEco Studio 的 **Project Structure → Project → Signing Configs** 中启用 **Automatically generate signature**，登录本人账号，将调试签名关联到这台平板。
+4. 选择 `entry` 和连接的真实设备，先 Build，再 Run。成功后平板出现 **LanCarbon 验证版**。首次应由开发者核对日志和界面，而不是把未经编译的工程交给用户自行排错。
+5. 签名配置、证书、profile、私钥及账号资料只保留在本机。特别注意 DevEco 可能改写 `build-profile.json5` 中的 signingConfigs，不得提交这些本机配置。
+6. 以后升级验证版要保留相同包名和签名，使用覆盖安装。不要先卸载，不要清除应用数据，否则本地笔记和附件会删除。调试签名到期时需重新签名；验证包不是可任意分发的正式商店安装包。
+
+## 首次同步：先用隔离测试资料
+
+鸿蒙端的临时同步适配需要 Windows 端作为邀请方。Windows 程序里现有的另一台设备配对不会自动变成鸿蒙配对；一组配对只连接一个对端。**第一次先启动独立的测试工作区，避免改变日常电脑/虚拟机之间的配对或同步日常资料。** 正式接入个人资料前需要备份并另行确认验收结果。
+
+1. 两端连接可互通的网络。沿用已验证的“电脑连接校园网，电脑开移动热点，平板连电脑热点”路径。原生版不会消除校园无线网络的客户端隔离。
+2. Windows 测试实例打开 **Devices**，作为邀请方生成 LC1 邀请。把这台电脑实际 Wi-Fi/热点地址对应的完整邀请保存为本机私有文本文件，例如已忽略目录 `acceptance/harmony-pairing/windows-invitation.txt`；不要把邀请码写在命令参数、Git 或公开截图中。
+3. 在项目根目录运行：
+
+   ```powershell
+   node scripts/harmony-sync-bridge.cjs --invite-file acceptance/harmony-pairing/windows-invitation.txt --address 192.168.137.1
+   ```
+
+   地址应替换为实际电脑热点地址。脚本需要 Node.js 和 OpenSSL；若 OpenSSL 不在 PATH，用 `--openssl "实际 openssl.exe 路径"` 指定。它仅监听指定本机地址的 TCP 45838；原有 LanCarbon 端口仍是 45837。脚本不自动改防火墙；若系统阻止新的桥接程序入站，必须单独核查并获得用户对限定规则的授权。
+
+4. 保持桥接窗口打开。私下把生成的 `acceptance/harmony-pairing/tablet-invitation.json` 文件传到平板。
+5. 鸿蒙验证版打开 **Devices / Sync → 导入邀请文件 → 连接**。出现 Connected 后，点击任一端 **Sync now**，等两边结束再编辑。
+6. 先从电脑传一篇含图片的 Note、一个 Book、一个 PDF/EPUB 和批注；再在平板修改、反向同步，检查附件及批注。
+7. 桥接窗口关闭后邀请失效，下次启动桥接要重新导入新的邀请。验证版暂不持久保存配对凭据、不自动重连。连接断开时已保存内容保留，重新连接后手动同步。
+
+桥接是验证阶段的工具，并非最终用户的一键配对体验。后续应在原生端通过真机验证后，将兼容传输整合进 Windows 应用，再移除额外窗口。
+
+## 验收顺序
+
+| 项目 | 操作 | 通过标准 |
+| --- | --- | --- |
+| 离线写作 | 新建中文 Note、Book 和页面，输入、撤销、切标签、保存，退出后重开 | 标题、正文、结构完整；中文输入法没有丢字 |
+| 附件 | 插入一张图片和普通附件，Preview，再重开 | 图片可显示；附件内容完整留在本地 |
+| PDF | 导入有文字层的 PDF，调整窗口宽度，选字、高亮、批注、导出 Note | 选区对齐；页码和摘录正确；原 PDF 不被修改 |
+| EPUB | 导入章节、图片及中文内容，切章、选字、批注 | 排版可读、选字正确；批注列表与章节跳转可用 |
+| 连续翻译 | 选 PDF 上一页末句，勾选 Continuous translation (Z)，选下一页首句，点击翻译 | 源文框包含两句，只有主动点击时发送一次请求 |
+| 双向同步 | 电脑新增含图 Note/文档，平板接收，再在平板改正文和批注 | 电脑收到修改，图片/文档能打开，批注对应正确原文 |
+| 冲突与断线 | 两边离线分别改同一篇 Note，再连接同步；传附件时断网并重试 | 两种正文都有保留；未完成附件不会使已保存内容丢失 |
+| 生命周期 | 保存后切后台、锁屏、重启应用、断开网络 | 本地资料仍能打开；连接失败有提示，恢复后可重试 |
+
+实际翻译验收由用户配置自己的服务后主动触发。本轮测试只使用模拟翻译，没有读取现有模型密钥、调用真实 API 或产生模型费用。
+
+## 已知限制和后续门槛
+
+- **尚无成功编译、签名、安装的 HAP**；ArkTS、ArkWeb WebCrypto/IndexedDB/Worker、文件选择和 TLS 连接均有真机验证门槛。
+- PDF 目前逐页阅读；图片扫描件不带 OCR。EPUB 采用简化样式，不加载出版物脚本、外网资源、内嵌音视频或自定义字体；批注列表和章节位置可用，EPUB 段内着色尚未完成。
+- 编辑器只提供基本 Markdown 输入与预览；桌面完整工具栏、页面拖动、多级目录编辑、删除与导出附件、阅读位置恢复等未全部移植。当前是验证闭环，不是正式桌面功能对等版本。
+- 预览中的资源/章节链接暂不执行；批注导出的返回链接格式保留，但平板端点击跳回原文尚待接入，电脑可按现有格式识别。
+- 翻译仅验证兼容 chat/completions 的文字接口，不含所有服务商专有参数、持久密钥存储、缓存和取消。密钥退出后重新输入。
+- 同步不包含聊天、模型设置、发布配置文件或阅读位置；Book/批注等非 Note 同记录双改仍使用现有“报告冲突后停止”策略。跨端同步并非跨设备原子事务，中断后需要重试。
+- 附件上限 100 MB；原生桥接单条请求元数据上限 2 MB，首次应使用小型测试工作区。文件历史和废弃 blob 暂不自动清理。大资料库性能及原生存储配额尚未实测。
+
+## 已执行的验证
+
+- `npm run prepare:harmony`：TypeScript 前端检查、生产打包和 PDF 本地资源准备通过。生成物是 Web 资源，不是 HAP。
+- `npm run typecheck`：前端与 Electron 类型检查通过。
+- `npx vitest run tests/tablet-sync.test.ts`：2 项通过。真实 TLS 证书验证、错误令牌拒绝、Windows 协议互通、Book/Note/文件/批注、冲突副本、模拟磁盘写入失败后重试及附件指纹一致性。
+- `npx playwright test --config playwright.tablet.config.ts`：4 项 Windows Edge 隔离场景通过；包含关闭重开浏览器后的存储、图片/MyST 预览、PDF 实际鼠标选区及缩放、批注保存、压缩 EPUB 安全读取、跨页选文和一次模拟翻译。不是鸿蒙 ArkWeb 测试。
+- `npm run test:rag`：326 项离线回归通过；未改 Windows RAG 实现。
+- `npm test` 全量首轮 729/730 通过，唯一失败是新教程段落未同时补齐英文；补齐中英文对应内容后，教程、ReadMe 和同步相关 17 项回归全部通过。
+
+测试产物与截图在已忽略的 `acceptance/harmony/`，不含用户日常资料。未生成 Windows 安装包，因此没有触发旧安装包清理。
+
+## 官方参考
+
+- [设备参数](https://consumer.huawei.com/cn/tablets/matepad-edge/specs/)
+- [DevEco Studio](https://developer.huawei.com/consumer/cn/deveco-studio/)
+- [自动签名](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-Guides/ide-signing-auto/)
+- [HarmonyOS 5 及以上开发者选项与 USB 调试](https://consumer.huawei.com/cn/support/content/zh-cn16030363/)
+- [ArkWeb 文件选择](https://developer.huawei.com/consumer/en/doc/harmonyos-guides/web-file-upload/)
+- [TLS Socket](https://developer.huawei.com/consumer/en/doc/harmonyos-references/js-apis-socket/)
