@@ -1,10 +1,12 @@
 # MatePad Edge 鸿蒙验证工程与真机验收
 
-更新：2026-11-06。目标设备：华为 MatePad Edge 14.2，键盘操作。用户暂时无法提供实际系统版本。官网产品规格列出 HarmonyOS 5.1；这不代表用户设备当前的补丁版本。连接真机后以设备报告为准。
+更新：2026-11-07。目标设备：华为 MatePad Edge 14.2，键盘操作。用户已连接 USB，Windows 已识别 HUAWEI MatePad Edge 文件设备；USB 调试接口和授权仍待完成，HDC 尚未识别 USB 平板。官网产品规格列出 HarmonyOS 5.1；这不代表用户设备当前的补丁版本。连接真机后以设备报告为准。
 
 ## 当前交付状态
 
-**这是待鸿蒙 SDK 编译的验证工程，不是已经验证可安装的 HAP。** 本机暂未安装 DevEco Studio/鸿蒙 SDK，也未连接用户平板或配置华为签名。前端生产构建和 Windows 上的隔离测试通过，不构成 ArkTS 编译、ArkWeb 或鸿蒙真机通过。
+**鸿蒙 SDK 编译已通过，已生成未签名 HAP；尚未签名、安装或通过真机验收。** 本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26；工程兼容目标仍为 API 12。已修正启动窗口资源和 ArkTS 构造函数参数属性问题。前端生产构建和 Windows 上的隔离测试通过，不构成 ArkWeb 或鸿蒙真机通过。
+
+编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`；产物为该目录下 `entry\build\default\outputs\default\entry-default-unsigned.hap`（8,658,072 字节）。用户尝试自动签名登录时出现网络/HTTP 代理提示；DevEco 日志实际记录登录回调服务 `can not create socket`，随后出现空引用错误。本机回环端口绑定测试正常；用户从开始菜单重开 IDE 后登录成功，未修改网络设置，根因未确定。当前自动签名提示缺少设备，需要先完成 USB 调试识别。不要修改系统防火墙或关闭证书校验来绕过此问题。
 
 - 独立入口：`tablet.html`、`src/tablet/`；鸿蒙外壳：`harmony/`。应用包名 `cn.lancarbon.tabletvalidation`，显示名“LanCarbon 验证版”，与虚拟机里的 Windows 程序独立。
 - Notes、Book 根级页面、写作标签、CodeMirror 中文输入、MyST 预览、图片/附件、PDF/EPUB 导入阅读、批注列表/导出 Note、选文与连续翻译的验证界面已实现。
@@ -19,11 +21,11 @@
 2. 安装并完成首次启动，确认包含 HarmonyOS SDK、Node.js、Hvigor、ohpm。使用用户本人的华为开发者账号登录；账号验证和设备授权由用户本人完成。
 3. 将实际安装路径告诉开发者。可运行 `scripts/check-harmony-tools.ps1 "实际 DevEco 安装目录"` 检查工具及连接设备。脚本只读，不更改全局环境变量。
 4. 在项目根目录运行 `npm run prepare:harmony`。这会重新生成 `harmony/entry/src/main/resources/rawfile/web/`，不会生成 HAP，也不会读日常笔记。
-5. 在 DevEco Studio 选择 **Open**，打开本项目的 **harmony** 文件夹。工程当前声明兼容 API 12；必须用实际安装的 SDK 完成 Sync / Build，核对 SDK 版本、ArkTS API 类型、资源路径和原生接口，修正后重新执行前端回归。不要把 IDE 打开成功当作编译成功。
+5. 在 PowerShell 运行 `./scripts/build-harmony.ps1`，生成英文路径的编译副本并执行原生构建。Hvigor 不支持当前仓库的中文路径，因此在 DevEco Studio 选择 **Open**，打开 `D:\Codex_Test\LanCarbon-Harmony-validation`。可用 `-DevEcoPath`、`-BuildRoot` 指定其他工具/英文路径，或用 `-PrepareOnly` 只复制。脚本用来源标记检查已有目标，不删除文件，并保留编译副本根目录的本机签名配置；源码仍在仓库 `harmony/` 中维护。
 
 ## 平板连接、签名和安装
 
-以下是工具链就绪后的操作流程，当前尚未执行：
+编译已完成；以下设备授权、签名和安装步骤仍需完成：
 
 1. 平板“设置”搜索“软件版本”，连续点击软件版本七次，按提示开启开发者模式并重启；随后在“设置 → 系统 → 开发者选项”开启 USB 调试。界面以实际系统为准。
 2. 用支持数据传输的 USB 线连接电脑，保持平板解锁，确认由本机发起的调试连接授权。`hdc list targets` 应显示该平板。
@@ -70,7 +72,7 @@
 
 ## 已知限制和后续门槛
 
-- **尚无成功编译、签名、安装的 HAP**；ArkTS、ArkWeb WebCrypto/IndexedDB/Worker、文件选择和 TLS 连接均有真机验证门槛。
+- **已编译未签名 HAP，尚未签名或安装**；ArkWeb WebCrypto/IndexedDB/Worker、文件选择和 TLS 连接仍有真机验证门槛。SDK 对部分兼容 API 的弃用提示及模块版本警告不影响此次编译，后续仍需结合实际设备检查。
 - PDF 目前逐页阅读；图片扫描件不带 OCR。EPUB 采用简化样式，不加载出版物脚本、外网资源、内嵌音视频或自定义字体；批注列表和章节位置可用，EPUB 段内着色尚未完成。
 - 编辑器只提供基本 Markdown 输入与预览；桌面完整工具栏、页面拖动、多级目录编辑、删除与导出附件、阅读位置恢复等未全部移植。当前是验证闭环，不是正式桌面功能对等版本。
 - 预览中的资源/章节链接暂不执行；批注导出的返回链接格式保留，但平板端点击跳回原文尚待接入，电脑可按现有格式识别。
@@ -81,6 +83,8 @@
 ## 已执行的验证
 
 - `npm run prepare:harmony`：TypeScript 前端检查、生产打包和 PDF 本地资源准备通过。生成物是 Web 资源，不是 HAP。
+- `./scripts/build-harmony.ps1`：使用实际 DevEco SDK 完成 `assembleHap`，原生编译通过；重复运行脚本通过。已检查 HAP 包含 `ets/modules.abc` 与 `resources/rawfile/web/tablet.html`，包名正确，原生验证版版本为 `0.1.0`；Windows 版本仍为 `2.5.5`。无 signingConfig，因此产物未签名。
+- 本轮 ReadMe、系统教程及 Notes 回归：19 项通过。
 - `npm run typecheck`：前端与 Electron 类型检查通过。
 - `npx vitest run tests/tablet-sync.test.ts`：2 项通过。真实 TLS 证书验证、错误令牌拒绝、Windows 协议互通、Book/Note/文件/批注、冲突副本、模拟磁盘写入失败后重试及附件指纹一致性。
 - `npx playwright test --config playwright.tablet.config.ts`：4 项 Windows Edge 隔离场景通过；包含关闭重开浏览器后的存储、图片/MyST 预览、PDF 实际鼠标选区及缩放、批注保存、压缩 EPUB 安全读取、跨页选文和一次模拟翻译。不是鸿蒙 ArkWeb 测试。

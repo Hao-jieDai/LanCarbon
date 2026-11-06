@@ -7,9 +7,9 @@
 
 <a id="english"></a>
 
-> **HarmonyOS development preview:** a separate MatePad Edge validation project is in `harmony/`. Windows browser/protocol checks have passed, but native SDK compilation, signing and device installation are still pending. It is not an installable HarmonyOS release. See [setup and acceptance](docs/harmony-validation.md).
+> **HarmonyOS development preview:** a separate MatePad Edge validation project is in `harmony/`. Windows browser/protocol checks and native SDK compilation have passed. An unsigned HAP has been built; signing and device installation are still pending. It is not an installable HarmonyOS release. See [setup and acceptance](docs/harmony-validation.md).
 >
-> **鸿蒙开发验证：** `harmony/` 内新增 MatePad Edge 独立验证工程，保留写作、阅读、同步及翻译，省去其他 AI 功能。已通过 Windows 上的界面与协议检查；鸿蒙编译、签名、真机安装尚未完成，当前没有可安装的鸿蒙正式版。详见[安装与验收说明](docs/harmony-validation.md)。
+> **鸿蒙开发验证：** `harmony/` 内新增 MatePad Edge 独立验证工程，保留写作、阅读、同步及翻译，省去其他 AI 功能。已通过 Windows 上的界面与协议检查及鸿蒙 SDK 编译，并生成未签名 HAP；签名、真机安装尚未完成，当前没有可安装的鸿蒙正式版。详见[安装与验收说明](docs/harmony-validation.md)。
 
 ## English
 

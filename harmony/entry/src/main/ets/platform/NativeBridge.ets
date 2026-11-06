@@ -44,7 +44,8 @@ class Reply {
 export class NativeBridge {
   private channel?: socket.TLSSocket;
   private decoder: util.TextDecoder = util.TextDecoder.create('utf-8');
-  constructor(private controller: webview.WebviewController) {}
+  private controller: webview.WebviewController;
+  constructor(controller: webview.WebviewController) { this.controller = controller; }
   invoke(id: number, method: string, payload: string): void {
     if (!Number.isSafeInteger(id)) return;
     if (payload.length > 2 * 1024 * 1024) { this.reply(new Reply(id, false, '', 'Validation bridge metadata exceeds 2 MB. Use a smaller test workspace.')); return; }
