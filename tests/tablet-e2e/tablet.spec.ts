@@ -5,6 +5,8 @@ import os from 'node:os';
 import { pdfFixture, epubFixture } from '../fixtures/library';
 import { readerEpubFixture } from '../fixtures/epub';
 import { readerPdfFixture } from '../fixtures/reader';
+import { createBook, addNoteToBook } from '../../src/shared/books';
+import { createNote } from '../../src/shared/notes';
 async function selectText(page: Page, selector: string) {
   await page.locator(selector).first().evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); const s = window.getSelection()!; s.removeAllRanges(); s.addRange(r); el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); });
 }
@@ -19,14 +21,14 @@ test('local Notes, Books, image preview and cold browser restart preserve conten
     await expect(page.getByText('文件已保存到本机', { exact: true })).toBeVisible(); await page.getByRole('button', { name: 'Preview', exact: true }).click();
     await expect(page.locator('.tablet-preview img')).toBeVisible(); await expect(page.locator('.tablet-preview .katex')).toHaveCount(1);
     await page.getByRole('button', { name: 'Books', exact: true }).click(); await page.getByRole('button', { name: '＋ New Book' }).click();
-    await page.getByLabel('Book title', { exact: true }).fill('课程资料'); await page.getByRole('button', { name: '＋ New page' }).click();
+    await page.getByLabel('Book title', { exact: true }).fill('课程资料'); await page.getByRole('button', { name: '在 课程资料 中新建页面', exact: true }).click();
     await page.getByLabel('Note title', { exact: true }).fill('第二章'); await page.getByRole('button', { name: 'Edit', exact: true }).click(); await page.locator('.cm-content').fill('Book 页面内容');
     await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('.save-status')).toHaveText('已保存');
     await page.screenshot({ path: 'acceptance/harmony/tablet-book.png' }); await context.close();
     context = await chromium.launchPersistentContext(profile, { channel: 'msedge', headless: true, viewport: { width: 1440, height: 960 } }); page = context.pages()[0];
-    await page.goto('http://127.0.0.1:5178/tablet.html'); await expect(page.getByRole('button', { name: '课堂笔记', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Books', exact: true }).click(); await page.getByLabel('Book', { exact: true }).selectOption({ label: '课程资料' });
-    await page.getByRole('button', { name: '第二章', exact: true }).click(); await expect(page.locator('.cm-content')).toContainText('Book 页面内容'); expect(errors).toEqual([]);
+    await page.goto('http://127.0.0.1:5178/tablet.html'); await expect(page.locator('.tablet-sidebar').getByRole('button', { name: '课堂笔记', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Books', exact: true }).click(); await page.getByRole('button', { name: '打开 Book 课程资料', exact: true }).click();
+    await page.locator('.tablet-sidebar').getByRole('button', { name: '第二章', exact: true }).click(); await expect(page.locator('.cm-content')).toContainText('Book 页面内容'); expect(errors).toEqual([]);
   } finally { await context.close(); await fs.rm(profile, { recursive: true, force: true }); }
 });
 test('PDF selection, annotations, EPUB reading and explicitly triggered continuous translation', async ({ page }) => {
@@ -74,4 +76,60 @@ test('PDF selection can accumulate across pages with Z and stays aligned after r
   await expect.poll(async () => (await page.locator('.tablet-pdf-page').boundingBox())!.width).toBeLessThan(600);
   const box = (await span.boundingBox())!; await page.mouse.move(box.x + 1, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2, { steps: 10 }); await page.mouse.up();
   await expect(page.getByLabel('Translation source')).toHaveValue(/Climate investment page 1\.[\s\S]*Climate investment page 2\./);
+});
+
+
+test('Book home renames, nested contents and tabs retain the correct book after restart', async ({ page }) => {
+  const first = createBook('原书名'), second = createBook('统计课');
+  first.homeNote.title = '独立的旧首页标题';
+  const chapter = createNote({ title: '第一章', content: '原有章节正文' });
+  const child = createNote({ title: '习题', content: '嵌套页面正文' });
+  let book = addNoteToBook(first.book, chapter);
+  const chapterId = Object.values(book.pages).find(p => p.noteId === chapter.id)!.id;
+  book = addNoteToBook(book, child, { parentPageId: chapterId });
+  const seed = { notes: [first.homeNote, chapter, child, second.homeNote], books: [book, second.book], folders: [], documents: [], assets: [], annotations: [] };
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  await expect(page.getByText('离线笔记已就绪', { exact: true })).toBeVisible();
+  await page.evaluate(data => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('lancarbon-harmony-validation-1', 1);
+    request.onsuccess = () => { const db = request.result, tx = db.transaction('state', 'readwrite'); tx.objectStore('state').put(data, 'data'); tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error); };
+    request.onerror = () => reject(request.error);
+  }), seed);
+  await page.reload();
+  // Existing independent titles are preserved until the user edits the home title.
+  await expect(page.getByRole('button', { name: '打开 Book 原书名', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Book title', { exact: true })).toHaveValue('独立的旧首页标题');
+  await page.getByLabel('Book title', { exact: true }).fill('能源课程');
+  const firstGroup = page.getByRole('region', { name: 'Book: 能源课程', exact: true });
+  await expect(firstGroup.getByRole('button', { name: '首页', exact: true })).toHaveAttribute('aria-current', 'page');
+  await firstGroup.getByRole('button', { name: '习题', exact: true }).click();
+  await expect(page.locator('.cm-content')).toHaveText('嵌套页面正文');
+  await page.getByLabel('Note title', { exact: true }).fill('课堂练习');
+  await expect(page.getByRole('button', { name: '打开 Book 能源课程', exact: true })).toBeVisible();
+  const chapterBox = (await firstGroup.getByRole('button', { name: '第一章', exact: true }).boundingBox())!;
+  const childBox = (await firstGroup.getByRole('button', { name: '课堂练习', exact: true }).boundingBox())!;
+  const bookBox = (await firstGroup.getByRole('button', { name: '打开 Book 能源课程', exact: true }).boundingBox())!;
+  expect(chapterBox.x).toBeGreaterThan(bookBox.x); expect(childBox.x).toBeGreaterThan(chapterBox.x);
+  await page.getByRole('button', { name: '打开 Book 统计课', exact: true }).click();
+  await firstGroup.getByRole('button', { name: '收起 能源课程', exact: true }).click();
+  await expect(firstGroup.getByRole('button', { name: '课堂练习', exact: true })).toBeHidden();
+  await page.locator('.tablet-tabs').getByRole('button', { name: '课堂练习', exact: true }).click();
+  await expect(firstGroup.getByRole('button', { name: '课堂练习', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.writing-location')).toContainText('能源课程');
+  await firstGroup.getByRole('button', { name: '在 能源课程 中新建页面', exact: true }).click();
+  await page.getByLabel('Note title', { exact: true }).fill('新增页面');
+  await page.locator('.cm-content').fill('新页面正文');
+  await page.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(page.locator('.save-status')).toHaveText('已保存');
+  await page.reload();
+  const restored = page.getByRole('region', { name: 'Book: 能源课程', exact: true });
+  await expect(page.getByLabel('Book title', { exact: true })).toHaveValue('能源课程');
+  await restored.getByRole('button', { name: '新增页面', exact: true }).click();
+  await expect(page.locator('.cm-content')).toHaveText('新页面正文');
+  await expect(page.getByRole('region', { name: 'Book: 统计课', exact: true }).getByRole('button', { name: '新增页面', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '打开 Book 统计课', exact: true }).click();
+  await page.getByRole('button', { name: '关闭 统计课 标签', exact: true }).click();
+  await expect(page.locator('.writing-location')).toContainText('能源课程');
+  await expect(restored.getByRole('button', { name: '新增页面', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.screenshot({ path: 'acceptance/harmony/tablet-book-tree.png' });
 });

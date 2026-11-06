@@ -11,4 +11,4 @@ if (fs.existsSync(output)) fs.rmSync(output, { recursive: true, force: true });
 fs.cpSync(path.join(root, 'dist-tablet'), output, { recursive: true });
 for (const name of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) fs.cpSync(path.join(root, 'node_modules/pdfjs-dist', name), path.join(output, 'pdfjs', name), { recursive: true });
 fs.copyFileSync(path.join(root, 'node_modules/pdfjs-dist/LICENSE'), path.join(output, 'pdfjs/LICENSE'));
-console.log('Web resources prepared. This is NOT a signed HAP. Open harmony/ in DevEco Studio, configure SDK/signing, and build on the connected tablet.');
+console.log('Web resources prepared. This is NOT a signed HAP. Run ./scripts/build-harmony.ps1 to prepare the ASCII-path DevEco project and build with local signing.');
