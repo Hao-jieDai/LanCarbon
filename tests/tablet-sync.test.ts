@@ -20,6 +20,7 @@ import { emptyData, fileRefs, sha256, validateData, type TabletData } from "../s
 import type { TabletStorage } from "../src/tablet/storage";
 import { createNote } from "../src/shared/notes";
 import { createBook } from "../src/shared/books";
+import { removeLibraryItem, syncReferenceNames } from "../src/tablet/library";
 const require = createRequire(import.meta.url);
 const { createBridge } = require("../scripts/harmony-sync-bridge.cjs");
 const cleanup: Array<() => Promise<void>> = [];
@@ -81,6 +82,19 @@ it("syncs a tablet guest through verified TLS to the real Windows protocol, pres
   await expect(peer.sync()).rejects.toThrow(/storage full/); expect(tablet.data).toEqual(before); expect(locked).toBe(false);
   tablet.rejectHash = ""; await peer.sync(); expect(tablet.data.assets).toHaveLength(2);
   const after = await snapshot(roots, store); expect(hashes(tablet.data)).toEqual(hashes(after.data));
+  const beforeRenameFiles = [...fileRefs(tablet.data)];
+  tablet.data = syncReferenceNames(tablet.data, `[diagram.txt](assets/${asset.id})`, `[课堂附件](assets/${asset.id})`, new Date().toISOString());
+  await peer.sync();
+  expect((await assets.list()).find(a => a.id === asset.id)?.name).toBe("课堂附件");
+  expect([...fileRefs(tablet.data)]).toEqual(beforeRenameFiles);
+  tablet.data = removeLibraryItem(removeLibraryItem(tablet.data, document.id), asset.id);
+  await peer.sync();
+  const removed = await snapshot(roots, store);
+  expect(removed.data.documents).toHaveLength(0); expect(removed.data.annotations).toHaveLength(0);
+  expect(removed.data.assets.map(a => a.id)).toEqual([second.id]);
+  // The next exchange must not resurrect removed records or fetch their former blobs.
+  await peer.sync(); expect(tablet.data.documents).toHaveLength(0);
+  expect(tablet.data.assets.map(a => a.id)).toEqual([second.id]);
 }, 30000);
 
 it("rejects traversal, mismatched identities and missing Book pages before persisting", () => {

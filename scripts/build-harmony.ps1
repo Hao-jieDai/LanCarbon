@@ -16,6 +16,17 @@ if (Test-Path -LiteralPath $destination) {
   Set-Content -LiteralPath $marker -Value $source -Encoding utf8
 }
 if (!(Test-Path -LiteralPath (Join-Path $source 'entry/src/main/resources/rawfile/web/tablet.html'))) { throw 'Run npm run prepare:harmony first.' }
+# This owned build copy must not accumulate obsolete hashed bundles between HAP builds.
+$generatedWeb = [IO.Path]::GetFullPath((Join-Path $destination 'entry/src/main/resources/rawfile/web'))
+if (!$generatedWeb.StartsWith($destination.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Generated path escapes the owned build copy.' }
+if (Test-Path -LiteralPath $generatedWeb) {
+  $checkedDirectory = Get-Item -LiteralPath $generatedWeb -Force
+  while ($checkedDirectory.FullName -ne $destination) {
+    if ($checkedDirectory.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Refusing to clear generated resources through a linked directory.' }
+    $checkedDirectory = $checkedDirectory.Parent
+  }
+  Remove-Item -LiteralPath $generatedWeb -Recurse -Force
+}
 foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -File -Force) {
   $relative = $file.FullName.Substring($source.Length + 1)
   if ($relative -match '(^|[\\/])(\.idea|\.hvigor|build|oh_modules|node_modules)([\\/]|$)' -or $relative -eq 'local.properties' -or $relative -match '\.(p12|p7b|cer|csr|pem)$') { continue }

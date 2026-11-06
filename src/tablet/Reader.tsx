@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from "pdfjs-dist";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+// ArkWeb may lack recent JS built-ins. Both realms need PDF.js's compatibility build.
+import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { TabletEpub } from "./epub";
 import type { AnnotationAnchor, ReadingAnnotation } from "../shared/annotations";

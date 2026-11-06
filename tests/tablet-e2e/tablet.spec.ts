@@ -133,3 +133,73 @@ test('Book home renames, nested contents and tabs retain the correct book after 
   await expect(restored.getByRole('button', { name: '新增页面', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: 'acceptance/harmony/tablet-book-tree.png' });
 });
+
+test('PDF renders and selects text when recent Map APIs are absent in both page and worker', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => {
+    for (const prototype of [Map.prototype, WeakMap.prototype]) for (const name of ['getOrInsert', 'getOrInsertComputed']) delete (prototype as any)[name];
+  });
+  let workerRequests = 0;
+  await page.route(/pdf\.worker.*\.mjs/, async route => {
+    workerRequests++;
+    const response = await route.fetch();
+    await route.fulfill({ response, body: 'for (const p of [Map.prototype, WeakMap.prototype]) for (const n of ["getOrInsert", "getOrInsertComputed"]) delete p[n];\n' + await response.text() });
+  });
+  await page.goto('http://127.0.0.1:5178/tablet.html'); await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.locator('input[type=file]').nth(1).setInputFiles({ name: 'Compatible.pdf', mimeType: 'application/pdf', buffer: readerPdfFixture(2) });
+  await page.getByRole('button', { name: 'Compatible.pdf', exact: true }).click();
+  await expect(page.locator('.textLayer')).toContainText('Climate investment page 1.');
+  await page.getByRole('button', { name: '下一页', exact: true }).click();
+  await expect(page.locator('.textLayer')).toContainText('Climate investment page 2.');
+  await selectText(page, '.textLayer span'); await expect(page.getByRole('button', { name: 'highlight', exact: true })).toBeEnabled();
+  await expect(page.locator('.tablet-reader [role=alert]')).toHaveCount(0);
+  expect(workerRequests).toBeGreaterThan(0); expect(errors).toEqual([]);
+});
+
+test('Library groups assets, follows reference names, protects used files and persists deletions', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5178/tablet.html'); await page.getByRole('button', { name: '＋ New Note', exact: true }).click();
+  await page.getByLabel('Note title', { exact: true }).fill('附件验收');
+  await page.locator('input[type=file]').nth(0).setInputFiles({ name: 'diagram.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', 'base64') });
+  await expect(page.locator('.cm-content')).toContainText('diagram.png');
+  const markdown = (await page.locator('.cm-content').innerText()).trim(), renamed = markdown.replace('diagram.png', '课堂示意图');
+  await page.locator('.cm-content').fill(renamed); await page.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(page.locator('.save-status')).toHaveText('已保存');
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await expect(page.locator('.tablet-library-tree').getByText('课堂示意图', { exact: true })).toBeHidden();
+  await page.locator('.library-folder summary').filter({ hasText: 'assets' }).click();
+  const assets = page.getByRole('region', { name: 'assets 文件夹', exact: true });
+  await expect(assets.getByText('课堂示意图', { exact: true })).toBeVisible();
+  await assets.getByRole('button', { name: '删除 课堂示意图', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '删除文件', exact: true });
+  await expect(dialog).toContainText('文件仍被引用'); await expect(dialog.getByRole('button', { name: '确认删除', exact: true })).toBeDisabled();
+  await dialog.getByRole('button', { name: '附件验收', exact: true }).click();
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(page.locator('.tablet-preview img')).toBeVisible();
+  await expect(page.locator('.tablet-preview img')).toHaveAttribute('alt', '课堂示意图');
+  await page.reload(); await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.locator('.library-folder summary').filter({ hasText: 'assets' }).click();
+  await expect(assets.getByText('课堂示意图', { exact: true })).toBeVisible();
+  await page.locator('.cm-content').fill('图片引用已移除，正文保留');
+  await assets.getByRole('button', { name: '删除 课堂示意图', exact: true }).click();
+  await dialog.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(assets.getByText('课堂示意图', { exact: true })).toBeVisible();
+  await assets.getByRole('button', { name: '删除 课堂示意图', exact: true }).click();
+  await dialog.getByRole('button', { name: '确认删除', exact: true }).click();
+  await expect(assets.getByText('课堂示意图', { exact: true })).toHaveCount(0);
+  await page.locator('input[type=file]').nth(1).setInputFiles({ name: 'Delete-me.pdf', mimeType: 'application/pdf', buffer: pdfFixture() });
+  await page.getByRole('button', { name: 'Delete-me.pdf', exact: true }).click();
+  await expect(page.locator('.textLayer')).toContainText('Climate change'); await selectText(page, '.textLayer span');
+  await page.getByRole('button', { name: 'highlight', exact: true }).click();
+  await page.getByRole('button', { name: '删除 Delete-me.pdf', exact: true }).click();
+  await expect(dialog).toContainText('1 条批注'); await dialog.getByRole('button', { name: '确认删除', exact: true }).click();
+  await expect(page.locator('.tablet-reader')).toHaveCount(0);
+  await page.reload(); await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Delete-me.pdf', exact: true })).toHaveCount(0);
+  await expect(page.locator('.cm-content')).toHaveText('图片引用已移除，正文保留');
+  await page.locator('.library-folder summary').filter({ hasText: 'assets' }).click();
+  await expect(assets.getByText('课堂示意图', { exact: true })).toHaveCount(0);
+  await page.locator('input[type=file]').nth(1).setInputFiles({ name: 'Reimport.pdf', mimeType: 'application/pdf', buffer: pdfFixture() });
+  await page.getByRole('button', { name: 'Reimport.pdf', exact: true }).click();
+  await expect(page.locator('.textLayer')).toContainText('Climate change'); await expect(page.getByText('Annotations (0)', { exact: true })).toBeVisible();
+  await page.screenshot({ path: 'acceptance/harmony/tablet-library-folders.png' });
+});

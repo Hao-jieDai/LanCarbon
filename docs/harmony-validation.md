@@ -4,9 +4,9 @@
 
 ## 当前交付状态
 
-**鸿蒙验证版 0.1.1 已完成编译、用户账号签名与 USB 覆盖安装，真机目录显示通过；完整功能验收仍在进行。** 本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26；工程兼容目标仍为 API 12。已修正启动窗口资源和 ArkTS 构造函数参数属性问题。前端生产构建和 Windows 上的隔离测试通过，不构成 ArkWeb 或鸿蒙真机通过。
+**鸿蒙验证版 0.1.2 已完成编译、用户账号签名与 USB 覆盖安装。用户此前报错的同一份 PDF 在真机正常显示，Imports/assets 目录与引用保护确认框已检查；完整功能验收仍在进行。** 本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26；工程兼容目标仍为 API 12。已修正启动窗口资源和 ArkTS 构造函数参数属性问题。前端生产构建和 Windows 上的隔离测试通过，不构成 ArkWeb 或鸿蒙真机通过。
 
-编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`。可安装产物为该目录下 `entry\build\default\outputs\default\entry-default-signed.hap`，本次交付另存为仓库已忽略目录 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.1.hap`。这是绑定当前设备的开发调试包，不是正式发布包。
+编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`。可安装产物为该目录下 `entry\build\default\outputs\default\entry-default-signed.hap`，本次交付另存为仓库已忽略目录 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.2.hap`。这是绑定当前设备的开发调试包，不是正式发布包。
 
 签名登录最初报网络/HTTP 代理错误；日志显示本地回调 socket 创建失败，从开始菜单重开 IDE 后登录恢复，未修改网络设置，根因未确定。打开平板 USB 调试并允许授权后成功生成签名；另将默认 Product 关联到生成的 `default` signingConfig。初次启动白屏的根因是 ArkWeb 对 `resource:` 页面 ES module/CSS 的跨域限制。现按官方方式将固定 HTTPS 来源 `https://lancarbon.invalid/` 的资源请求映射到安装包内 `web/` 静态文件，并拒绝其他网络来源及路径穿越；没有关闭跨域或证书校验。
 
@@ -16,6 +16,16 @@
 - 不提供 AI Chat、RAG、OCR、Build、Publish。翻译使用独立 HTTPS OpenAI-compatible 接口，只有点击“翻译”才调用；API Key 仅在本次进程内保留，不保存、不同步。
 - 同步使用现有 Windows 协议及合并规则，临时电脑桥接进程将证书验证 TLS 连接转接到现有 PSK TLS 连接。桥接不读资料库、不自行合并，也不关闭证书校验。邀请文件绑定桥接证书并携带随机访问令牌，应私下传递。
 - Windows 2.5.5 程序、日常数据、配对状态和防火墙均未被本轮修改或安装覆盖。没有发布 Tag/Release。
+
+## PDF 与 Library 本轮修复
+
+- PDF 页面和 Worker 同时使用 PDF.js `legacy` 构建，补齐 ArkWeb 缺少的 `Map/WeakMap.getOrInsertComputed` 等方法。没有修改原 PDF。已在同一 MatePad Edge 上打开用户此前失败的文档，页面可见且未再出现该错误；更多文档的选字/翻页仍由用户验收。
+- Library 以 **Imports** 和可展开的 **assets** 分开显示阅读文档与写作附件；原有附件直接归组，无需重新导入。平板使用应用本地 IndexedDB 保存受管理文件，`assets/` 是稳定的资源目录/引用命名空间；同步到 Windows 时仍映射到 Library/assets，不创建额外副本。
+- 修改 Markdown 图片/附件链接的方括号文字，会同步对应资源显示名，保留 ID、内容指纹和链接目标。代码示例不改名；其他已有引用保留原文字；同一附件同时出现多个不同的新名称时不猜测。对于与 Imports 文档关联的资源，同时更新该文档显示标题。已有名称不在升级时批量改写，后续编辑引用名称才触发联动。
+- 文件行提供垃圾桶。删除前检查 Notes、Books 设置/书目及批注返回链接，有引用时列出位置并阻止删除。无引用文档删除时连同批注元数据一起原子保存；当前阅读页退出。删除将在下次成功同步时传到对端，原始导入源文件不受影响。废弃内容 blob 暂保留，不承诺立即回收存储空间。
+- 使用应用内确认框，避免依赖 ArkWeb 默认 JavaScript 对话框。真机已验证有引用附件显示其 Book 页面且“确认删除”禁用；随后取消，未删除用户资料。实际删除/重启/重新导入和删除同步在隔离数据上验证。
+
+包体 8,829,766 字节；SHA-256：`2AF77A6F9CAFF186BDF11DC5189D7344BBD8A58432107FA80D5D87500ED39079`。HAP 中 265 个 Web 文件与当前生产构建逐文件一致；编译脚本仅清理自有副本的生成 Web 目录，避免旧哈希资源累积，签名保持本机私有。
 
 ## Book 名称和目录操作
 
@@ -70,7 +80,8 @@
 | 项目 | 操作 | 通过标准 |
 | --- | --- | --- |
 | 离线写作 | 新建中文 Note、Book 和页面，输入、撤销、切标签、保存，退出后重开 | 标题、正文、结构完整；中文输入法没有丢字 |
-| 附件 | 插入一张图片和普通附件，Preview，再重开 | 图片可显示；附件内容完整留在本地 |
+| 附件 | 插入图片和普通附件，修改引用文字，展开 Library/assets，Preview，再重开 | 显示名跟随修改；图片/链接内容完整，附件在 assets 下 |
+| 删除文件 | 点文件行垃圾桶；有引用时跳转移除引用，无引用时确认删除，再重开 | 使用中的文件受保护；已删除文件/批注不再列出；正文与其他文件保留 |
 | PDF | 导入有文字层的 PDF，调整窗口宽度，选字、高亮、批注、导出 Note | 选区对齐；页码和摘录正确；原 PDF 不被修改 |
 | EPUB | 导入章节、图片及中文内容，切章、选字、批注 | 排版可读、选字正确；批注列表与章节跳转可用 |
 | 连续翻译 | 选 PDF 上一页末句，勾选 Continuous translation (Z)，选下一页首句，点击翻译 | 源文框包含两句，只有主动点击时发送一次请求 |
@@ -82,9 +93,9 @@
 
 ## 已知限制和后续门槛
 
-- **已签名安装并完成基础启动检查**；用户已确认实体键盘中文输入与保存正常；中文正文重开恢复、调整后的 Book 目录、PDF/EPUB Worker、文件选择、翻译和 TLS 同步仍需逐项真机验收。SDK 对部分兼容 API 的弃用提示及模块版本警告不影响此次编译，后续仍需结合实际设备检查。
+- **已签名安装并完成基础启动检查**；用户已确认实体键盘中文输入与保存正常；用户已确认 EPUB 正常；同一报错 PDF 的渲染、目录分组和删除引用保护已真机检查。更多阅读交互、修改附件引用名、实际删除、翻译和 TLS 同步仍需逐项真机验收。SDK 对部分兼容 API 的弃用提示及模块版本警告不影响此次编译，后续仍需结合实际设备检查。
 - PDF 目前逐页阅读；图片扫描件不带 OCR。EPUB 采用简化样式，不加载出版物脚本、外网资源、内嵌音视频或自定义字体；批注列表和章节位置可用，EPUB 段内着色尚未完成。
-- 编辑器只提供基本 Markdown 输入与预览；桌面完整工具栏、页面拖动、多级目录编辑、删除与导出附件、阅读位置恢复等未全部移植。当前是验证闭环，不是正式桌面功能对等版本。
+- 编辑器只提供基本 Markdown 输入与预览；桌面完整工具栏、页面拖动、多级目录编辑、导出附件、阅读位置恢复等未全部移植。当前是验证闭环，不是正式桌面功能对等版本。
 - 预览中的资源/章节链接暂不执行；批注导出的返回链接格式保留，但平板端点击跳回原文尚待接入，电脑可按现有格式识别。
 - 翻译仅验证兼容 chat/completions 的文字接口，不含所有服务商专有参数、持久密钥存储、缓存和取消。密钥退出后重新输入。
 - 同步不包含聊天、模型设置、发布配置文件或阅读位置；Book/批注等非 Note 同记录双改仍使用现有“报告冲突后停止”策略。跨端同步并非跨设备原子事务，中断后需要重试。
@@ -93,12 +104,12 @@
 ## 已执行的验证
 
 - `npm run prepare:harmony`：TypeScript 前端检查、生产打包和 PDF 本地资源准备通过。生成物是 Web 资源，不是 HAP。
-- `./scripts/build-harmony.ps1`：使用实际 DevEco SDK 完成 `assembleHap`，原生编译通过；重复运行脚本通过。已检查 HAP 包含 `ets/modules.abc` 与 `resources/rawfile/web/tablet.html`，包名正确，原生验证版版本为 `0.1.1`；Windows 版本仍为 `2.5.5`。使用用户生成并关联的 signingConfig 后，已输出签名 HAP，并由 HDC 安装成功。
+- `./scripts/build-harmony.ps1`：使用实际 DevEco SDK 完成 `assembleHap`，原生编译通过；重复运行脚本通过。已检查 HAP 包含 `ets/modules.abc` 与 `resources/rawfile/web/tablet.html`，包名正确，原生验证版版本为 `0.1.2`；Windows 版本仍为 `2.5.5`。使用用户生成并关联的 signingConfig 后，已输出签名 HAP，并由 HDC 安装成功。
 - 真机基础检查：USB 安装、启动、Notes/Books/Library 首页显示、新建 Note、保存后强制停止并重开恢复记录通过；自动按键注入受当前输入法影响，不能将自动按键输出视为通过。2026-11-07 用户随后确认用实体键盘输入中文并保存正常；该结论来自用户真机验收。用户随后确认页面切换和图片显示正常；中文正文重开后的完整性、撤销、调整后的 Book 目录及其他附件操作仍待验收。
-- 本轮 ReadMe、系统教程、Notes 与真实 TLS 同步协议回归：21 项通过；前端/主进程类型检查通过，原生编译和签名通过。真机覆盖安装后核对 versionName 为 `0.1.1`、versionCode 为 `2`。
+- 本轮 ReadMe、系统教程、Notes、附件管理与真实 TLS 同步协议回归：23 项通过；前端/主进程类型检查通过，原生编译和签名通过。真机覆盖安装后核对 versionName 为 `0.1.2`、versionCode 为 `3`。
 - `npm run typecheck`：前端与 Electron 类型检查通过。
-- `npx vitest run tests/tablet-sync.test.ts`：2 项通过。真实 TLS 证书验证、错误令牌拒绝、Windows 协议互通、Book/Note/文件/批注、冲突副本、模拟磁盘写入失败后重试及附件指纹一致性。
-- `npx playwright test --config playwright.tablet.config.ts`：5 项 Windows Edge 隔离场景通过；新增既有不同书名/首页标题保留、首页改名联动、普通页面独立改名、多级缩进、跨 Book 标签定位/关闭及冷启动后正确归属检查。原有场景包含关闭重开浏览器后的存储、图片/MyST 预览、PDF 实际鼠标选区及缩放、批注保存、压缩 EPUB 安全读取、跨页选文和一次模拟翻译。不是鸿蒙 ArkWeb 测试。
+- `npx vitest run tests/tablet-sync.test.ts`：2 项通过。真实 TLS 证书验证、错误令牌拒绝、Windows 协议互通、Book/Note/文件/批注、冲突副本、模拟磁盘写入失败后重试及附件指纹一致性。本轮补充附件显示名传到 Windows、文件/批注删除传到 Windows 和再次同步不恢复已删除记录。
+- `npx playwright test --config playwright.tablet.config.ts`：7 项 Windows Edge 隔离场景通过（目录场景首轮因测试选择器同时命中编辑器文字而失败，收窄至 Library 后重跑通过）；本轮新增页面和 Worker 缺失近期 Map API 时的 PDF 渲染/翻页/选字，以及附件分组、引用改名、引用保护、取消/确认删除、批注联删与重启/重新导入检查。此前新增既有不同书名/首页标题保留、首页改名联动、普通页面独立改名、多级缩进、跨 Book 标签定位/关闭及冷启动后正确归属检查。原有场景包含关闭重开浏览器后的存储、图片/MyST 预览、PDF 实际鼠标选区及缩放、批注保存、压缩 EPUB 安全读取、跨页选文和一次模拟翻译。不是鸿蒙 ArkWeb 测试。
 - `npm run test:rag`：326 项离线回归通过；未改 Windows RAG 实现。
 - `npm test` 全量首轮 729/730 通过，唯一失败是新教程段落未同时补齐英文；补齐中英文对应内容后，教程、ReadMe 和同步相关 17 项回归全部通过。
 
