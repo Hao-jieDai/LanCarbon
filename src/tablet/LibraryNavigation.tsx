@@ -5,22 +5,30 @@ import type { TabletData } from "./model";
 
 export type FolderAction = { kind: "create"; parentId: string | null } | { kind: "move"; documentId: string };
 
-export function LibraryNavigation({ data, activeId, folderId, onSelect, onCreate, onOpen }: {
-  data: TabletData; activeId?: string; folderId: string | null; onSelect(id: string | null): void; onCreate(): void; onOpen(id: string): void;
+export function LibraryFolderTools({ folders, folderId, onSelect, onCreate }: {
+  folders: TabletData["folders"]; folderId: string | null; onSelect(id: string | null): void; onCreate(): void;
+}) {
+  return <div className="library-folder-tools"><select aria-label="当前 Library 文件夹" value={folderId ?? ""} onChange={e => onSelect(e.target.value || null)}>
+      <option value="">Imports</option>{orderedFolders(folders).map(f => <option key={f.id} value={f.id}>{folderLocation(folders, f.id)}</option>)}
+    </select><button aria-label="新建子文件夹" title="新建子文件夹" onClick={onCreate}>＋</button></div>;
+}
+
+export function LibraryContents({ data, activeId, folderId, onSelect, onOpen, assetsOpen, onAssetsOpen }: {
+  data: TabletData; activeId: string; folderId: string | null; onSelect(id: string | null): void; onOpen(id: string): void;
+  assetsOpen: boolean; onAssetsOpen(open: boolean): void;
 }) {
   const attachments = data.assets.filter(a => !a.documentId);
   const documents = data.documents.filter(d => (d.folderId ?? null) === folderId);
+  const children = data.folders.filter(f => f.parentId === folderId).sort((a,b) => a.name.localeCompare(b.name));
   return <div className="tablet-library-tree">
-    <div className="library-folder-tools"><select aria-label="当前 Library 文件夹" value={folderId ?? ""} onChange={e => onSelect(e.target.value || null)}>
-      <option value="">Imports</option>{orderedFolders(data.folders).map(f => <option key={f.id} value={f.id}>{folderLocation(data.folders, f.id)}</option>)}
-    </select><button aria-label="新建子文件夹" title="新建子文件夹" onClick={onCreate}>＋</button></div>
     <section className="library-folder-files" role="region" aria-label="Imports 文件夹">
       {folderId && <button className="library-child" onClick={() => onSelect(data.folders.find(f => f.id === folderId)?.parentId ?? null)}>↑ 上一级</button>}
-      {data.folders.filter(f => f.parentId === folderId).sort((a,b) => a.name.localeCompare(b.name)).map(f =>
+      {children.map(f =>
         <button key={f.id} className="library-child" onClick={() => onSelect(f.id)}>▸ {f.name}</button>)}
       {documents.map(d => <div key={d.id} className={`tablet-library-row ${d.id === activeId ? "selected" : ""}`}><button className="library-file" title={d.title} onClick={() => onOpen(d.id)}>{d.title}</button></div>)}
+      {!children.length && !documents.length && <p className="library-empty">此文件夹为空</p>}
     </section>
-    <details className="library-folder"><summary>assets <small>{attachments.length}</small></summary><div className="library-folder-files" role="region" aria-label="assets 文件夹">
+    <details className="library-folder" open={assetsOpen} onToggle={e => onAssetsOpen(e.currentTarget.open)}><summary>assets <small>{attachments.length}</small></summary><div className="library-folder-files" role="region" aria-label="assets 文件夹">
       {attachments.map(a => <div key={a.id} className={`tablet-library-row ${a.id === activeId ? "selected" : ""}`}><button className="library-file" title={a.name} onClick={() => onOpen(a.id)}>{a.name}</button></div>)}
       {!attachments.length && <p className="library-empty">笔记中的图片和附件显示在这里。</p>}
     </div></details>

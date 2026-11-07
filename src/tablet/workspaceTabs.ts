@@ -3,9 +3,11 @@ import type { TabletData } from "./model";
 
 export const noteTab = (id: string) => "note/" + id;
 export const fileTab = (id: string) => "file/" + id;
+export const libraryTab = "library";
 
 export function useWorkspaceTabs(data: TabletData) {
   const titles = useMemo(() => new Map<string, string>([
+    [libraryTab, "Library"],
     ...data.notes.map(n => [noteTab(n.id), n.title || "Untitled Note"] as const),
     ...data.documents.map(d => [fileTab(d.id), d.title] as const),
     ...data.assets.filter(a => !a.documentId).map(a => [fileTab(a.id), a.name] as const),

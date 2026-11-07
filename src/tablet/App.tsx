@@ -9,7 +9,7 @@ import { emptyData, sha256, toBase64, type TabletData } from "./model";
 import { LocalTabletStorage } from "./storage";
 import { TabletEditor } from "./Editor";
 import { BookNavigation } from "./BookNavigation";
-import { FolderDialog, type FolderAction, LibraryDeleteDialog, LibraryNavigation } from "./LibraryNavigation";
+import { FolderDialog, type FolderAction, LibraryContents, LibraryDeleteDialog, LibraryFolderTools } from "./LibraryNavigation";
 import logo from "../../build/icon.png";
 import { folderLocation } from "../shared/library";
 import { createLibraryFolder, moveDocument } from "./folders";
@@ -24,7 +24,7 @@ import { AnnotationDialog, type AnnotationAction } from "./AnnotationDialog";
 import { changeWriting, parentOf, type WritingAction } from "./writing";
 import { WritingDialog } from "./WritingDialog";
 import { WritingButton } from "./WritingButton";
-import { fileTab, noteTab, useWorkspaceTabs } from "./workspaceTabs";
+import { fileTab, libraryTab, noteTab, useWorkspaceTabs } from "./workspaceTabs";
 
 const storage = new DirectoryStorage(new LocalTabletStorage());
 const reason = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -62,9 +62,16 @@ export function TabletApp() {
   const sync = useRef<TabletConnection | undefined>(undefined), write = useRef<Promise<void>>(Promise.resolve()), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const assetInput = useRef<HTMLInputElement>(null), libraryInput = useRef<HTMLInputElement>(null), invitationInput = useRef<HTMLInputElement>(null);
   const [removingFile, setRemovingFile] = useState("");
-  const [selectedFolder, setSelectedFolder] = useState<string | null>(null), [folderAction,setFolderAction] = useState<FolderAction>();
-  const folder = data.folders.some(f => f.id === selectedFolder) ? selectedFolder : null;
   const tabs = useWorkspaceTabs(data);
+  const browsingLibrary = tabs.activeKey === libraryTab;
+  const [libraryFolder, setLibraryFolder] = useState<string | null>(null);
+  const [readerFolder, setReaderFolder] = useState<string | null>(null);
+  const [folderAction, setFolderAction] = useState<FolderAction>();
+  const [assetsOpen, setAssetsOpen] = useState(false);
+  const selectedFolder = browsingLibrary ? libraryFolder : readerFolder;
+  const setSelectedFolder = browsingLibrary ? setLibraryFolder : setReaderFolder;
+  const folder = data.folders.some(f => f.id === selectedFolder) ? selectedFolder : null;
+  const lastWriting = useRef<Record<string, string>>({});
   const selectedTab = useRef<HTMLButtonElement>(null);
   useEffect(() => { selectedTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tabs.activeKey]);
   const active = tabs.activeKey.startsWith("note/") ? tabs.activeKey.slice(5) : "";
@@ -169,12 +176,16 @@ export function TabletApp() {
   }, [active, preview, continuous]);
   function openTab(key: string) {
     if (!key) return;
-    if (key.startsWith("file/")) {
+    if (key === libraryTab) setSection("library");
+    else if (key.startsWith("file/")) {
       setSection("library");
       const doc = dataRef.current.documents.find(d => d.id === key.slice(5));
-      if (doc) setSelectedFolder(doc.folderId ?? null);
+      if (doc) setReaderFolder(doc.folderId ?? null);
+    } else {
+      const category = getBookForNote(dataRef.current.books, key.slice(5)) ? "books" : "notes";
+      lastWriting.current[category] = key;
+      setSection(category);
     }
-    else setSection(getBookForNote(dataRef.current.books, key.slice(5)) ? "books" : "notes");
     tabs.open(key);
   }
   const openNote = (id: string) => openTab(noteTab(id));
@@ -214,7 +225,7 @@ export function TabletApp() {
         const parentId = previous && writingAction.kind === "page" ? parentOf(previous, writingAction.pageId) : "";
         if (book) openNote(book.pages[parentId || book.homePageId].noteId);
         else {
-          const remaining = tabs.visible.filter(key => key.startsWith("file/") || next.notes.some(n => noteTab(n.id) === key));
+          const remaining = tabs.visible.filter(key => key === libraryTab || key.startsWith("file/") || next.notes.some(n => noteTab(n.id) === key));
           const last = remaining.at(-1);
           if (last) openTab(last);
           else if (next.notes.length) openNote(next.notes[0].id);
@@ -378,11 +389,22 @@ export function TabletApp() {
   }, [loaded]);
   const run = (job: () => Promise<unknown>) => { void job().catch(e => setNotice(reason(e))); };
   const visibleNotes = data.notes.filter(n => !getBookForNote(data.books, n.id));
+  function selectSection(category: string) {
+    if (category === "library") { openTab(libraryTab); return; }
+    setSection(category);
+    if (!browsingLibrary) return;
+    const remembered = lastWriting.current[category];
+    const first = category === "books" ? data.books[0]?.pages[data.books[0].homePageId]?.noteId : visibleNotes[0]?.id;
+    if (remembered && tabs.visible.includes(remembered)) openTab(remembered);
+    else if (first) openNote(first);
+  }
+  const libraryContents = <LibraryContents data={data} activeId={fileId} folderId={folder} onSelect={setSelectedFolder}
+    onOpen={id => openTab(fileTab(id))} assetsOpen={assetsOpen} onAssetsOpen={setAssetsOpen}/>;
   const currentAnnotations = document ? data.annotations.filter(a => a.documentId === document.id && a.fingerprint === document.sha256) : [];
   const html = note && preview ? renderMystPreview(note, data.notes, assets).html : "";
   return <div className="tablet-app">
     <header><div className="tablet-brand"><img src={logo} alt=""/><strong>LanCarbon</strong></div>{storage.available && <button disabled={locked} title={storage.root || undefined} onClick={() => storage.root && loaded ? setNotice(storage.root) : run(() => directoryJob("choose"))}>{storage.root && loaded ? "工作目录" : "选择工作目录"}</button>}<span className="save-status" role="status">{saved ? "已保存" : "保存中 / 尚未保存"}</span></header>
-    <div className="tablet-body" inert={locked}><aside className="tablet-sidebar"><nav>{["notes", "books", "library"].map(s => <button key={s} className={section === s ? "selected" : ""} onClick={() => { setSection(s); if (s === "library" && storage.root) run(() => directoryJob("refresh")); }}>{s === "notes" ? "Notes" : s === "books" ? "Books" : "Library"}</button>)}</nav>
+    <div className="tablet-body" inert={locked}><aside className="tablet-sidebar"><nav>{["notes", "books", "library"].map(s => <button key={s} className={section === s ? "selected" : ""} disabled={!loaded} onClick={() => selectSection(s)}>{s === "notes" ? "Notes" : s === "books" ? "Books" : "Library"}</button>)}</nav>
       {section === "books" ? <>
         <button disabled={!loaded || locked} onClick={addBook}>＋ New Book</button>
         <BookNavigation books={data.books} notes={data.notes} activeNoteId={document ? "" : active} onOpen={openNote} onAddPage={addNote}/>
@@ -391,16 +413,20 @@ export function TabletApp() {
         <div className="item-list">{visibleNotes.map(n => <div className="writing-row" key={n.id}>
           <button className={`note-open ${n.id === active && !document ? "selected" : ""}`} onClick={() => openNote(n.id)}>{n.title || "Untitled Note"}</button>
         </div>)}</div>
-      </> : <><button disabled={!loaded || locked} onClick={() => libraryInput.current?.click()}>导入 PDF / EPUB</button>{storage.root && <button onClick={() => run(() => directoryJob("refresh"))}>刷新 Library</button>}<LibraryNavigation data={data} activeId={fileId} folderId={folder} onSelect={setSelectedFolder} onCreate={() => setFolderAction({kind:"create",parentId:folder})} onOpen={id => openTab(fileTab(id))}/></>}
+      </> : <><button disabled={!loaded || locked} onClick={() => libraryInput.current?.click()}>导入 PDF / EPUB</button>{storage.root && <button onClick={() => run(() => directoryJob("refresh"))}>刷新 Library</button>}<LibraryFolderTools folders={data.folders} folderId={folder} onSelect={setSelectedFolder} onCreate={() => setFolderAction({kind:"create",parentId:folder})}/>{!browsingLibrary && libraryContents}</>}
       <footer><button title="Translate (Ctrl+Alt+T)" aria-keyshortcuts="Control+Alt+T" onClick={() => setPanel(panel === "translation" ? undefined : "translation")}>Translate</button><button onClick={() => setPanel(panel === "sync" ? undefined : "sync")}>Sync</button></footer>
     </aside><main><div className="tablet-tabs">{tabs.visible.map(key => {
       const title = tabs.titles.get(key)!;
       return <div key={key} className={`tablet-tab ${key === tabs.activeKey ? "selected" : ""}`}>
-        <button className="tablet-tab-open" ref={key === tabs.activeKey ? selectedTab : undefined} aria-current={key === tabs.activeKey ? "page" : undefined} title={title} onClick={() => openTab(key)}>{title}</button>
+        <button className="tablet-tab-open" aria-label={key === libraryTab ? "Library 标签" : undefined} ref={key === tabs.activeKey ? selectedTab : undefined} aria-current={key === tabs.activeKey ? "page" : undefined} title={title} onClick={() => openTab(key)}>{title}</button>
         <button className="tablet-tab-close" aria-label={`关闭 ${title} 标签`} onClick={() => { const next = tabs.close(key); if (key === tabs.activeKey) openTab(next); }}>×</button>
       </div>;
     })}</div>
-      {document ? <><div className="content-toolbar"><strong>{document.title}</strong>{(["highlight", "underline", "comment"] as const).map(kind =>
+      {browsingLibrary ? <section className="tablet-library-workspace" aria-label="Library 资料库">
+        <h1>Library</h1>
+        <p className="library-path">{folderLocation(data.folders, folder)}</p>
+        {libraryContents}
+      </section> : document ? <><div className="content-toolbar"><strong>{document.title}</strong>{(["highlight", "underline", "comment"] as const).map(kind =>
         <WritingButton icon={kind} key={kind} label={kind} disabled={!selection || locked} onClick={() => annotate(kind)}/>)}
         <WritingButton icon="delete" label={`删除 ${document.title}`} disabled={data.assets.some(a => a.documentId === fileId && a.systemManaged)} onClick={() => setRemovingFile(fileId)}/>
         <WritingButton icon="move" label="移动文档" onClick={() => setFolderAction({kind:"move", documentId:fileId})}/>

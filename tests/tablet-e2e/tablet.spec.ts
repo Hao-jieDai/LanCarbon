@@ -186,7 +186,10 @@ test('Library groups assets, follows reference names, protects used files and pe
   await page.reload(); await page.getByRole('button', { name: 'Library', exact: true }).click();
   await page.locator('.library-folder summary').filter({ hasText: 'assets' }).click();
   await expect(assets.getByText('课堂示意图', { exact: true })).toBeVisible();
+  const writingTab = page.locator('.tablet-tabs').getByRole('button', { name: '附件验收', exact: true });
+  await writingTab.click();
   await page.locator('.cm-content').fill('图片引用已移除，正文保留');
+  await page.getByRole('button', { name: 'Library 标签', exact: true }).click();
   await assets.getByRole('button', { name: '课堂示意图', exact: true }).click();
   await page.locator('.content-toolbar').getByRole('button', { name: '删除 课堂示意图', exact: true }).click();
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
@@ -205,7 +208,9 @@ test('Library groups assets, follows reference names, protects used files and pe
   await expect(page.locator('.tablet-reader')).toHaveCount(0);
   await page.reload(); await page.getByRole('button', { name: 'Library', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Delete-me.pdf', exact: true })).toHaveCount(0);
+  await writingTab.click();
   await expect(page.locator('.cm-content')).toHaveText('图片引用已移除，正文保留');
+  await page.getByRole('button', { name: 'Library 标签', exact: true }).click();
   await page.locator('.library-folder summary').filter({ hasText: 'assets' }).click();
   await expect(assets.getByText('课堂示意图', { exact: true })).toHaveCount(0);
   await page.locator('input[type=file]').nth(1).setInputFiles({ name: 'Reimport.pdf', mimeType: 'application/pdf', buffer: pdfFixture() });
@@ -330,7 +335,7 @@ test('each writing tab keeps its mode and Library tabs retain the selected docum
   await page.setViewportSize({width:1440,height:920});
   await button('Library').click();
   await page.locator('input[type=file]').nth(1).setInputFiles({ name:'Paper.pdf', mimeType:'application/pdf', buffer:readerPdfFixture(2) });
-  await sidebar.getByRole('button',{name:'Paper.pdf'}).click();
+  await page.getByRole('region',{name:'Library 资料库'}).getByRole('button',{name:'Paper.pdf'}).click();
   await expect(tab('Paper.pdf')).toHaveAttribute('aria-current','page');
   await expect(page.locator('.textLayer')).toContainText('page 1.');
   await expect(tools.getByRole('button',{name:'comment'}).locator('xpath=following-sibling::button[1]')).toHaveAccessibleName('删除 Paper.pdf');
@@ -344,7 +349,8 @@ test('each writing tab keeps its mode and Library tabs retain the selected docum
   await tab('关闭 Note A 标签').click(); await expect(tab('Paper.pdf')).toHaveAttribute('aria-current','page');
   await tab('关闭 Paper.pdf 标签').click(); await expect(tab('Reading.epub')).toHaveAttribute('aria-current','page');
   await expect(page.locator('.tablet-epub')).toContainText('Energy transition');
-  await tab('关闭 Reading.epub 标签').click(); await expect(tab('Chapter D')).toHaveAttribute('aria-current','page');
+  await tab('关闭 Reading.epub 标签').click(); await expect(tab('Library 标签')).toHaveAttribute('aria-current','page');
+  await tab('Chapter D').click();
   await expect(page.locator('.cm-content')).toBeVisible(); await tab('Book C').click();
   await expect(button('Edit')).toBeVisible(); await expect(page.locator('.tablet-preview')).toBeVisible();
 });
@@ -372,4 +378,34 @@ test('tablet shortcuts and folder actions work from the editor and both reader f
   }
   await page.reload(); await click('Library'); await folder.selectOption({label:'Imports/Course/Readings'});
   for (const name of ['One.pdf','Two.epub']) await expect(tree.getByRole('button',{name,exact:true})).toBeVisible();
+});
+
+test('Library opens a single main tab from a Note or Book and remembers the folder when returning', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const library = page.getByRole('region', { name: 'Library 资料库' });
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  await button('＋ New Note').click();
+  await page.locator('.cm-content').fill('课堂笔记草稿');
+  await button('Library').click();
+  await expect(library.getByText('此文件夹为空')).toBeVisible();
+  await expect(page.locator('.cm-content')).toHaveCount(0);
+  await button('新建子文件夹').click();
+  await page.getByLabel('文件夹名').fill('课件');
+  await button('创建').click();
+  await expect(library.getByText('Imports/课件', { exact: true })).toBeVisible();
+  await button('Notes').click();
+  await expect(page.locator('.cm-content')).toHaveText('课堂笔记草稿');
+  await button('Books').click();
+  await button('＋ New Book').click();
+  await button('Preview').click();
+  await button('Library').click();
+  await button('Library').click();
+  await expect(button('Library 标签')).toHaveCount(1);
+  await expect(button('Library 标签')).toHaveAttribute('aria-current', 'page');
+  await expect(library.getByText('Imports/课件', { exact: true })).toBeVisible();
+  await expect(page.locator('.tablet-preview')).toHaveCount(0);
+  await button('Books').click();
+  await expect(button('Edit')).toBeVisible();
+  await button('Library 标签').click();
+  await expect(library.getByRole('button', { name: '↑ 上一级' })).toBeVisible();
 });

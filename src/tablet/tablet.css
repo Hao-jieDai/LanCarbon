@@ -23,3 +23,11 @@
 .tablet-brand{display:flex;align-items:center;gap:9px}.tablet-brand img{width:36px;height:36px;object-fit:contain}
 .library-folder-tools{display:flex;align-items:center;gap:4px;margin-bottom:8px}.library-folder-tools select{min-width:0;flex:1}.library-child{display:block;width:100%;border:0;text-align:left;overflow-wrap:anywhere}
 .translation-fields{border:0;padding:0;margin:8px 0;min-width:0}
+.tablet-sidebar footer{margin-top:auto}
+.tablet-library-workspace{flex:1;min-height:0;overflow:auto;padding:18px clamp(16px,3vw,40px)}
+.tablet-library-workspace h1{font-size:24px;margin:0 0 12px}
+.library-path{font-size:14px;font-weight:600;color:#735e62;overflow-wrap:anywhere;margin:0 0 8px}
+.tablet-library-workspace .library-folder-files{border:0;margin:0;padding:0}
+.tablet-library-workspace .library-file,.tablet-library-workspace .library-child{font-size:15px;padding:10px 8px}
+.tablet-library-workspace .library-file:hover{background:var(--rose)}
+.tablet-library-workspace .library-folder{border-top:1px solid var(--border);margin-top:12px}
