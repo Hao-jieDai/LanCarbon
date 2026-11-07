@@ -1,3 +1,4 @@
+import { useColorTheme } from "./components/ThemeSwitch";
 import type { CitationTarget } from "./shared/grounding";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookSettingsDialog, ChooseBookDialog, CreateBookDialog, DataLocationDialog, PagePropertiesDialog } from "./components/BookDialogs";
@@ -20,7 +21,7 @@ import { ensurePhase3Guide } from "./shared/phase3Guide";
 import { ensurePhase4Guide } from "./shared/phase4Guide";
 import { ensurePhase5Guide } from "./shared/phase5Guide";
 import type { PreviewDocument } from "./preview/mystPreview";
-import type { Book, BookCheckIssue, Note, NoteFilter, SaveState, Theme, WorkspaceFile, WorkspaceSortOrder } from "./shared/types";
+import type { Book, BookCheckIssue, Note, NoteFilter, SaveState, WorkspaceFile, WorkspaceSortOrder } from "./shared/types";
 import { RESEARCH_PAGES, type ResearchPage, type WorkspaceMode } from "./shared/research";
 import { ResearchWorkspace } from "./components/ResearchWorkspace";
 import { TranslationWidget } from "./components/TranslationWidget";
@@ -40,13 +41,11 @@ function navigation(): WorkspaceNavigation {
   } catch { return {}; }
 }
 
-const THEME_KEY = "lancarbon-theme-v1";
 const LAST_BOOK_KEY = "lancarbon-last-book-v1";
 const NOTES_SORT_KEY = "lancarbon-notes-sort-v1";
 const BOOKS_SORT_KEY = "lancarbon-books-sort-v1";
 function initialSort(key: string): WorkspaceSortOrder { try { const value = localStorage.getItem(key); return value === "created" || value === "title" ? value : "updated"; } catch { return "updated"; } }
 function lastBookId(): string | null { try { return localStorage.getItem(LAST_BOOK_KEY); } catch { return null; } }
-function initialTheme(): Theme { try { return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark"; } catch { return "dark"; } }
 
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceFile>(createEmptyWorkspace());
@@ -78,7 +77,7 @@ export function App() {
   const [filter, setFilter] = useState<NoteFilter>("all");
   const [notesSort, setNotesSort] = useState<WorkspaceSortOrder>(() => initialSort(NOTES_SORT_KEY));
   const [booksSort, setBooksSort] = useState<WorkspaceSortOrder>(() => initialSort(BOOKS_SORT_KEY));
-  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [theme, setTheme] = useColorTheme("dark");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return localStorage.getItem(SIDEBAR_KEY) === "true"; } catch { return false; } });
   const [rightOpen, setRightOpen] = useState(false);
   const [chatOpened, setChatOpened] = useState(false);
@@ -155,7 +154,6 @@ export function App() {
     return () => { cancelled = true; clearTimeout(saveTimer.current); clearTimeout(toastTimer.current); };
   }, [persist, showToast]);
 
-  useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem(THEME_KEY, theme); } catch { /* optional */ } }, [theme]);
   useEffect(() => window.notesDesktop.onAssetConflict?.(setAssetConflict), []);
   useEffect(() => { try { localStorage.setItem(NOTES_SORT_KEY, notesSort); localStorage.setItem(BOOKS_SORT_KEY, booksSort); } catch { /* optional preferences */ } }, [notesSort, booksSort]);
   useEffect(() => {

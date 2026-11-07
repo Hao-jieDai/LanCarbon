@@ -7,6 +7,8 @@ import { renderMystPreview, type PreviewAssets } from "../preview/mystPreview";
 import type { Note } from "../shared/types";
 import { emptyData, sha256, toBase64, type TabletData } from "./model";
 import { LocalTabletStorage } from "./storage";
+import { ThemeSwitch, useColorTheme } from "../components/ThemeSwitch";
+import { TabletReadMe } from "./TabletReadMe";
 import { TabletEditor } from "./Editor";
 import { BookNavigation } from "./BookNavigation";
 import { FolderDialog, type FolderAction, LibraryDeleteDialog } from "./LibraryNavigation";
@@ -25,11 +27,12 @@ import { AnnotationDialog, type AnnotationAction } from "./AnnotationDialog";
 import { changeWriting, parentOf, type WritingAction } from "./writing";
 import { WritingDialog } from "./WritingDialog";
 import { WritingButton } from "./WritingButton";
-import { fileTab, libraryWorkspace, noteTab, useWorkspaceTabs } from "./workspaceTabs";
+import { fileTab, libraryWorkspace, noteTab, readmeTab, useWorkspaceTabs } from "./workspaceTabs";
 
 const storage = new DirectoryStorage(new LocalTabletStorage());
 const reason = (e: unknown) => e instanceof Error ? e.message : String(e);
 export function TabletApp() {
+  const [theme, setTheme] = useColorTheme("light");
   const [data, setData] = useState<TabletData>(emptyData()), dataRef = useRef(data);
   const [loaded, setLoaded] = useState(false), [section, setSection] = useState("notes");
   const [notice, setNotice] = useState("Loading local workspace…"), [saved, setSaved] = useState(false), [locked, setLocked] = useState(false), lockedRef = useRef(false), [previewNotes, setPreviewNotes] = useState<Set<string>>(new Set()), [revision, setRevision] = useState(0);
@@ -180,6 +183,7 @@ export function TabletApp() {
   function openTab(key: string) {
     if (!key) return;
     if (key === libraryWorkspace || key.startsWith("file/")) setSection("library");
+    else if (key === readmeTab) setSection("notes");
     else {
       const category = getBookForNote(dataRef.current.books, key.slice(5)) ? "books" : "notes";
       lastWriting.current[category] = key;
@@ -396,7 +400,7 @@ export function TabletApp() {
   function selectSection(category: string) {
     if (category === "library") { openTab(libraryWorkspace); return; }
     setSection(category);
-    if (!browsingLibrary && !fileId) return;
+    if (!browsingLibrary && !fileId && tabs.activeKey !== readmeTab) return;
     const remembered = lastWriting.current[category];
     const first = category === "books" ? data.books[0]?.pages[data.books[0].homePageId]?.noteId : visibleNotes[0]?.id;
     if (remembered && tabs.visible.includes(remembered)) openTab(remembered);
@@ -418,11 +422,12 @@ export function TabletApp() {
         <BookNavigation books={data.books} notes={data.notes} activeNoteId={document ? "" : active} onOpen={openNote} onAddPage={addNote}/>
       </> : section === "notes" ? <>
         <button disabled={!loaded || locked} onClick={() => addNote()}>＋ New Note</button>
-        <div className="item-list">{visibleNotes.map(n => <div className="writing-row" key={n.id}>
+        <div className="item-list"><button className={"tablet-readme-entry" + (tabs.activeKey === readmeTab ? " selected" : "")}
+          aria-label="ReadMe · 平板更新" onClick={() => openTab(readmeTab)}>ReadMe <small>平板更新</small></button>{visibleNotes.map(n => <div className="writing-row" key={n.id}>
           <button className={`note-open ${n.id === active && !document ? "selected" : ""}`} onClick={() => openNote(n.id)}>{n.title || "Untitled Note"}</button>
         </div>)}</div>
       </> : <LibrarySidebar folders={data.folders} location={{collection: location.collection, folderId: folder}} onBrowse={browse}/>}
-      <footer><button title="Translate (Ctrl+Alt+T)" aria-keyshortcuts="Control+Alt+T" onClick={() => setPanel(panel === "translation" ? undefined : "translation")}>Translate</button><button onClick={() => setPanel(panel === "sync" ? undefined : "sync")}>Sync</button></footer>
+      <footer><button title="Translate (Ctrl+Alt+T)" aria-keyshortcuts="Control+Alt+T" onClick={() => setPanel(panel === "translation" ? undefined : "translation")}>Translate</button><button onClick={() => setPanel(panel === "sync" ? undefined : "sync")}>Sync</button><ThemeSwitch theme={theme} onChange={setTheme}/></footer>
     </aside><main><div className="tablet-tabs" hidden={!tabs.visible.length}>{tabs.visible.map(key => {
       const title = tabs.titles.get(key)!;
       return <div key={key} className={`tablet-tab ${key === tabs.activeKey ? "selected" : ""}`}>
@@ -430,7 +435,7 @@ export function TabletApp() {
         <button className="tablet-tab-close" aria-label={`关闭 ${title} 标签`} onClick={() => { const next = tabs.close(key); if (key === tabs.activeKey) openTab(next); }}>×</button>
       </div>;
     })}</div>
-      {browsingLibrary ? <TabletLibrary scroll={libraryScroll} data={data} location={{collection: location.collection, folderId: folder}} filters={filters} onFilter={setFilters}
+      {tabs.activeKey === readmeTab ? <TabletReadMe/> : browsingLibrary ? <TabletLibrary scroll={libraryScroll} data={data} location={{collection: location.collection, folderId: folder}} filters={filters} onFilter={setFilters}
         onImport={() => libraryInput.current?.click()} onCreate={() => setFolderAction({kind: "create", parentId: folder})}
         onRefresh={storage.root ? () => run(() => directoryJob("refresh")) : undefined}
         onOpen={id => openTab(fileTab(id))} onMove={id => setFolderAction({kind: "move", documentId: id})} onDelete={setRemovingFile}/> : document ? <><div className="content-toolbar"><strong>{document.title}</strong>{(["highlight", "underline", "comment"] as const).map(kind =>
@@ -455,7 +460,7 @@ export function TabletApp() {
           ? <WritingButton icon="delete" label={`删除 Book ${activeBook.settings.title || "Untitled Book"}`} onClick={() => setWritingAction({ kind: "book", bookId: activeBook.id })}/>
           : <WritingButton icon="delete" label={`删除页面 ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "page", bookId: activeBook.id, pageId: activePage.id })}/>
           : <WritingButton icon="delete" label={`删除 Note ${note.title || "Untitled Note"}`} onClick={() => setWritingAction({ kind: "note", noteId: active })}/>}
-      </div>{preview ? <article ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={{ __html: html }}/> : <TabletEditor key={note.id + revision} id={note.id + revision} value={note.content} onChange={content => editNote({ content })} onSelection={selected}/>}</> : <div className="empty-state"><h1>开始记笔记</h1><p>创建 Note 或 Book，或者从 Library 导入 PDF、EPUB。</p><p>本机内容可离线编辑；翻译和同步需要连接。</p></div>}
+      </div>{preview ? <article ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={{ __html: html }}/> : <TabletEditor theme={theme} key={note.id + revision} id={note.id + revision} value={note.content} onChange={content => editNote({ content })} onSelection={selected}/>}</> : <div className="empty-state"><h1>开始记笔记</h1><p>创建 Note 或 Book，或者从 Library 导入 PDF、EPUB。</p><p>本机内容可离线编辑；翻译和同步需要连接。</p></div>}
     </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : "Sync"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="选择正文，或粘贴待翻译内容" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>清空选文</button><details><summary>翻译设置</summary><fieldset disabled={savingSettings} className="translation-fields">
       <label>HTTPS 接口<input value={endpoint} onChange={e => { settingsChanged.current = true; setEndpoint(e.target.value); }}/></label>
       <label>模型 ID<input value={model} onChange={e => { settingsChanged.current = true; setModel(e.target.value); }}/></label>

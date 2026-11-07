@@ -11,7 +11,8 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 export interface ReaderSelection { text: string; anchor: AnnotationAnchor }
 export function TabletReader({ bytes, format, annotations, onSelection, initialIndex, onPageChange, jump }: { bytes: Uint8Array; format: "pdf" | "epub"; annotations: ReadingAnnotation[]; onSelection(selection: ReaderSelection): void; initialIndex: number; onPageChange(index: number): void; jump?: ReadingAnnotation }) {
   const host = useRef<HTMLDivElement>(null), page = useRef<HTMLDivElement>(null), html = useRef<HTMLDivElement>(null);
-  const [pdf, setPdf] = useState<PDFDocumentProxy>(), [epub, setEpub] = useState<TabletEpub>(), [index, setIndex] = useState(initialIndex), [count, setCount] = useState(0), [error, setError] = useState(""), [chapterPath, setChapterPath] = useState(""), [width, setWidth] = useState(800), [ready, setReady] = useState(false);
+  const [pdf, setPdf] = useState<PDFDocumentProxy>(), [epub, setEpub] = useState<TabletEpub>(), [index, setIndex] = useState(initialIndex), [count, setCount] = useState(0), [error, setError] = useState(""), [chapterPath, setChapterPath] = useState(""), [width, setWidth] = useState(800), [renderedIndex, setRenderedIndex] = useState<number>();
+  const ready = renderedIndex === index;
   useEffect(() => { const observer = new ResizeObserver(([e]) => setWidth(Math.max(200, e.contentRect.width - 40))); observer.observe(host.current!); return () => observer.disconnect(); }, []);
   useEffect(() => {
     let live = true, task: ReturnType<typeof getDocument> | undefined, book: TabletEpub | undefined;
@@ -26,7 +27,7 @@ export function TabletReader({ bytes, format, annotations, onSelection, initialI
   useEffect(() => {
     if (!pdf || !page.current) return;
     let live = true, render: ReturnType<Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]> | undefined, text: TextLayer | undefined;
-    const container = page.current; setReady(false); container.replaceChildren();
+    const container = page.current; setRenderedIndex(undefined); container.replaceChildren();
     void (async () => {
       const p = await pdf.getPage(index + 1); if (!live) return;
       const scale = Math.min(2, width / p.getViewport({ scale: 1 }).width), viewport = p.getViewport({ scale }), ratio = Math.min(devicePixelRatio, 2);
@@ -34,7 +35,8 @@ export function TabletReader({ bytes, format, annotations, onSelection, initialI
       const canvas = document.createElement("canvas"), layer = document.createElement("div"); layer.className = "textLayer";
       canvas.width = Math.ceil(viewport.width * ratio); canvas.height = Math.ceil(viewport.height * ratio); canvas.style.width = viewport.width + "px"; canvas.style.height = viewport.height + "px"; container.append(canvas, layer);
       render = p.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport, transform: [ratio, 0, 0, ratio, 0, 0] }); await render.promise; if (!live) return;
-      text = new TextLayer({ textContentSource: await p.getTextContent(), container: layer, viewport }); await text.render(); if (live) setReady(true);
+      const textContentSource = await p.getTextContent(); if (!live) return;
+      text = new TextLayer({ textContentSource, container: layer, viewport }); await text.render(); if (live) setRenderedIndex(index);
     })().catch(e => { if (live) setError(String(e)); });
     return () => { live = false; render?.cancel(); text?.cancel(); };
   }, [pdf, index, width]);
@@ -44,11 +46,11 @@ export function TabletReader({ bytes, format, annotations, onSelection, initialI
   useEffect(() => {
     if (!epub) return;
     let live = true;
-    setReady(false); setChapterPath("");
+    setRenderedIndex(undefined); setChapterPath("");
     void epub.chapter(index).then(value => {
       if (live && html.current) {
         html.current.innerHTML = value;
-        setChapterPath(epub.chapters[index].file); setReady(true);
+        setChapterPath(epub.chapters[index].file); setRenderedIndex(index);
       }
     }).catch(e => { if (live) setError(String(e)); });
     return () => { live = false; };
@@ -123,5 +125,5 @@ export function TabletReader({ bytes, format, annotations, onSelection, initialI
       document.removeEventListener("selectionchange", afterTouch);
     };
   }, []);
-  return <div className="tablet-reader" ref={host}><div className="reader-nav"><button disabled={index <= 0} onClick={() => setIndex(n => n - 1)}>上一页</button><span>{index + 1} / {count || "…"}</span><button disabled={index + 1 >= count} onClick={() => setIndex(n => n + 1)}>下一页</button>{epub && <span>{epub.chapters[index]?.title}</span>}</div>{error && <p role="alert">{error}</p>}<div className="reader-scroll" onMouseUp={select} onTouchEnd={select} onKeyUp={select}>{format === "pdf" ? <div className="tablet-pdf-page" ref={page}/> : <article className="tablet-epub epub-prose" ref={html}/>}</div></div>;
+  return <div className="tablet-reader" ref={host}><div className="reader-nav"><button disabled={index <= 0} onClick={() => setIndex(n => n - 1)}>上一页</button><span>{index + 1} / {count || "…"}</span><button disabled={index + 1 >= count} onClick={() => setIndex(n => n + 1)}>下一页</button>{epub && <span>{epub.chapters[index]?.title}</span>}</div>{error && <p role="alert">{error}</p>}<div key={index} className="reader-scroll" onMouseUp={select} onTouchEnd={select} onKeyUp={select}>{format === "pdf" ? <div className="tablet-pdf-page" ref={page}/> : <article className="tablet-epub epub-prose" ref={html}/>}</div></div>;
 }

@@ -450,3 +450,88 @@ test('Library collections, filters and row actions work at tablet widths', async
   await page.setViewportSize({width:1280,height:800});
   await page.screenshot({path:'acceptance/harmony/tablet-library-workspace.png'});
 });
+
+for (const format of ['pdf', 'epub'] as const) {
+  test(format + ' turns from the bottom to the top while themes and annotation jumps keep their place', async ({page}) => {
+    const button = (name: string) => page.getByRole('button', {name,exact:true});
+    const viewport = page.locator('.reader-scroll');
+    const top = () => viewport.evaluate(el => el.scrollTop);
+    const bottom = async () => {
+      await viewport.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await expect.poll(top).toBeGreaterThan(100);
+    };
+    await page.setViewportSize({width:1120,height:650});
+    await page.goto('http://127.0.0.1:5178/tablet.html');
+    await button('Library').click();
+    const title = 'Pages.' + format;
+    await page.locator('input[type=file]').nth(1).setInputFiles({
+      name:title, mimeType:format === 'pdf' ? 'application/pdf' : 'application/epub+zip',
+      buffer:format === 'pdf' ? readerPdfFixture(3) : readerEpubFixture()
+    });
+    await button(title).click();
+    const content = page.locator(format === 'pdf' ? '.textLayer' : '.epub-prose');
+    await expect(content).toContainText(format === 'pdf' ? 'page 1.' : 'Climate investment paragraph 99');
+    if (format === 'epub') {
+      await selectText(page,'.epub-prose p:last-of-type'); await button('highlight').click();
+    }
+    await bottom();
+    const before = await top();
+    await page.getByRole('button',{name:/Dark$/}).click();
+    await expect.poll(top).toBe(before);
+    if (format === 'pdf') await expect(page.locator('.tablet-pdf-page')).toHaveCSS('background-color','rgb(255, 255, 255)');
+    else await expect(content).toHaveCSS('background-color','rgb(21, 17, 18)');
+    await button('下一页').click();
+    await expect(content).toContainText(format === 'pdf' ? 'page 2.' : 'Evidence paragraph 79');
+    await expect.poll(top).toBe(0);
+    await bottom(); await button('上一页').click();
+    await expect(content).toContainText(format === 'pdf' ? 'page 1.' : 'Climate investment paragraph 99');
+    await expect.poll(top).toBe(0);
+    if (format === 'epub') {
+      await button('下一页').click();
+      await page.getByText('Annotations (1)',{exact:true}).click();
+      await page.locator('.annotation-list').getByRole('button',{name:/Chapter 1/}).click();
+      await expect(page.locator('.tablet-mark')).toBeInViewport();
+      await expect.poll(top).toBeGreaterThan(100);
+    }
+  });
+}
+
+test('tablet remembers its theme and provides a bundled versioned ReadMe separate from personal writing', async ({page}) => {
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  const dark = page.getByRole('button',{name:/Dark$/}), light = page.getByRole('button',{name:/Light$/});
+  const readme = page.getByRole('button',{name:'ReadMe · 平板更新',exact:true});
+  const article = page.getByRole('article',{name:'平板更新记录'});
+  await expect(light).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'＋ New Note'}).click();
+  await page.getByLabel('Note title',{exact:true}).fill('ReadMe');
+  const editor = page.locator('.cm-content');
+  await editor.fill('个人笔记'); await editor.press('End');
+  await editor.pressSequentially('ABC');
+  await dark.click(); await expect(dark).toHaveAttribute('aria-pressed','true');
+  await expect(editor).toHaveText('个人笔记ABC');
+  await editor.press('Control+z'); await expect(editor).not.toContainText('ABC');
+  await editor.fill('个人笔记');
+  await readme.click();
+  const manifest = JSON.parse(await fs.readFile('harmony/AppScope/app.json5','utf8'));
+  await expect(article.getByRole('heading',{level:2}).first()).toHaveText(manifest.app.versionName);
+  await expect(article.getByRole('heading',{name:'0.1.9',exact:true})).toBeVisible();
+  await expect(page.getByLabel('Note title',{exact:true})).toHaveCount(0);
+  await page.locator('.tablet-tabs').getByRole('button',{name:'ReadMe',exact:true}).click();
+  await expect(editor).toHaveText('个人笔记');
+  await expect(page.locator('.save-status')).toHaveText('已保存'); await page.reload();
+  await expect(dark).toHaveAttribute('aria-pressed','true');
+  const stored = await page.evaluate(() => new Promise<string[]>((resolve,reject) => {
+    const open = indexedDB.open('lancarbon-harmony-validation-1');
+    open.onsuccess = () => {
+      const db = open.result, r = db.transaction('state').objectStore('state').get('data');
+      r.onsuccess = () => { db.close(); resolve(r.result.notes.map((n: {content:string}) => n.content)); };
+      r.onerror = () => reject(r.error);
+    };
+    open.onerror = () => reject(open.error);
+  }));
+  expect(stored).toEqual(['个人笔记']);
+  await readme.click();
+  await expect(article).toHaveCSS('color','rgb(241, 232, 232)');
+  await page.screenshot({path:'acceptance/harmony/tablet-dark-readme.png'});
+  await light.click(); await page.reload(); await expect(light).toHaveAttribute('aria-pressed','true');
+});

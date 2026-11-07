@@ -1,9 +1,8 @@
 import { indentWithTab } from "@codemirror/commands";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { markdownHighlighting } from "../editor/markdownHighlighting";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { Compartment, EditorState, Prec, StateEffect } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
-import { tags } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef, useState } from "react";
 import type { Theme } from "../shared/types";
@@ -34,26 +33,6 @@ interface MarkdownEditorProps {
   onChange(value: string): void;
 }
 
-const lightHighlight = HighlightStyle.define([
-  { tag: tags.heading, color: "#8f5155", fontWeight: "700" },
-  { tag: [tags.link, tags.url], color: "#9b5c60", textDecoration: "underline" },
-  { tag: [tags.emphasis, tags.strong], color: "#74464a" },
-  { tag: [tags.monospace, tags.meta], color: "#786164" },
-  { tag: tags.quote, color: "#8a7476", fontStyle: "italic" },
-  { tag: [tags.keyword, tags.atom], color: "#9f5d61" },
-  { tag: tags.comment, color: "#9b8789" }
-]);
-
-const darkHighlight = HighlightStyle.define([
-  { tag: tags.heading, color: "#dda9a9", fontWeight: "700" },
-  { tag: [tags.link, tags.url], color: "#d3a0a0", textDecoration: "underline" },
-  { tag: [tags.emphasis, tags.strong], color: "#e2bebe" },
-  { tag: [tags.monospace, tags.meta], color: "#c7acad" },
-  { tag: tags.quote, color: "#ad9597", fontStyle: "italic" },
-  { tag: [tags.keyword, tags.atom], color: "#d99d9f" },
-  { tag: tags.comment, color: "#987f81" }
-]);
-
 function editorTheme(theme: Theme) {
   const dark = theme === "dark";
   return [
@@ -83,7 +62,7 @@ function editorTheme(theme: Theme) {
       ".cm-panels, .cm-tooltip": { color: "var(--ink)", backgroundColor: "var(--surface)", borderColor: "var(--line)" },
       ".cm-searchMatch": { backgroundColor: "var(--accent-soft)", outline: "1px solid var(--accent)" }
     }, { dark }),
-    syntaxHighlighting(dark ? darkHighlight : lightHighlight)
+    markdownHighlighting(theme)
   ];
 }
 

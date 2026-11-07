@@ -4,9 +4,9 @@
 
 ## 当前交付状态
 
-**Windows 2.5.6 与鸿蒙验证版 0.1.9（versionCode 10）支持在电脑热点上直接配对、双向同步及重启后自动重连。** MatePad Edge 与 Windows 打包程序已使用隔离工作区完成真机验收。平板继续使用上次授权的公开工作目录，既有桌面 Windows 配对独立保存。
+**Windows 2.5.6 与鸿蒙验证版 0.1.10（versionCode 11）支持在电脑热点上直接配对、双向同步及重启后自动重连。** MatePad Edge 与 Windows 打包程序已使用隔离工作区完成真机验收。平板继续使用上次授权的公开工作目录，既有桌面 Windows 配对独立保存。
 
-本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26，工程兼容目标为 API 12。编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`，本机签名验证包另存为 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.9.hap`。设备调试签名绑定获授权的设备。
+本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26，工程兼容目标为 API 12。编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`，本机签名验证包另存为 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.10.hap`。设备调试签名绑定获授权的设备。
 
 签名登录最初报网络/HTTP 代理错误；日志显示本地回调 socket 创建失败，从开始菜单重开 IDE 后登录恢复，未修改网络设置，根因未确定。打开平板 USB 调试并允许授权后成功生成签名；另将默认 Product 关联到生成的 `default` signingConfig。初次启动白屏的根因是 ArkWeb 对 `resource:` 页面 ES module/CSS 的跨域限制。现按官方方式将固定 HTTPS 来源 `https://lancarbon.invalid/` 的资源请求映射到安装包内 `web/` 静态文件，并拒绝其他网络来源及路径穿越；没有关闭跨域或证书校验。
 
@@ -166,3 +166,13 @@ MatePad Edge 已覆盖安装 0.1.8 / 9，真机实际从 Note、Book 分别进�
 从侧栏 Library 进入主工作区。左侧分类列出所有文件、Imports 及各级子目录、写作附件。主区可查找文件名、按类型筛选、按添加时间或名称排序，文件行提供移动文档、删除文件入口。打开文件后从侧栏 Library 回到原列表，保留筛选条件与浏览位置。顶部标签专用于写作页面和已打开的文件。
 
 签名包 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.9.hap` 共 9,215,796 字节，SHA-256 为 `00C8B4BFBCADA7366F0808AFC69596E11260C8F5078C66C71B7933F2CC5E66EE`，包内 266 个 Web 资源逐个核对。已通过类型检查、742 项离线测试与 14 项 Edge 平板界面测试，覆盖目录、搜索、筛选、排序、移动、删除确认、阅读和窄屏操作。真机覆盖安装后核对了笔记、书籍、批注、目录及 38 份原件。 已在 MatePad Edge 从 Note 和 Book 进入资料库、打开真实 PDF 与 EPUB，再从侧栏回到原目录和写作附件分类。
+
+### 0.1.10 阅读翻页、主题和平板 ReadMe
+
+PDF 每次翻页、EPUB 每次换章都会创建该页自己的滚动区域。批注跳转等目标页渲染完成后再定位到标记。侧栏底部的 **Light / Dark** 在本机保存；升级后默认沿用平板此前的浅色外观。切换外观保留编辑器会话和阅读位置，PDF 页面与图表保留原有配色。
+
+**Notes → ReadMe** 离线显示安装包内的平板更新记录。入口使用独立标签标识，个人笔记可以同名。每次更新鸿蒙版本时，在 `src/tablet/ReadMe.md` 顶部添加对应版本和用户可见变化。平板界面回归会比较最新条目与 `harmony/AppScope/app.json5` 的版本。ReadMe 和外观偏好均独立于同步工作区。
+
+签名验收包 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.10.hap` 共 9,219,900 字节，SHA-256 为 `348BF413AF0E7B339555714BD0AE6FE8E43C7461BFD8CFB7060FEE44F492B8F2`。已核对 266 个打包 Web 资源，通过类型检查、742 项离线测试及 17 项平板界面测试，覆盖长文档前后翻页、批注跳转、主题切换、编辑器撤销、重启恢复和同名笔记隔离。
+
+MatePad Edge 已覆盖安装 0.1.10 / 11。真机在 PDF 和 EPUB 中滑动阅读后分别前后翻页，同一页从页尾翻入与从顶部翻入的正文截图一致。实测打开内置 ReadMe、切换外观、冷启动恢复深色。升级前后的工作区、目录路径和 38 份原件的内容摘要已核对。
