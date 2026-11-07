@@ -8,16 +8,20 @@ export const fileTab = (id: string) => "file/" + id;
 export const readmeTab = "system/tablet-readme";
 export const libraryWorkspace = "library";
 
-export function useWorkspaceTabs(data: TabletData) {
-  const titles = useMemo(() => new Map<string, string>([
+export function workspaceTitles(data: TabletData) {
+  return new Map<string, string>([
     [readmeTab, "ReadMe · HarmonyOS"],
     ...guidePages.map(page => [page.key, page.title] as const),
     ...data.notes.map(n => [noteTab(n.id), n.title || "Untitled Note"] as const),
     ...data.documents.map(d => [fileTab(d.id), d.title] as const),
     ...data.assets.filter(a => !a.documentId).map(a => [fileTab(a.id), a.name] as const),
-  ]), [data.notes, data.documents, data.assets]);
+  ]);
+}
+
+export function useWorkspaceTabs(data: TabletData) {
+  const titles = useMemo(() => workspaceTitles(data), [data.notes, data.documents, data.assets]);
   const [keys, setKeys] = useState<string[]>([]), [selected, setSelected] = useState("");
-  const visible = keys.filter(key => titles.has(key));
+  const visible = keys.every(key => titles.has(key)) ? keys : keys.filter(key => titles.has(key));
   const activeKey = !selected || selected === libraryWorkspace || visible.includes(selected) ? selected
     : selected.startsWith("file/") ? libraryWorkspace : visible.at(-1) ?? "";
   useEffect(() => {
@@ -34,5 +38,6 @@ export function useWorkspaceTabs(data: TabletData) {
     const neighbor = remaining[visible.indexOf(key)] ?? remaining.at(-1) ?? "";
     return key.startsWith("file/") && !neighbor.startsWith("file/") ? libraryWorkspace : neighbor;
   }
-  return { visible, titles, activeKey, open, close };
+  function restore(keys: string[], active: string) { setKeys(keys); setSelected(active); }
+  return { visible, titles, activeKey, open, close, restore };
 }

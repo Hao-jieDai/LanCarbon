@@ -19,6 +19,8 @@ export interface EditorSession { state?: EditorState; scrollTop?: number; articl
 
 interface MarkdownEditorProps {
   session?: EditorSession;
+  initialPosition?: { cursor: number; editTop: number };
+  onPositionChange?(change: { cursor?: number; editTop?: number }): void;
   navigation?: EditorNavigation | null;
   onNavigated?(): void;
   bibliographyBook?: Book;
@@ -68,7 +70,7 @@ function editorTheme(theme: Theme) {
   ];
 }
 
-export function MarkdownEditor({ session, value, theme, visible = true, onChange, onTextSelection, compactToolbar = false, resourceNotes = [], resourceBooks = [], beforeResourceChange, onResourcesChanged,bibliographyBook,onBibliographyBookChange,navigation,onNavigated }: MarkdownEditorProps) {
+export function MarkdownEditor({ session, initialPosition, onPositionChange, value, theme, visible = true, onChange, onTextSelection, compactToolbar = false, resourceNotes = [], resourceBooks = [], beforeResourceChange, onResourcesChanged,bibliographyBook,onBibliographyBookChange,navigation,onNavigated }: MarkdownEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -161,18 +163,26 @@ export function MarkdownEditor({ session, value, theme, visible = true, onChange
           placeholder("Start writing here…"),
           themeCompartmentRef.current.of(editorTheme(theme)),
           EditorView.updateListener.of(update => {
+            if (update.selectionSet || update.docChanged) onPositionChange?.({ cursor: update.state.selection.main.head });
             if (update.docChanged) onChangeRef.current(update.state.doc.toString());
             if (update.docChanged || update.selectionSet) setRevision(value => value + 1);
           })
         ];
-    const state = session?.state?.doc.toString() === value
+    const baseState = session?.state?.doc.toString() === value
       ? session.state.update({ effects: StateEffect.reconfigure.of(extensions) }).state
       : EditorState.create({ doc: value, extensions });
+    const state = initialPosition?.cursor
+      ? baseState.update({ selection: { anchor: Math.min(initialPosition.cursor, baseState.doc.length) } }).state
+      : baseState;
     const view = new EditorView({ parent: hostRef.current, state });
-    if (session?.scrollTop) requestAnimationFrame(() => { if (viewRef.current === view) view.scrollDOM.scrollTop = session.scrollTop!; });
+    const top = initialPosition?.editTop;
+    if (top) view.requestMeasure({ read: () => top, write: y => { view.scrollDOM.scrollTop = y; } });
+    else if (session?.scrollTop) requestAnimationFrame(() => { if (viewRef.current === view) view.scrollDOM.scrollTop = session.scrollTop!; });
+    const scrolled = () => { if (view.scrollDOM.clientHeight) onPositionChange?.({ editTop: view.scrollDOM.scrollTop }); };
+    if (onPositionChange) view.scrollDOM.addEventListener("scroll", scrolled, { passive: true });
     viewRef.current = view;
     setEditorView(view);
-    return () => { cancelAnimationFrame(selectionFrame); if (session) { session.state = view.state; session.scrollTop = view.scrollDOM.scrollTop; } viewRef.current = null; view.destroy(); };
+    return () => { cancelAnimationFrame(selectionFrame); view.scrollDOM.removeEventListener("scroll", scrolled); if (session) { session.state = view.state; session.scrollTop = view.scrollDOM.scrollTop; } viewRef.current = null; view.destroy(); };
     // The editor belongs to one note. External value/theme changes are handled
     // by the focused effects below without recreating selection or undo history.
     // eslint-disable-next-line react-hooks/exhaustive-deps

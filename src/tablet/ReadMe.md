@@ -1,5 +1,9 @@
 # LanCarbon · HarmonyOS release notes
 
+## 0.1.16
+
+Reopen LanCarbon to resume your tabs in order on the last active page. Each Note and Book page remembers its editing mode, cursor and scroll position. PDFs and EPUBs reopen on the last page or chapter at the saved reading position. Choose Next or Previous to start at the top. These preferences are saved on this tablet.
+
 ## 0.1.15
 
 Text selections in the editor and preview now use dusty rose in Light and muted plum in Dark. Selected text stays highlighted in preview when the translation panel updates.
@@ -70,6 +74,10 @@ The first device build provided offline Notes, Books and attachments, PDF and EP
 ---
 
 # LanCarbon · 鸿蒙平板更新记录
+
+## 0.1.16
+
+重新打开软件会恢复标签顺序与当前页。每篇笔记和书页分别记住编辑或预览模式、光标和滚动位置；PDF 和 EPUB 会回到上次读到的页或章内位置。主动点 Next 或 Previous 仍从目标页顶部开始。上述记录保存在本平板。
 
 ## 0.1.15
 

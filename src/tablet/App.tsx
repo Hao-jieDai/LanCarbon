@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createNote } from "../shared/notes";
 import { createBook, addNoteToBook, getBookForNote } from "../shared/books";
 import { assetMarkdown, MAX_ASSET_BYTES, type Asset } from "../shared/assets";
@@ -29,7 +29,9 @@ import { AnnotationDialog, type AnnotationAction } from "./AnnotationDialog";
 import { changeWriting, parentOf, type WritingAction } from "./writing";
 import { WritingDialog } from "./WritingDialog";
 import { WritingButton } from "./WritingButton";
-import { fileTab, libraryWorkspace, noteTab, readmeTab, useWorkspaceTabs } from "./workspaceTabs";
+import { fileTab, libraryWorkspace, noteTab, readmeTab, workspaceTitles, useWorkspaceTabs } from "./workspaceTabs";
+
+import { rememberScroll, TabletResume } from "./resume";
 
 const storage = new DirectoryStorage(new LocalTabletStorage());
 const reason = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -88,7 +90,7 @@ export function TabletApp() {
   const document = data.documents.find(d => d.id === fileId);
   const attachment = data.assets.find(a => a.id === fileId && !a.documentId);
   const [readerFile, setReaderFile] = useState<{ hash: string; bytes?: Uint8Array; error?: string }>();
-  const positions = useRef(new Map<string, number>());
+  const [resume, setResume] = useState<TabletResume>();
   const readerKey = document ? fileTab(document.id) + "/" + document.sha256 : "";
   const preview = previewNotes.has(active);
   const note = data.notes.find(n => n.id === active), activeBook = getBookForNote(data.books, active);
@@ -105,6 +107,33 @@ export function TabletApp() {
     dataRef.current = next; setData(next); setSaved(false); clearTimeout(timer.current);
     timer.current = setTimeout(() => { void persist(next); }, 250);
   };
+  function restoreWorkspace(value: TabletData) {
+    const local = new TabletResume(storage.root), layout = local.layout(), titles = workspaceTitles(value);
+    const first = value.notes[0];
+    const keys = layout ? [...new Set(layout.tabs.filter(key => titles.has(key)))] : first ? [noteTab(first.id)] : [];
+    const selected = layout?.active ?? keys[0] ?? "";
+    const restored = !selected || selected === libraryWorkspace || keys.includes(selected) ? selected
+      : selected.startsWith("file/") ? libraryWorkspace : keys.at(-1) ?? "";
+    const category = (key: string) => guideByKey.has(key) || (key.startsWith("note/") && getBookForNote(value.books, key.slice(5))) ? "books" : "notes";
+    lastWriting.current = {};
+    for (const key of [...keys, restored]) {
+      if (key && key !== libraryWorkspace && !key.startsWith("file/")) lastWriting.current[category(key)] = key;
+    }
+    tabs.restore(keys, restored);
+    setSection(layout && selected === restored ? layout.section : restored === libraryWorkspace || restored.startsWith("file/") ? "library" : category(restored));
+    setPreviewNotes(new Set(layout?.previews.filter(id => titles.has(noteTab(id)))));
+    setResume(local);
+  }
+  useLayoutEffect(() => {
+    if (loaded && resume) resume.saveLayout({ tabs: tabs.visible, active: tabs.activeKey, section, previews: [...previewNotes] });
+  }, [loaded, resume, tabs.visible, tabs.activeKey, section, previewNotes]);
+  useEffect(() => {
+    if (!resume) return;
+    const save = () => resume.flush();
+    window.addEventListener("pagehide", save);
+    globalThis.document.addEventListener("visibilitychange", save);
+    return () => { window.removeEventListener("pagehide", save); globalThis.document.removeEventListener("visibilitychange", save); save(); };
+  }, [resume]);
   useEffect(() => {
     let live = true;
     void (async () => {
@@ -115,9 +144,7 @@ export function TabletApp() {
       }
       if (!live) return;
       dataRef.current = value; setData(value);
-      const first = value.notes[0]?.id;
-      if (first) tabs.open(noteTab(first));
-      setSection(first && getBookForNote(value.books, first) ? "books" : "notes");
+      restoreWorkspace(value);
       setLoaded(true); setSaved(true); setNotice(status);
     })().catch(e => { if (live) setNotice("Could not load the local workspace. Your files are intact. " + reason(e)); });
     return () => { live = false; };
@@ -161,6 +188,10 @@ export function TabletApp() {
   });
   const selected = (text: string) => { setSource(old => continuous && old ? old + "\n" + text : text); };
   const previewArea = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const element = previewArea.current, key = tabs.activeKey;
+    if (resume && element && key) return rememberScroll(element, resume.position(key).fraction, fraction => resume.update(key, { fraction }));
+  }, [resume, tabs.activeKey, preview]);
   useEffect(() => {
     const root = previewArea.current;
     if (!root) return;
@@ -328,7 +359,7 @@ export function TabletApp() {
       if (loaded) await flush();
       if (operation === "choose" || !storage.root) {
         const migrated = await storage.bind(); dataRef.current = migrated; setData(migrated); setLoaded(true); setSaved(true);
-        if (!tabs.activeKey && migrated.notes.length) openNote(migrated.notes[0].id);
+        if (resume?.root !== storage.root) restoreWorkspace(migrated);
       }
       if (operation === "choose" || operation === "refresh") {
         const next = await storage.refresh();
@@ -449,8 +480,8 @@ export function TabletApp() {
         <WritingButton icon="delete" label={`Delete ${document.title}`} disabled={data.assets.some(a => a.documentId === fileId && a.systemManaged)} onClick={() => setRemovingFile(fileId)}/>
         <WritingButton icon="move" label="Move document" onClick={() => setFolderAction({kind:"move", documentId:fileId})}/>
       </div>
-      {readerFile?.hash === document.sha256 && readerFile.bytes ? <TabletReader key={readerKey} initialIndex={positions.current.get(readerKey) ?? 0}
-        onPageChange={index => { positions.current.set(readerKey, index); setSelection(undefined); }}
+      {resume && readerFile?.hash === document.sha256 && readerFile.bytes ? <TabletReader key={JSON.stringify([resume?.root, readerKey])} resume={resume} positionKey={readerKey}
+        onPageChange={() => setSelection(undefined)}
         bytes={readerFile.bytes} format={document.format} annotations={currentAnnotations} jump={jump} onSelection={value => { setSelection(value); selected(value.text); }}/>
         : <p role="status">{readerFile?.hash === document.sha256 && readerFile.error || "Opening document…"}</p>}
       <details className="annotation-list"><summary>Annotations ({currentAnnotations.length})</summary><button onClick={() => { const n = createNote({ title: document.title.slice(0, 90) + " · Annotations", content: annotationNoteContent(document.title, document.id, currentAnnotations, new Date().toISOString()) }); change({ ...dataRef.current, notes: [...dataRef.current.notes, n] }); openNote(n.id); }}>Export to Note</button>{currentAnnotations.map(a => <div key={a.id}><button onClick={() => setJump({ ...a })}>{annotationLocation(a)}</button><button onClick={() => setAction({ mode: "edit", annotation: a })}>Edit</button><button onClick={() => setAction({ mode: "delete", annotation: a })}>Delete</button><blockquote>{a.quote}</blockquote><p>{a.comment}</p></div>)}</details></> : attachment ? <>
@@ -466,7 +497,8 @@ export function TabletApp() {
           ? <WritingButton icon="delete" label={`Delete Book ${activeBook.settings.title || "Untitled Book"}`} onClick={() => setWritingAction({ kind: "book", bookId: activeBook.id })}/>
           : <WritingButton icon="delete" label={`Delete page ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "page", bookId: activeBook.id, pageId: activePage.id })}/>
           : <WritingButton icon="delete" label={`Delete Note ${note.title || "Untitled Note"}`} onClick={() => setWritingAction({ kind: "note", noteId: active })}/>}
-      </div>{preview ? <article ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={previewMarkup}/> : <div className="tablet-editor"><MarkdownEditor theme={theme} key={note.id + revision} value={note.content}
+      </div>{preview ? <article key={tabs.activeKey} ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={previewMarkup}/> : <div className="tablet-editor"><MarkdownEditor theme={theme} key={JSON.stringify([resume?.root, note.id, revision])} value={note.content}
+          initialPosition={resume?.position(tabs.activeKey)} onPositionChange={change => resume?.update(tabs.activeKey, change)}
           compactToolbar visible={!locked} onChange={content => editNote({ content })} onTextSelection={selected}/></div>}</> : <div className="empty-state"><h1>Start writing</h1><p>Create a Note or Book, or import a PDF or EPUB into Library.</p><p>Write and read offline. Connect to translate or sync.</p></div>}
     </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : "Sync"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="Select text or paste it here to translate" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>Clear selection</button><details><summary>Translation settings</summary><fieldset disabled={savingSettings} className="translation-fields">
       <label>HTTPS endpoint<input value={endpoint} onChange={e => { settingsChanged.current = true; setEndpoint(e.target.value); }}/></label>

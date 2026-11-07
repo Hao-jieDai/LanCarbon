@@ -26,7 +26,8 @@ test('local Notes, Books, image preview and cold browser restart preserve conten
      await expect(page.locator('.save-status')).toHaveText('Saved');
     await page.screenshot({ path: 'acceptance/harmony/tablet-book.png' }); await context.close();
     context = await chromium.launchPersistentContext(profile, { channel: 'msedge', headless: true, viewport: { width: 1440, height: 960 } }); page = context.pages()[0];
-    await page.goto('http://127.0.0.1:5178/tablet.html'); await expect(page.locator('.tablet-sidebar').getByRole('button', { name: '课堂笔记', exact: true })).toBeVisible();
+    await page.goto('http://127.0.0.1:5178/tablet.html'); await expect(page.locator('.cm-content')).toHaveText('Book 页面内容');
+    await expect(page.locator('.tablet-tab-open')).toHaveText(['课堂笔记','课程资料','第二章']);
     await page.getByRole('button', { name: 'Books', exact: true }).click(); await page.getByRole('button', { name: 'Open Book 课程资料', exact: true }).click();
     await page.locator('.tablet-sidebar').getByRole('button', { name: '第二章', exact: true }).click(); await expect(page.locator('.cm-content')).toContainText('Book 页面内容'); expect(errors).toEqual([]);
   } finally { await context.close(); await fs.rm(profile, { recursive: true, force: true }); }
@@ -61,7 +62,7 @@ test('PDF selection, annotations, EPUB reading and automatic continuous translat
   await selectText(page,'.tablet-epub p'); const count = await page.evaluate(() => (window as any).translationRequests.length);
   await page.waitForTimeout(650); expect(await page.evaluate(() => (window as any).translationRequests.length)).toBe(count);
   await page.screenshot({ path: 'acceptance/harmony/tablet-reader.png' }); expect(errors).toEqual([]);
-  await page.reload(); await page.getByRole('button', { name: 'Library', exact: true }).click(); await page.getByRole('button', { name: 'Research.pdf', exact: true }).click(); await expect(page.getByText('Annotations (1)', { exact: true })).toBeVisible();
+  await page.reload(); await page.getByRole('button', { name: 'Library', exact: true }).click(); await page.getByRole('table',{name:'Library files'}).getByRole('button', { name: 'Research.pdf', exact: true }).click(); await expect(page.getByText('Annotations (1)', { exact: true })).toBeVisible();
 });
 test('compressed EPUB runs without document scripts or external requests', async ({ page }) => {
   const remote: string[] = []; page.on('request', r => { if (!r.url().startsWith('http://127.0.0.1:5178') && !r.url().startsWith('blob:')) remote.push(r.url()); });
@@ -100,6 +101,8 @@ test('Book home renames, nested contents and tabs retain the correct book after 
   // Seed the existing database while the editor is closed so its autosave cannot overwrite the fixture.
   await page.route('**/seed.html', route => route.fulfill({ contentType: 'text/html', body: '<title>Seed</title>' }));
   await page.goto('http://127.0.0.1:5178/seed.html');
+  // Simulate upgrading an existing workspace that predates session preferences.
+  await page.evaluate(() => localStorage.clear());
   await page.evaluate(data => new Promise<void>((resolve, reject) => {
     const request = indexedDB.open('lancarbon-harmony-validation-1', 1);
     request.onsuccess = () => { const db = request.result, tx = db.transaction('state', 'readwrite'); tx.objectStore('state').put(data, 'data'); tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error); };
@@ -136,7 +139,7 @@ test('Book home renames, nested contents and tabs retain the correct book after 
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await page.reload();
   const restored = page.getByRole('region', { name: 'Book: 能源课程', exact: true });
-  await expect(page.getByLabel('Book title', { exact: true })).toHaveValue('能源课程');
+  await expect(page.getByLabel('Note title', { exact: true })).toHaveValue('新增页面');
   await restored.getByRole('button', { name: '新增页面', exact: true }).click();
   await expect(page.locator('.cm-content')).toHaveText('新页面正文');
   await expect(page.getByRole('region', { name: 'Book: 统计课', exact: true }).getByRole('button', { name: '新增页面', exact: true })).toHaveCount(0);
@@ -195,6 +198,7 @@ test('Library groups assets, follows reference names, protects used files and pe
   await expect(assets.getByText('课堂示意图', { exact: true })).toBeVisible();
   const writingTab = page.locator('.tablet-tabs').getByRole('button', { name: '附件验收', exact: true });
   await writingTab.click();
+  await page.getByRole('button',{name:'Edit',exact:true}).click();
   await page.locator('.cm-content').fill('图片引用已移除，正文保留');
   await page.getByRole('button', { name: 'Library', exact: true }).click();
   await assets.getByRole('button', { name: '课堂示意图', exact: true }).click();
@@ -260,7 +264,7 @@ for (const format of ['pdf', 'epub'] as const) {
     await button('Cancel').click();
     await expect(page.locator('.annotation-list')).toContainText('Revised');
     await page.reload();
-    await button('Library').click(); await button(title).click();
+    await button('Library').click(); await page.getByRole('table',{name:'Library files'}).getByRole('button',{name:title,exact:true}).click();
     await summary.click();
     await expect(page.locator('.annotation-list')).toContainText('Revised');
     await button('Delete').click(); await button('Confirm deletion').click();
@@ -268,7 +272,7 @@ for (const format of ['pdf', 'epub'] as const) {
     await expect(page.getByText('Annotations (0)', { exact: true })).toBeVisible();
     await expect(page.locator('.tablet-mark')).toHaveCount(0);
     await page.reload();
-    await button('Library').click(); await button(title).click();
+    await button('Library').click(); await page.getByRole('table',{name:'Library files'}).getByRole('button',{name:title,exact:true}).click();
     await expect(page.locator(text).first()).toContainText('Climate');
     await expect(page.getByText('Annotations (0)', { exact: true })).toBeVisible();
     await expect(page.locator('.tablet-mark')).toHaveCount(0);
@@ -486,6 +490,15 @@ for (const format of ['pdf', 'epub'] as const) {
     await button('Next').click();
     await expect(content).toContainText(format === 'pdf' ? 'page 2.' : 'Evidence paragraph 79');
     await expect.poll(top).toBe(0);
+    await viewport.evaluate(el => { el.scrollTop = (el.scrollHeight-el.clientHeight)*.45; });
+    const middle = await top(); expect(middle).toBeGreaterThan(25);
+    await expect(page.locator('.save-status')).toHaveText('Saved');
+    await page.reload();
+    await expect(content).toContainText(format === 'pdf' ? 'page 2.' : 'Evidence paragraph 79');
+    await expect.poll(async () => Math.abs(await top()-middle)).toBeLessThanOrEqual(2);
+    await button('Library').click(); await page.locator('.tablet-tabs').getByRole('button',{name:title,exact:true}).click();
+    await expect(content).toContainText(format === 'pdf' ? 'page 2.' : 'Evidence paragraph 79');
+    await expect.poll(async () => Math.abs(await top()-middle)).toBeLessThanOrEqual(2);
     await bottom(); await button('Previous').click();
     await expect(content).toContainText(format === 'pdf' ? 'page 1.' : 'Climate investment paragraph 99');
     await expect.poll(top).toBe(0);
@@ -778,4 +791,56 @@ test('shows a distinct selection on the active line of Notes and Book pages in b
       await page.keyboard.press('Control+e');
     }
   }
+});
+
+test('resumes writing cursor, independent view scrolls and modes; explicitly closed tabs stay closed', async ({page}) => {
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const tab=(name:string)=>page.locator('.tablet-tabs').getByRole('button',{name,exact:true});
+  const editor=page.locator('.cm-content'), scroll=page.locator('.cm-scroller'), article=page.locator('.tablet-preview');
+  const text=Array.from({length:85},(_,i)=>'ab '+i).join('\n\n');
+  await button('＋ New Note').click(); await page.getByLabel('Note title').fill('Lecture');
+  await editor.fill(text); await editor.press('Control+Home'); await editor.press('ArrowRight'); await editor.press('ArrowRight');
+  await scroll.evaluate(el=>{el.scrollTop=540;}); await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBe(540);
+  await button('Books').click(); await button('＋ New Book').click();
+  await page.getByLabel('Book title').fill('Course'); await editor.fill(text); await button('Preview').click();
+  await article.evaluate(el=>{el.scrollTop=370;}); await expect.poll(()=>article.evaluate(el=>el.scrollTop)).toBe(370);
+  await expect(page.locator('.save-status')).toHaveText('Saved'); await page.reload();
+  await expect(page.locator('.tablet-tab-open')).toHaveText(['Lecture','Course']);
+  await expect(tab('Course')).toHaveAttribute('aria-current','page');
+  await expect.poll(()=>article.evaluate(el=>el.scrollTop)).toBe(370);
+  await tab('Lecture').click();
+  await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBe(540);
+  await editor.press('x'); await expect(page.locator('.cm-line').first()).toHaveText('abx 0');
+  await button('Close Course tab').click(); await button('Close Lecture tab').click();
+  await expect(page.locator('.save-status')).toHaveText('Saved'); await page.reload();
+  await expect(page.getByText('Local workspace ready',{exact:true})).toBeVisible();
+  await expect(page.locator('.tablet-tab-open')).toHaveCount(0);
+  await expect(page.locator('.empty-state')).toBeVisible();
+});
+
+test('restores only tabs still present in the loaded workspace after offline changes', async ({page}) => {
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  const sidebar=page.locator('.tablet-sidebar'), newNote=sidebar.getByRole('button',{name:'＋ New Note'});
+  for (const name of ['Keep','Removed']) {
+    await newNote.click(); await page.getByLabel('Note title').fill(name);
+  }
+  await sidebar.getByRole('button',{name:'Library',exact:true}).click();
+  await page.locator('input[type=file]').nth(1).setInputFiles({name:'Removed.pdf',mimeType:'application/pdf',buffer:readerPdfFixture(2)});
+  await page.getByRole('table',{name:'Library files'}).getByRole('button',{name:'Removed.pdf',exact:true}).click();
+  await expect(page.locator('.reader-nav')).toContainText('1 / 2');
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.route('**/offline-update.html',route=>route.fulfill({contentType:'text/html',body:'Idle'}));
+  await page.goto('http://127.0.0.1:5178/offline-update.html');
+  await page.evaluate(()=>new Promise<void>((resolve,reject)=>{
+    const request=indexedDB.open('lancarbon-harmony-validation-1');
+    request.onsuccess=()=>{
+      const db=request.result, tx=db.transaction('state','readwrite'), store=tx.objectStore('state'), item=store.get('data');
+      item.onsuccess=()=>store.put({...item.result, notes:item.result.notes.filter((n:{title:string})=>n.title==='Keep'), documents:[], assets:[]},'data');
+      tx.oncomplete=()=>{db.close();resolve();}; tx.onerror=()=>reject(tx.error);
+    };
+  }));
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  await expect(page.locator('.tablet-tab-open')).toHaveText(['Keep']);
+  await expect(page.getByRole('table',{name:'Library files'})).toBeVisible();
 });

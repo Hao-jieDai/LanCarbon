@@ -1,17 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 // ArkWeb may lack recent JS built-ins. Both realms need PDF.js's compatibility build.
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { annotationGeometry, captureAnnotation } from "../annotation-geometry";
+import { rememberScroll, type TabletResume } from "./resume";
 import { TabletEpub } from "./epub";
 import type { AnnotationAnchor, ReadingAnnotation } from "../shared/annotations";
 import { annotationColors } from "../shared/annotations";
 GlobalWorkerOptions.workerSrc = workerUrl;
 export interface ReaderSelection { text: string; anchor: AnnotationAnchor }
-export function TabletReader({ bytes, format, annotations, onSelection, initialIndex, onPageChange, jump }: { bytes: Uint8Array; format: "pdf" | "epub"; annotations: ReadingAnnotation[]; onSelection(selection: ReaderSelection): void; initialIndex: number; onPageChange(index: number): void; jump?: ReadingAnnotation }) {
+export function TabletReader({ bytes, format, annotations, onSelection, resume, positionKey, onPageChange, jump }: { bytes: Uint8Array; format: "pdf" | "epub"; annotations: ReadingAnnotation[]; onSelection(selection: ReaderSelection): void; resume: TabletResume; positionKey: string; onPageChange(): void; jump?: ReadingAnnotation }) {
   const host = useRef<HTMLDivElement>(null), page = useRef<HTMLDivElement>(null), html = useRef<HTMLDivElement>(null);
-  const [pdf, setPdf] = useState<PDFDocumentProxy>(), [epub, setEpub] = useState<TabletEpub>(), [index, setIndex] = useState(initialIndex), [count, setCount] = useState(0), [error, setError] = useState(""), [chapterPath, setChapterPath] = useState(""), [width, setWidth] = useState(800), [renderedIndex, setRenderedIndex] = useState<number>();
+  const scroller = useRef<HTMLDivElement>(null);
+  const [pdf, setPdf] = useState<PDFDocumentProxy>(), [epub, setEpub] = useState<TabletEpub>(), [requestedIndex, setIndex] = useState(() => resume.position(positionKey).index), [count, setCount] = useState(0), [error, setError] = useState(""), [chapterPath, setChapterPath] = useState(""), [width, setWidth] = useState(800), [renderedIndex, setRenderedIndex] = useState<number>();
+  const index = count ? Math.min(requestedIndex, count - 1) : requestedIndex;
   const ready = renderedIndex === index;
   useEffect(() => { const observer = new ResizeObserver(([e]) => setWidth(Math.max(200, e.contentRect.width - 40))); observer.observe(host.current!); return () => observer.disconnect(); }, []);
   useEffect(() => {
@@ -23,7 +26,21 @@ export function TabletReader({ bytes, format, annotations, onSelection, initialI
     })().catch(e => { if (live) setError(String(e)); });
     return () => { live = false; void task?.destroy(); book?.revoke(); };
   }, [bytes, format]);
-  useEffect(() => { if (!jump) return; setIndex(jump.anchor.kind === "pdf" ? jump.anchor.rects[0].page - 1 : jump.anchor.chapterIndex); }, [jump]);
+  function turn(target: number) {
+    resume.update(positionKey, { index: target, fraction: 0 });
+    setIndex(target);
+  }
+  useEffect(() => {
+    if (!jump) return;
+    const target = jump.anchor.kind === "pdf" ? jump.anchor.rects[0].page - 1 : jump.anchor.chapterIndex;
+    if (target !== index) turn(target);
+  }, [jump]);
+  useLayoutEffect(() => {
+    if (!ready || !scroller.current) return;
+    const saved = resume.position(positionKey);
+    if (saved.index !== index) resume.update(positionKey, { index, fraction: 0 });
+    return rememberScroll(scroller.current, saved.fraction, fraction => resume.update(positionKey, { index, fraction }));
+  }, [ready, index, resume, positionKey]);
   useEffect(() => {
     if (!pdf || !page.current) return;
     let live = true, render: ReturnType<Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]> | undefined, text: TextLayer | undefined;
@@ -42,7 +59,7 @@ export function TabletReader({ bytes, format, annotations, onSelection, initialI
   }, [pdf, index, width]);
   const lastSelection = useRef(""), lastJump = useRef<ReadingAnnotation>(undefined);
   const reset = useRef(onPageChange); reset.current = onPageChange;
-  useEffect(() => { lastSelection.current = ""; reset.current(index); }, [bytes, index]);
+  useEffect(() => { lastSelection.current = ""; reset.current(); }, [bytes, index]);
   useEffect(() => {
     if (!epub) return;
     let live = true;
@@ -125,5 +142,5 @@ export function TabletReader({ bytes, format, annotations, onSelection, initialI
       document.removeEventListener("selectionchange", afterTouch);
     };
   }, []);
-  return <div className="tablet-reader" ref={host}><div className="reader-nav"><button disabled={index <= 0} onClick={() => setIndex(n => n - 1)}>Previous</button><span>{index + 1} / {count || "…"}</span><button disabled={index + 1 >= count} onClick={() => setIndex(n => n + 1)}>Next</button>{epub && <span>{epub.chapters[index]?.title}</span>}</div>{error && <p role="alert">{error}</p>}<div key={index} className="reader-scroll" onMouseUp={select} onTouchEnd={select} onKeyUp={select}>{format === "pdf" ? <div className="tablet-pdf-page" ref={page}/> : <article className="tablet-epub epub-prose" ref={html}/>}</div></div>;
+  return <div className="tablet-reader" ref={host}><div className="reader-nav"><button disabled={index <= 0} onClick={() => turn(index - 1)}>Previous</button><span>{index + 1} / {count || "…"}</span><button disabled={index + 1 >= count} onClick={() => turn(index + 1)}>Next</button>{epub && <span>{epub.chapters[index]?.title}</span>}</div>{error && <p role="alert">{error}</p>}<div key={index} ref={scroller} className="reader-scroll" onMouseUp={select} onTouchEnd={select} onKeyUp={select}>{format === "pdf" ? <div className="tablet-pdf-page" ref={page}/> : <article className="tablet-epub epub-prose" ref={html}/>}</div></div>;
 }

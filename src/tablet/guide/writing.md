@@ -1,6 +1,6 @@
 # Notes and Books
 
-Choose **Notes → New Note** for a standalone note. Enter a title and start typing. The status changes to **Saved** when your edits have been written. Use **Preview** or press **Ctrl+E** to see the formatted page. Each open page remembers its own editing mode.
+Choose **Notes → New Note** for a standalone note. Enter a title and start typing. The status changes to **Saved** when your edits have been written. Use **Preview** or press **Ctrl+E** to see the formatted page. This tablet restores your open tabs and the active page after restarting. Each writing page remembers its editing mode, cursor and separate Edit and Preview scroll positions. Close a tab to leave it out of the next session.
 
 Select text in **Edit** and press **Ctrl+B** (bold) or **Ctrl+I** (italic). Press the same shortcut again to remove the formatting. **Ctrl+K** opens the link editor and **Ctrl+F** searches this page. Use **Ctrl+Z** to undo and **Ctrl+Shift+Z** to redo. Choose a heading or list in the toolbar to format the current lines. For a table or equation, choose **Table** or **Math**, edit the draft, then choose **Apply**. When the window narrows, look under **More tools**.
 
@@ -14,7 +14,7 @@ Use **Attachment** to insert an image or link to a file. To make a copy before s
 
 # 笔记与书籍
 
-单篇课堂笔记可以用 **Notes → New Note** 创建。输入标题和正文，状态变为 **Saved** 即表示已经保存。点 **Preview** 或按 **Ctrl+E** 查看排版效果，每个页面分别记住自己的编辑或预览状态。
+单篇课堂笔记可以用 **Notes → New Note** 创建。输入标题和正文，状态变为 **Saved** 即表示已经保存。点 **Preview** 或按 **Ctrl+E** 查看排版效果，重开软件会恢复标签顺序和当前页。每个页面分别记住编辑或预览状态、光标，以及两种模式的滚动位置。主动关闭的标签不会在下次启动时打开。
 
 在 **Edit** 中选中文字，按 **Ctrl+B** 加粗或 **Ctrl+I** 设为斜体，再按一次可取消。**Ctrl+K** 打开链接编辑框，**Ctrl+F** 查找当前正文。**Ctrl+Z** 撤销，**Ctrl+Shift+Z** 重做。用工具栏的标题或列表设置当前段落；点 **Table** 或 **Math** 编辑表格或公式，点 **Apply** 写入正文。窗口较窄时可在 **More tools** 找到收起的命令。
 
