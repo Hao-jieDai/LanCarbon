@@ -1,11 +1,13 @@
 import { fileRefs, fromBase64, sha256, toBase64, validateData, type TabletData } from "./model";
 import { nativeCall } from "./native";
 import { type TabletStorage } from "./storage";
+import { folderLocation } from "../shared/library";
+import { createLibraryFolder, locateDocument } from "./folders";
 import { MAX_ASSET_BYTES } from "../shared/assets";
 
 type Call = typeof nativeCall;
 type Located = { path: string; digest: string; size: number };
-interface Snapshot { format: 1; data: TabletData; files: Record<string, string>; removed: Located[] }
+interface Snapshot { format: 1; data: TabletData; files: Record<string, string>; removed: Located[]; paths?: Record<string, string>; removedDirs?: string[] }
 const manifest = "Data/workspace.json";
 const block = 256 * 1024;
 export const safeName = (s: string) => (s.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").trim().replace(/[. ]+$/, "").slice(0, 110) || "Untitled");
@@ -18,6 +20,8 @@ function parseSnapshot(bytes: Uint8Array): Snapshot {
     if (typeof snapshot.files[hash] !== "string" || !isManaged(snapshot.files[hash])) throw Error("无效的资料文件路径");
   }
   if (!snapshot.removed.every(item => isManaged(item.path) && /^[a-f0-9]{64}$/.test(item.digest))) throw Error("无效的清理记录");
+  if (snapshot.paths && Object.values(snapshot.paths).some(path => !isManaged(path))) throw Error("无效的文件位置");
+  if (snapshot.removedDirs?.some(path => !isManaged(path) || !path.startsWith("Library/Imports/"))) throw Error("无效的目录清理记录");
   return snapshot;
 }
 export class DirectoryStorage implements TabletStorage {
@@ -125,43 +129,58 @@ export class DirectoryStorage implements TabletStorage {
     await this.legacy.putBlob(hash, bytes);
     if (this.root) this.staged.add(hash);
   }
-  private async candidatePath(name: string, hash: string, data: TabletData) {
-    if (name.startsWith("assets/")) return "Library/" + name;
-    const doc = data.documents.find(d => d.sha256 === hash);
-    const title = safeName(doc?.title ?? name.split("/").pop()!);
-    const filename = doc && !title.toLowerCase().endsWith("." + doc.format) ? title + "." + doc.format : title;
-    const preferred = "Library/Imports/" + filename;
-    if (Number(await this.call("ws.stat", { path: preferred })) === -1) return preferred;
-    const found = await this.readFile(preferred);
-    if (found && await sha256(found) === hash) return preferred;
-    return "Library/Imports/" + hash + "-" + filename;
-  }
   private async commit(data: TabletData, known: Record<string, string>, pending: Located[]) {
     validateData(data);
-    const files: Record<string, string> = {};
+    const previous = this.snapshot, oldRefs = previous && fileRefs(previous.data);
+    const currentDirs = data.folders.map(f => "Library/" + folderLocation(data.folders, f.id));
+    const oldDirs = previous?.data.folders.map(f => "Library/" + folderLocation(previous.data.folders, f.id)) ?? [];
+    const existingDirs = new Set(previous?.paths ? oldDirs : []);
+    for (const path of currentDirs) if (!existingDirs.has(path)) await this.call("ws.mkdir", { path });
+
+    const files: Record<string, string> = {}, paths: Record<string, string> = {};
+    const claimed = new Map<string, string>();
+    const latest = new Map(data.documents.map(d => [d.relativePath, d]));
     for (const [name, ref] of fileRefs(data)) {
-      if (files[ref.hash]) continue;
-      const existing = known[ref.hash];
-      if (existing && !this.staged.has(ref.hash)) { files[ref.hash] = existing; continue; }
-      if (existing) {
-        const disk = await this.readFile(existing);
-        if (disk && disk.length === ref.size && await sha256(disk) === ref.hash) { files[ref.hash] = existing; continue; }
+      const { hash, size } = ref, dir = "Library/" + name.slice(0, name.lastIndexOf("/"));
+      const old = oldRefs?.get(name)?.hash === hash ? previous?.paths?.[name] : undefined;
+      const existing = old && previous?.files[hash] === known[hash] ? old : known[hash];
+      const inPlace = existing?.slice(0, existing.lastIndexOf("/")) === dir;
+      let path = existing;
+      if (!inPlace || this.staged.has(hash)) {
+        const doc = latest.get(name);
+        const leaf = doc ? safeName(doc.title) : name.slice(name.lastIndexOf("/") + 1);
+        const filename = doc && !leaf.toLowerCase().endsWith("." + doc.format) ? leaf + "." + doc.format : leaf;
+        path = inPlace ? existing! : dir + "/" + filename;
+        const stored = await this.readFile(path);
+        if (!stored || stored.length !== size || await sha256(stored) !== hash) {
+          if (stored || (claimed.has(path) && claimed.get(path) !== hash)) path = dir + "/" + hash + "-" + filename;
+          const source = await this.legacy.blob(hash) ?? (existing ? await this.readFile(existing) : undefined);
+          if (!source || source.length !== size || await sha256(source) !== hash) throw Error("附件缺失或已变化，已保留原资料");
+          await this.writeFile(path, source, hash);
+        }
       }
-      const bytes = await this.legacy.blob(ref.hash);
-      if (!bytes || bytes.length !== ref.size || await sha256(bytes) !== ref.hash) throw Error("附件缺失，已保留原资料");
-      const path = await this.candidatePath(name, ref.hash, data);
-      await this.writeFile(path, bytes, ref.hash); files[ref.hash] = path;
+      if (!path) throw Error("缺少文件位置");
+      files[hash] ??= path; paths[name] = path; claimed.set(path, hash);
     }
-    const usedPaths = new Set(Object.values(files)), removed = pending.filter(item => !usedPaths.has(item.path));
-    const next: Snapshot = { format: 1, data, files, removed };
+    const obsolete = new Map(pending.map(item => [item.path, item]));
+    for (const [name, ref] of oldRefs ?? []) {
+      const path = previous!.paths?.[name] ?? previous!.files[ref.hash];
+      if (!claimed.has(path)) obsolete.set(path, { path, digest: ref.hash, size: ref.size });
+    }
+    const removed = [...obsolete.values()].filter(item => !claimed.has(item.path));
+    const keep = new Set(currentDirs);
+    const removedDirs = [...new Set([...(previous?.removedDirs ?? []), ...oldDirs])].filter(dir => !keep.has(dir)).sort((a,b) => b.length - a.length);
+    // The caller may continue editing its copy before the next save. Keep the committed baseline independent.
+    const next: Snapshot = { format: 1, data: structuredClone(data), files, paths, removed, removedDirs };
     const bytes = new TextEncoder().encode(JSON.stringify(next)), digest = await sha256(bytes);
     if (digest !== this.previous) await this.writeFile(manifest, bytes, digest, this.previous);
     this.previous = digest; this.snapshot = next;
     // A persisted removal list makes interruption between metadata commit and unlink recoverable.
     this.warning = "";
-    if (removed.length) try {
+    if (removed.length || removedDirs.length) try {
       for (const item of removed) await this.call("ws.unlink", { path: item.path, digest: item.digest });
-      const clean: Snapshot = { ...next, removed: [] };
+      for (const path of removedDirs) await this.call("ws.rmdirEmpty", { path });
+      const clean: Snapshot = { ...next, removed: [], removedDirs: [] };
       const encoded = new TextEncoder().encode(JSON.stringify(clean)), cleanHash = await sha256(encoded);
       await this.writeFile(manifest, encoded, cleanHash, digest);
       this.snapshot = clean; this.previous = cleanHash;
@@ -185,11 +204,26 @@ export class DirectoryStorage implements TabletStorage {
   }
   async refresh(): Promise<TabletData> {
     if (!this.snapshot) return this.load();
-    if (this.snapshot.removed.length) await this.save(this.snapshot.data);
+    if (this.snapshot.removed.length || this.snapshot.removedDirs?.length) await this.save(this.snapshot.data);
     const data = structuredClone(this.snapshot.data), files = { ...this.snapshot.files };
     const listed: Located[] = JSON.parse(await this.call("ws.scan"));
     const pending = new Map(this.snapshot.removed.map(item => [item.path, item.digest]));
-    const entries = listed.filter(item => pending.get(item.path) !== item.digest);
+    const pendingDirs = new Set(this.snapshot.removedDirs);
+    const folderIds = new Map(data.folders.map(f => ["Library/" + folderLocation(data.folders, f.id), f.id]));
+    const root = "Library/Imports";
+    const entries = listed.filter(item => item.digest && pending.get(item.path) !== item.digest);
+    const diskDirs = new Set(listed.filter(item => !item.digest && item.size === 0).map(item => item.path));
+    for (const item of entries) {
+      let parent = item.path.slice(0, item.path.lastIndexOf("/"));
+      while (parent.startsWith(root + "/")) { diskDirs.add(parent); parent = parent.slice(0, parent.lastIndexOf("/")); }
+    }
+    for (const dir of [...diskDirs].sort((a,b) => a.length - b.length)) {
+      if (!isManaged(dir) || !dir.startsWith(root + "/")) throw Error("无效的导入目录");
+      if (folderIds.has(dir) || pendingDirs.has(dir)) continue;
+      const parent = dir.slice(0, dir.lastIndexOf("/"));
+      const folder = createLibraryFolder(data.folders, folderIds.get(parent) ?? null, dir.slice(dir.lastIndexOf("/") + 1));
+      data.folders.push(folder); folderIds.set(dir, folder.id);
+    }
     const byPath = new Map(entries.map(item => [item.path, item.digest]));
     const byHash = new Map(entries.map(item => [item.digest, item]));
     const docsByHash = new Map(data.documents.map(doc => [doc.sha256, doc]));
@@ -199,11 +233,15 @@ export class DirectoryStorage implements TabletStorage {
     const now = new Date().toISOString();
     for (const item of entries) {
       if (!isManaged(item.path) || !/^[a-f0-9]{64}$/.test(item.digest)) throw Error("文档扫描结果无效");
+      const parent = item.path.slice(0, item.path.lastIndexOf("/")), folderId = folderIds.get(parent) ?? null;
       const old = docsByHash.get(item.digest);
       const title = item.path.split("/").pop()!, format = title.toLowerCase().endsWith(".epub") ? "epub" : "pdf";
       if (old) {
         if (files[item.digest] !== item.path && byPath.get(files[item.digest]) !== item.digest) {
-          files[item.digest] = item.path; old.title = title; old.updatedAt = now;
+          files[item.digest] = item.path;
+          Object.assign(old, locateDocument(old, data.folders, folderId), { title });
+        } else if (!this.snapshot.paths && !old.folderId && folderId && files[item.digest] === item.path) {
+          Object.assign(old, locateDocument(old, data.folders, folderId));
         }
         continue;
       }
@@ -221,15 +259,23 @@ export class DirectoryStorage implements TabletStorage {
         id = "import:" + alternate + "." + format;
       }
       ids.add(id);
-      const relativePath = "Imports/" + filename;
+      const relativePath = folderLocation(data.folders, folderId) + "/" + filename;
       const versions = replacement?.versions?.filter(v => v.sha256 !== replacement.sha256);
       versions?.push({ version, file: relativePath, sha256: item.digest, size: item.size,
         mime: format === "pdf" ? "application/pdf" : "application/epub+zip", createdAt: now });
       const doc = { ...replacement, id, format: format as "pdf" | "epub", sha256: item.digest,
-        title, relativePath, source: "import" as const, size: item.size, versions,
+        title, relativePath, folderId, source: "import" as const, size: item.size, versions,
         createdAt: replacement?.createdAt ?? now, updatedAt: now, version };
       if (replacement) data.documents = data.documents.filter(d => d.id !== replacement.id);
       data.documents.push(doc); docsByHash.set(item.digest, doc); files[item.digest] = item.path;
+    }
+    if (this.snapshot.paths) {
+      const needed = new Set(diskDirs);
+      for (const doc of data.documents) {
+        let dir = "Library/" + folderLocation(data.folders, doc.folderId);
+        while (dir !== root) { needed.add(dir); dir = dir.slice(0, dir.lastIndexOf("/")); }
+      }
+      data.folders = data.folders.filter(f => needed.has("Library/" + folderLocation(data.folders, f.id)));
     }
     await this.commit(data, files, this.snapshot.removed); return data;
   }

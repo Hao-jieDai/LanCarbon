@@ -77,11 +77,15 @@ export class WorkspaceFiles {
   private async walk(relative: string, result: Entry[], depth: number): Promise<void> {
     if (depth > 32) throw new Error('资料目录层级过深');
     for (const name of fs.listFileSync(this.root + '/' + relative)) {
-      if (!validPart(name) || name.startsWith('.')) continue;
+      if (!validPart(name) || name.startsWith('.lc-')) continue;
       const child = relative + '/' + name, path = this.root + '/' + child;
       const stat = fs.lstatSync(path);
       if (stat.isSymbolicLink()) continue;
-      if (stat.isDirectory()) await this.walk(child, result, depth + 1);
+      if (stat.isDirectory()) {
+        result.push(new Entry(child, 0, ''));
+        if (result.length > 20000) throw new Error('资料目录超出上限');
+        await this.walk(child, result, depth + 1);
+      }
       else if (stat.isFile() && /\.(pdf|epub)$/i.test(name) && stat.size > 0 && stat.size <= 100 * 1024 * 1024) {
         result.push(new Entry(child, stat.size, (await hash.hash(path, 'sha256')).toLowerCase()));
         if (result.length > 20000) throw new Error('导入文件数量超出上限');
@@ -123,6 +127,16 @@ export class WorkspaceFiles {
       const f = fs.openSync(path + '.tmp', fs.OpenMode.CREATE | fs.OpenMode.TRUNC | fs.OpenMode.WRITE_ONLY);
       try { fs.writeSync(f.fd, this.uri); fs.fsyncSync(f.fd); } finally { fs.closeSync(f); }
       fs.renameSync(path + '.tmp', path); return '';
+    }
+    if (method === 'ws.mkdir' || method === 'ws.rmdirEmpty') {
+      if (!req.path.startsWith('Library/Imports/')) throw new Error('无效的资料目录');
+      const path = this.resolve(req.path);
+      if (method === 'ws.mkdir' && !exists(path)) fs.mkdirSync(path, true);
+      if (exists(path)) {
+        if (!fs.lstatSync(path).isDirectory()) throw new Error('同名文件占用此目录');
+        if (method === 'ws.rmdirEmpty' && fs.listFileSync(path).length === 0) fs.rmdirSync(path);
+      }
+      return '';
     }
     if (method === 'ws.scan') {
       const result: Entry[] = [];

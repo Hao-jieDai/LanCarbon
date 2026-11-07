@@ -10,10 +10,10 @@ const icons = {
   underline: "M6 3v7a6 6 0 0 0 12 0V3M4 21h16",
   comment: "M3 4h18v12H9l-6 5V4Z",
 };
-export function WritingButton({ icon, label, disabled, onClick }: {
-  icon: keyof typeof icons; label: string; disabled?: boolean; onClick(): void;
+export function WritingButton({ icon, label, hint, disabled, onClick }: {
+  icon: keyof typeof icons; label: string; hint?: string; disabled?: boolean; onClick(): void;
 }) {
-  return <button type="button" className="writing-action" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+  return <button type="button" className="writing-action" aria-label={label} title={hint ?? label} disabled={disabled} onClick={onClick}>
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7">
       <path d={icons[icon]}/>
     </svg>

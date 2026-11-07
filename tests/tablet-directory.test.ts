@@ -1,3 +1,4 @@
+import { createLibraryFolder, moveDocument } from "../src/tablet/folders";
 import { createHash } from "node:crypto";
 import { expect, test, vi } from "vitest";
 import { createNote } from "../src/shared/notes";
@@ -25,6 +26,7 @@ function environment(initial: TabletData = emptyData()) {
       else for (const digest of digests) cache.delete(digest);
     }
   };
+  const directories = new Set<string>();
   const staging = new Map<string, { path: string; chunks: Buffer[] }>();
   async function call(method: string, payload: unknown = {}) {
     const q = payload as { path: string; token: string; offset: number; length: number; bytes: string; digest: string; previous: string };
@@ -33,6 +35,8 @@ function environment(initial: TabletData = emptyData()) {
       case "ws.choose": return "/Desktop/LanCarbon";
       case "ws.bind": bound = true; return "";
       case "ws.reset": return "";
+      case "ws.mkdir": directories.add(q.path); return "";
+      case "ws.rmdirEmpty": directories.delete(q.path); return "";
       case "ws.stat": return String(files.get(q.path)?.length ?? -1);
       case "ws.read": {
         const value = Buffer.from(files.get(q.path)!.subarray(q.offset, q.offset + q.length));
@@ -50,7 +54,7 @@ function environment(initial: TabletData = emptyData()) {
         if (previous && checksum(previous) !== q.digest && checksum(previous) !== q.previous) throw Error("changed");
         files.set(dest.path, contents); staging.delete(q.token); return "";
       }
-      case "ws.scan": return JSON.stringify([...files].filter(([p]) => p.startsWith("Library/Imports/")).map(([path, b]) => ({ path, size: b.length, digest: checksum(b) })));
+      case "ws.scan": return JSON.stringify([...Array.from(directories,path=>({path,size:0,digest:""})), ...[...files].filter(([p]) => p.startsWith("Library/Imports/")).map(([path, b]) => ({ path, size: b.length, digest: checksum(b) }))]);
       case "ws.unlink": {
         if (faults.denyUnlink) throw Error("busy");
         const old = files.get(q.path); if (old && checksum(old) === q.digest) files.delete(q.path); return "";
@@ -61,7 +65,7 @@ function environment(initial: TabletData = emptyData()) {
     }
   }
   const open = () => new DirectoryStorage(legacy, call, true);
-  return { open, cache, files, legacy, faults };
+  return { open, cache, files, directories, legacy, faults };
 }
 
 test("migration preserves legacy data until read-back verification and recovers on retry", async () => {
@@ -141,4 +145,48 @@ test("refresh retains previous Windows document versions as a single Library ent
   expect(documents).toHaveLength(1); expect(documents[0].id).toBe(doc.id);
   expect(documents[0].versions?.map(v => v.version)).toEqual([1, 3]);
   expect(await store.blob(hashes[0])).toEqual(new Uint8Array(Buffer.from("first")));
+});
+
+test("public Library folders and moves survive refresh, restart and remote changes",async()=>{
+  const env=environment(), store=env.open(); await store.bind();
+  const src="Library/Imports/Lecture.pdf"; env.files.set(src,Buffer.from("original"));
+  env.directories.add("Library/Imports/Seminars"); env.directories.add("Library/Imports/Seminars/Empty");
+  let data=await store.refresh(); const id=data.documents[0].id;
+  const empty=data.folders.find(f=>f.name==="Empty")!;
+  data=moveDocument(data,id,empty.id); await store.save(data);
+  expect(env.files.has(src)).toBe(false);
+  expect(env.files.get("Library/Imports/Seminars/Empty/Lecture.pdf")?.toString()).toBe("original");
+  const incoming=createLibraryFolder(data.folders,null,"From PC");
+  data.folders.push(incoming); data=moveDocument(data,id,incoming.id); await store.save(data);
+  expect(env.directories.has("Library/Imports/Seminars/Empty")).toBe(true);
+  const reopened=env.open(); await reopened.load(); expect(await reopened.refresh()).toEqual(data);
+  expect(env.files.get("Library/Imports/From PC/Lecture.pdf")?.toString()).toBe("original");
+  env.files.set("Library/Imports/Seminars/Lecture.pdf",env.files.get("Library/Imports/From PC/Lecture.pdf")!);
+  env.files.delete("Library/Imports/From PC/Lecture.pdf");
+  const external=await reopened.refresh();
+  expect(external.documents[0].id).toBe(id); expect(external.documents[0].folderId).toBe(empty.parentId);
+});
+
+test("adding an empty folder to the last refresh result creates a durable physical directory",async()=>{
+  const env=environment(), store=env.open(); await store.bind();
+  const edited=await store.refresh();
+  edited.folders.push(createLibraryFolder(edited.folders,null,"Empty"));
+  await store.save(edited);
+  expect(env.directories.has("Library/Imports/Empty")).toBe(true);
+  expect((await store.refresh()).folders).toEqual(edited.folders);
+});
+
+test("upgrading the flat tablet layout places existing bytes under the synced folder",async()=>{
+  const env=environment(),old=env.open();await old.bind();
+  const path="Library/Imports/Old.pdf";env.files.set(path,Buffer.from("lecture"));
+  const before=await old.refresh(), snap=JSON.parse(env.files.get(index)!.toString());
+  const f=createLibraryFolder([],null,"Classes");
+  snap.data=moveDocument({...before,folders:[f]},before.documents[0].id,f.id);
+  delete snap.paths;delete snap.removedDirs;
+  env.files.set(index,Buffer.from(JSON.stringify(snap)));
+  const next=env.open();await next.load();const migrated=await next.refresh();
+  expect(migrated.documents[0].id).toBe(before.documents[0].id);
+  expect(env.files.has(path)).toBe(false);expect(env.files.get("Library/Imports/Classes/Old.pdf")?.toString()).toBe("lecture");
+  expect(env.directories.has("Library/Imports/Classes")).toBe(true);
+  expect((await next.refresh()).folders).toEqual([f]);
 });

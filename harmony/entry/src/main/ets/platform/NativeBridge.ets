@@ -4,6 +4,7 @@ import { WorkspaceFiles } from './WorkspaceFiles';
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 
+import { savedTranslation, saveTranslation, TranslationSettings, validEndpoint } from './TranslationSettings';
 import { Pairing, TabletPairing } from './TabletPairing';
 
 class TranslationRequest {
@@ -98,9 +99,20 @@ export class NativeBridge {
       await channel.send(JSON.stringify({ token: pair.token }) + '\n');
       return '';
     }
+    if (method === 'translation.status') {
+      const settings = await savedTranslation();
+      return settings ? JSON.stringify([settings.endpoint, settings.model]) : '';
+    }
+    if (method === 'translation.save') {
+      await saveTranslation(JSON.parse(payload) as TranslationSettings); return '';
+    }
     if (method === 'translate') {
       const input = JSON.parse(payload) as TranslationRequest;
-      if (!/^https:\/\/[a-zA-Z0-9.-]+(?::\d+)?\/[a-zA-Z0-9/_-]*chat\/completions$/.test(input.endpoint) || !input.key || input.key.length > 4096 || !input.model || input.model.length > 200 || !input.text.trim() || input.text.length > 20000) throw new Error('Invalid translation settings');
+      if (!input.key) {
+        const saved = await savedTranslation();
+        if (saved && saved.endpoint === input.endpoint) input.key = saved.key;
+      }
+      if (!validEndpoint(input.endpoint) || !input.key || input.key.length > 4096 || !input.model || input.model.length > 200 || !input.text.trim() || input.text.length > 20000) throw new Error('Invalid translation settings');
       const client = http.createHttp();
       try {
         const result = await client.request(input.endpoint, { method: http.RequestMethod.POST, header: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + input.key }, extraData: JSON.stringify(new TranslationBody(input)), expectDataType: http.HttpDataType.STRING, connectTimeout: 15000, readTimeout: 60000, usingCache: false });

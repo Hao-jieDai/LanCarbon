@@ -19,3 +19,7 @@
 .book-pages .book-pages{margin-left:6px;padding-left:7px}
 .writing-dialog select{display:block;width:100%;margin-top:7px}
 .writing-row .page-fold,.page-fold-spacer{flex:0 0 16px;width:16px}
+
+.tablet-brand{display:flex;align-items:center;gap:9px}.tablet-brand img{width:36px;height:36px;object-fit:contain}
+.library-folder-tools{display:flex;align-items:center;gap:4px;margin-bottom:8px}.library-folder-tools select{min-width:0;flex:1}.library-child{display:block;width:100%;border:0;text-align:left;overflow-wrap:anywhere}
+.translation-fields{border:0;padding:0;margin:8px 0;min-width:0}

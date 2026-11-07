@@ -31,9 +31,9 @@ test('local Notes, Books, image preview and cold browser restart preserve conten
     await page.locator('.tablet-sidebar').getByRole('button', { name: '第二章', exact: true }).click(); await expect(page.locator('.cm-content')).toContainText('Book 页面内容'); expect(errors).toEqual([]);
   } finally { await context.close(); await fs.rm(profile, { recursive: true, force: true }); }
 });
-test('PDF selection, annotations, EPUB reading and explicitly triggered continuous translation', async ({ page }) => {
+test('PDF selection, annotations, EPUB reading and automatic continuous translation', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(() => { (window as any).translationRequests = []; (window as any).LanCarbonNative = { invoke(id: number, method: string, raw: string) { const value = JSON.parse(raw); if (method === 'translate') { (window as any).translationRequests.push(value); (window as any).lanCarbonReply({ id, ok: true, value: JSON.stringify({ choices: [{ message: { content: '模拟翻译：' + value.text } }] }) }); } } }; });
+  await page.addInitScript(() => { (window as any).translationRequests = []; (window as any).LanCarbonNative = { invoke(id: number, method: string, raw: string) { const value = JSON.parse(raw); if (method === 'translation.save') (window as any).lanCarbonReply({id,ok:true,value:''}); if (method === 'translate') { (window as any).translationRequests.push(value); (window as any).lanCarbonReply({ id, ok: true, value: JSON.stringify({ choices: [{ message: { content: '模拟翻译：' + value.text } }] }) }); } } }; });
   await page.goto('http://127.0.0.1:5178/tablet.html'); await page.getByRole('button', { name: 'Library', exact: true }).click();
   await page.locator('input[type=file]').nth(1).setInputFiles({ name: 'Research.pdf', mimeType: 'application/pdf', buffer: pdfFixture() });
   await expect(page.getByText('文件已保存到本机', { exact: true })).toBeVisible(); await page.getByRole('button', { name: 'Research.pdf', exact: true }).click();
@@ -51,8 +51,14 @@ test('PDF selection, annotations, EPUB reading and explicitly triggered continuo
   await expect(page.locator('.tablet-epub')).toContainText('Climate change affects investment.'); await selectText(page, '.tablet-epub p');
   await page.getByRole('button', { name: '下一页', exact: true }).click(); await expect(page.locator('.tablet-epub')).toContainText('Energy transition evidence'); await selectText(page, '.tablet-epub p');
   await expect(page.getByLabel('Translation source')).toHaveValue(/Climate change affects investment\.[\s\S]*Energy transition evidence/);
-  await page.getByRole('button', { name: '翻译', exact: true }).click(); await expect(page.locator('.translation-output')).toContainText('模拟翻译');
+  await expect(page.getByRole('button', { name: '翻译', exact: true })).toHaveCount(0); await page.getByRole('button', {name:'保存翻译设置'}).click(); await expect(page.locator('.translation-output')).toContainText('模拟翻译');
   expect(await page.evaluate(() => (window as any).translationRequests.length)).toBe(1);
+  await page.getByLabel('Translation source').fill('先选的文字'); await page.getByLabel('Translation source').fill('最后选定的文字');
+  await expect(page.locator('.translation-output')).toContainText('最后选定的文字');
+  expect(await page.evaluate(() => (window as any).translationRequests.map((r: any) => r.text))).not.toContain('先选的文字');
+  await page.keyboard.press('Control+Alt+t'); await expect(page.locator('.translation-output')).toHaveCount(0);
+  await selectText(page,'.tablet-epub p'); const count = await page.evaluate(() => (window as any).translationRequests.length);
+  await page.waitForTimeout(650); expect(await page.evaluate(() => (window as any).translationRequests.length)).toBe(count);
   await page.screenshot({ path: 'acceptance/harmony/tablet-reader.png' }); expect(errors).toEqual([]);
   await page.reload(); await page.getByRole('button', { name: 'Library', exact: true }).click(); await page.getByRole('button', { name: 'Research.pdf', exact: true }).click(); await expect(page.getByText('Annotations (1)', { exact: true })).toBeVisible();
 });
@@ -341,4 +347,29 @@ test('each writing tab keeps its mode and Library tabs retain the selected docum
   await tab('关闭 Reading.epub 标签').click(); await expect(tab('Chapter D')).toHaveAttribute('aria-current','page');
   await expect(page.locator('.cm-content')).toBeVisible(); await tab('Book C').click();
   await expect(button('Edit')).toBeVisible(); await expect(page.locator('.tablet-preview')).toBeVisible();
+});
+
+test('tablet shortcuts and folder actions work from the editor and both reader formats', async ({page}) => {
+  const click = (name:string) => page.getByRole('button',{name,exact:true}).click();
+  const folder = page.getByLabel('当前 Library 文件夹');
+  const tree = page.locator('.tablet-library-tree');
+  const make = async (name:string) => { await click('新建子文件夹'); await page.getByLabel('文件夹名').fill(name); await click('创建'); };
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  await expect(page.getByText('离线笔记已就绪',{exact:true})).toBeVisible();
+  await page.keyboard.press('Control+n'); await page.locator('.cm-content').fill('Class');
+  await page.keyboard.press('Control+e'); await expect(page.locator('.tablet-preview')).toHaveText('Class');
+  await page.keyboard.press('Control+e'); await expect(page.locator('.cm-content')).toBeFocused();
+  await page.keyboard.press('Control+Alt+t'); await expect(page.getByLabel('Translation source')).toBeVisible(); await page.keyboard.press('Control+Alt+t');
+  expect(await page.locator('.tablet-brand img').evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBeGreaterThan(0);
+  await click('Library'); await make('Course'); await make('Readings'); await expect(folder.locator('option:checked')).toHaveText('Imports/Course/Readings');
+  await folder.selectOption({label:'Imports'});
+  for (const [name, buf] of [['One.pdf',pdfFixture()],['Two.epub',readerEpubFixture()]] as const) {
+    await page.locator('input[type=file]').nth(1).setInputFiles({name,mimeType:'application/octet-stream',buffer:buf});
+    await tree.getByRole('button',{name,exact:true}).click(); await click('移动文档');
+    await page.getByLabel('移动到').selectOption({label:'Imports/Course/Readings'}); await click('确认移动');
+    await expect(tree.getByRole('button',{name,exact:true})).toBeVisible(); await folder.selectOption({label:'Imports'});
+    await expect(tree.getByRole('button',{name,exact:true})).toHaveCount(0);
+  }
+  await page.reload(); await click('Library'); await folder.selectOption({label:'Imports/Course/Readings'});
+  for (const name of ['One.pdf','Two.epub']) await expect(tree.getByRole('button',{name,exact:true})).toBeVisible();
 });

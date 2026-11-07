@@ -1,3 +1,4 @@
+import { createLibraryFolder, moveDocument } from "../src/tablet/folders";
 // @vitest-environment node
 import { afterEach, expect, it } from "vitest";
 import { promises as fs } from "node:fs";
@@ -83,6 +84,21 @@ it("syncs a tablet guest through verified TLS to the real Windows protocol, pres
   await expect(peer.sync()).rejects.toThrow(/storage full/); expect(tablet.data).toEqual(before); expect(locked).toBe(false);
   tablet.rejectHash = ""; await peer.sync(); expect(tablet.data.assets).toHaveLength(2);
   const after = await snapshot(roots, store); expect(hashes(tablet.data)).toEqual(hashes(after.data));
+  const courseFolder = createLibraryFolder(tablet.data.folders, null, "Courses");
+  const week = createLibraryFolder([courseFolder], courseFolder.id, "Week");
+  const empty = createLibraryFolder([courseFolder,week], courseFolder.id, "Empty");
+  tablet.data.folders.push(courseFolder, week, empty);
+  tablet.data = moveDocument(tablet.data, document.id, week.id);
+  await peer.sync();
+  expect((await fs.stat(path.join(roots.library,"Imports/Courses/Empty"))).isDirectory()).toBe(true);
+  expect((await library.read(document.id)).entry.location).toBe("Imports/Courses/Week");
+  const desktopFolder = await library.createFolder("Revision", null);
+  const desktopEmpty = await library.createFolder("Upcoming", desktopFolder.id);
+  await library.move(document.id, desktopFolder.id); await peer.sync();
+  expect(tablet.data.documents[0].folderId).toBe(desktopFolder.id);
+  expect(tablet.data.folders.find(f=>f.id === desktopEmpty.id)?.parentId).toBe(desktopFolder.id);
+  await peer.sync();
+  expect(tablet.data.folders).toHaveLength(5);
   const beforeRenameFiles = [...fileRefs(tablet.data)];
   tablet.data = syncReferenceNames(tablet.data, `[diagram.txt](assets/${asset.id})`, `[课堂附件](assets/${asset.id})`, new Date().toISOString());
   await peer.sync();

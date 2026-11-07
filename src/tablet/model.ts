@@ -1,3 +1,4 @@
+import { validateFolders } from "./folders";
 import type { Note, Book } from "../shared/types";
 import type { Asset } from "../shared/assets";
 import { ASSET_ID, MAX_ASSET_BYTES } from "../shared/assets";
@@ -57,5 +58,6 @@ export function validateData(value: unknown): asserts value is TabletData {
   const issues = validateWorkspace({ version: 2, notes: data.notes, books: data.books });
   if (issues.length) throw Error(issues[0]);
   if (!data.annotations.every(validAnnotation)) throw Error("Invalid annotation");
+  validateFolders(data);
   fileRefs(data);
 }
