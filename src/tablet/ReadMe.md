@@ -1,5 +1,9 @@
 # LanCarbon · HarmonyOS release notes
 
+## 0.1.14
+
+Books remembers which books and chapters you expand on this tablet, including the Guide Book. You can translate selected text in the guide and ReadMe. Selected text in Notes and Book pages has a blue highlight in Light and Dark; the current-line tint returns when the selection ends.
+
 ## 0.1.13
 
 Notes and Book pages now share the desktop formatting toolbar in **Edit**. Use **Ctrl+B** for bold, **Ctrl+I** for italic, **Ctrl+K** for links, **Ctrl+F** to find text, and **Ctrl+Z / Ctrl+Shift+Z** to undo or redo. **Table** and **Math** open offline editors. On a narrow page, open **More tools** for additional commands.
@@ -62,6 +66,10 @@ The first device build provided offline Notes, Books and attachments, PDF and EP
 ---
 
 # LanCarbon · 鸿蒙平板更新记录
+
+## 0.1.14
+
+Books 会在平板上记住每本书和章节的展开状态，包括 Guide Book。教程和 ReadMe 中选中的文字也可以翻译。笔记和书页的选区在浅色、深色主题下均使用蓝色，结束选择后恢复当前行底色。
 
 ## 0.1.13
 

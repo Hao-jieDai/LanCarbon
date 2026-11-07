@@ -4,9 +4,9 @@
 
 ## 当前交付状态
 
-**Windows 2.5.6 与鸿蒙验证版 0.1.13（versionCode 14）支持在电脑热点上直接配对、双向同步及重启后自动重连。** MatePad Edge 与 Windows 打包程序已使用隔离工作区完成真机验收。平板继续使用上次授权的公开工作目录，既有桌面 Windows 配对独立保存。
+**Windows 2.5.6 与鸿蒙验证版 0.1.14（versionCode 15）支持在电脑热点上直接配对、双向同步及重启后自动重连。** MatePad Edge 与 Windows 打包程序已使用隔离工作区完成真机验收。平板继续使用上次授权的公开工作目录，既有桌面 Windows 配对独立保存。
 
-本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26，工程兼容目标为 API 12。编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`，本机签名验证包另存为 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.13.hap`。设备调试签名绑定获授权的设备。
+本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26，工程兼容目标为 API 12。编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`，本机签名验证包另存为 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.14.hap`。设备调试签名绑定获授权的设备。
 
 签名登录最初报网络/HTTP 代理错误；日志显示本地回调 socket 创建失败，从开始菜单重开 IDE 后登录恢复，未修改网络设置，根因未确定。打开平板 USB 调试并允许授权后成功生成签名；另将默认 Product 关联到生成的 `default` signingConfig。初次启动白屏的根因是 ArkWeb 对 `resource:` 页面 ES module/CSS 的跨域限制。现按官方方式将固定 HTTPS 来源 `https://lancarbon.invalid/` 的资源请求映射到安装包内 `web/` 静态文件，并拒绝其他网络来源及路径穿越；没有关闭跨域或证书校验。
 
@@ -167,6 +167,12 @@ MatePad Edge 已覆盖安装 0.1.8 / 9，真机实际从 Note、Book 分别进�
 从侧栏 Library 进入主工作区。左侧分类列出所有文件、Imports 及各级子目录、写作附件。主区可查找文件名、按类型筛选、按添加时间或名称排序，文件行提供移动文档、删除文件入口。打开文件后从侧栏 Library 回到原列表，保留筛选条件与浏览位置。顶部标签专用于写作页面和已打开的文件。
 
 签名包 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.9.hap` 共 9,215,796 字节，SHA-256 为 `00C8B4BFBCADA7366F0808AFC69596E11260C8F5078C66C71B7933F2CC5E66EE`，包内 266 个 Web 资源逐个核对。已通过类型检查、742 项离线测试与 14 项 Edge 平板界面测试，覆盖目录、搜索、筛选、排序、移动、删除确认、阅读和窄屏操作。真机覆盖安装后核对了笔记、书籍、批注、目录及 38 份原件。 已在 MatePad Edge 从 Note 和 Book 进入资料库、打开真实 PDF 与 EPUB，再从侧栏回到原目录和写作附件分类。
+
+### 0.1.14 书籍目录与选文
+
+书籍目录按 Book 和页面 ID 保存本机展开偏好；教程目录单独保存。打开标签不会展开用户已经折叠的目录。预览、教程和 ReadMe 使用同一套选文翻译逻辑。编辑时，选区使用蓝色，选择结束后恢复当前行的底色。
+
+MatePad Edge 已覆盖安装并启动 0.1.14 / 15。隔离样例在真机核对了目录经重新加载后的状态、中英文章节选文进入翻译框，以及浅色与深色主题的编辑选区。另通过类型检查、742 项单元测试和 24 项平板界面测试，翻译请求和返回结果用模拟服务核对。覆盖安装前后的 35 篇笔记及书页、1 本书、2 个资料目录、9 份文档、29 条附件记录与 3 条批注一致；公开目录中 38 份原件的位置与 SHA-256 均已核对。最终签名包为 9,313,921 字节，SHA-256 为 `5598C389B61A362D9A06DBAC39C5320909C5AD14E1D64CC8958821326F0880C8`。
 
 ### 0.1.13 写作工具栏
 

@@ -202,6 +202,7 @@ export function MarkdownEditor({ session, value, theme, visible = true, onChange
   }, [visible, navigation, bibliographyBook, onNavigated]);
 
   return <div className="markdown-workspace" hidden={!visible}
+    data-text-selected={compactToolbar && editorView?.state.selection.ranges.some(range => !range.empty) || undefined}
     onPasteCapture={event => {
       if (!window.notesDesktop?.assets || !event.clipboardData.files.length) return;
       const files = Array.from(event.clipboardData.files).filter(file => file.type.startsWith("image/"));

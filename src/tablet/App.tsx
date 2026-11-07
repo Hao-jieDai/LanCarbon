@@ -182,7 +182,7 @@ export function TabletApp() {
       window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
       globalThis.document.removeEventListener("selectionchange", schedule);
     };
-  }, [active, preview, continuous]);
+  }, [tabs.activeKey, preview, continuous]);
   function openTab(key: string) {
     if (!key) return;
     if (key === libraryWorkspace || key.startsWith("file/")) setSection("library");
@@ -439,7 +439,7 @@ export function TabletApp() {
         <button className="tablet-tab-close" aria-label={`Close ${title} tab`} onClick={() => { const next = tabs.close(key); if (key === tabs.activeKey) openTab(next); }}>×</button>
       </div>;
     })}</div>
-      {guidePage ? <TabletGuide key={guidePage.key} page={guidePage}/> : tabs.activeKey === readmeTab ? <TabletReadMe/> : browsingLibrary ? <TabletLibrary scroll={libraryScroll} data={data} location={{collection: location.collection, folderId: folder}} filters={filters} onFilter={setFilters}
+      {guidePage ? <TabletGuide key={guidePage.key} page={guidePage} articleRef={previewArea}/> : tabs.activeKey === readmeTab ? <TabletReadMe articleRef={previewArea}/> : browsingLibrary ? <TabletLibrary scroll={libraryScroll} data={data} location={{collection: location.collection, folderId: folder}} filters={filters} onFilter={setFilters}
         onImport={() => libraryInput.current?.click()} onCreate={() => setFolderAction({kind: "create", parentId: folder})}
         onRefresh={storage.root ? () => run(() => directoryJob("refresh")) : undefined}
         onOpen={id => openTab(fileTab(id))} onMove={id => setFolderAction({kind: "move", documentId: id})} onDelete={setRemovingFile}/> : document ? <><div className="content-toolbar"><strong>{document.title}</strong>{(["highlight", "underline", "comment"] as const).map(kind =>

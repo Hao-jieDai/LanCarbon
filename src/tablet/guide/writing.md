@@ -6,6 +6,8 @@ Select text in **Edit** and press **Ctrl+B** (bold) or **Ctrl+I** (italic). Pres
 
 For course notes, choose **Books → New Book** and enter the course name on **Home**. Renaming Home also renames the Book. Use **＋ Section** for a top-level chapter. To add a page inside it, select the chapter and choose **＋ Child Page**. Select a page before using **Move** to move it together with its children.
 
+Use the arrows beside books and chapters to expand or collapse them. This tablet remembers your choices when you switch tabs or reopen the app.
+
 Use **Attachment** to insert an image or link to a file. To make a copy before syncing, choose **Export Note**, **Export page** or **Export Book**. Open **Exports** under your workspace folder in Files to find the Markdown and referenced attachments.
 
 ---
@@ -17,5 +19,7 @@ Use **Attachment** to insert an image or link to a file. To make a copy before s
 在 **Edit** 中选中文字，按 **Ctrl+B** 加粗或 **Ctrl+I** 设为斜体，再按一次可取消。**Ctrl+K** 打开链接编辑框，**Ctrl+F** 查找当前正文。**Ctrl+Z** 撤销，**Ctrl+Shift+Z** 重做。用工具栏的标题或列表设置当前段落；点 **Table** 或 **Math** 编辑表格或公式，点 **Apply** 写入正文。窗口较窄时可在 **More tools** 找到收起的命令。
 
 整门课程可以用 **Books → New Book** 创建。在 **Home** 输入课程名，修改首页标题也会修改书名。用 **＋ Section** 新建顶层章节；选中章节，再点 **＋ Child Page** 添加子页。在某个书页上使用 **Move** 会连同它的子页一起移动。
+
+点书名或章节旁的箭头可展开或折叠目录。切换标签或重新打开软件时，平板会记住你的选择。
 
 点 **Attachment** 插入图片或文件链接。尚未同步时，也可以点 **Export Note**、**Export page** 或 **Export Book**，在系统文件管理的工作目录 **Exports** 下找到 Markdown 和引用的附件。

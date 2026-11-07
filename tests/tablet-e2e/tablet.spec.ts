@@ -124,6 +124,9 @@ test('Book home renames, nested contents and tabs retain the correct book after 
   await firstGroup.getByRole('button', { name: 'Collapse 能源课程', exact: true }).click();
   await expect(firstGroup.getByRole('button', { name: '课堂练习', exact: true })).toBeHidden();
   await page.locator('.tablet-tabs').getByRole('button', { name: '课堂练习', exact: true }).click();
+  await expect(firstGroup.getByRole('button', { name: 'Expand 能源课程' })).toHaveAttribute('aria-expanded','false');
+  await expect(page.locator('.cm-content')).toHaveText('嵌套页面正文');
+  await firstGroup.getByRole('button', { name: 'Expand 能源课程' }).click();
   await expect(firstGroup.getByRole('button', { name: '课堂练习', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.writing-location')).toContainText('能源课程');
   await firstGroup.getByRole('button', { name: '＋ Section', exact: true }).click();
@@ -686,4 +689,83 @@ test('native writing shortcuts ignore a stale body, dialog fields and ongoing IM
   await dialog.getByLabel('Link URL').focus(); expect(await session()).toBe(0);
   await send(latest,'z'); await dialog.getByRole('button',{name:'Cancel'}).click();
   await expect(editor).toHaveText('**课堂笔记**');
+});
+
+test('remembers independent guide, book and chapter folds across navigation and restart', async ({page}) => {
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  const sidebar = page.locator('.tablet-sidebar');
+  const button = (name:string) => sidebar.getByRole('button', {name, exact:true});
+  await button('Books').click(); await button('＋ New Book').click();
+  await page.getByLabel('Book title').fill('PhD');
+  await button('＋ Section').click(); await page.getByLabel('Note title').fill('Week 1');
+  await button('＋ Child Page').click(); await page.getByLabel('Note title').fill('Lecture');
+  await button('Collapse page Week 1').click(); await button('Collapse PhD').click();
+  await button('Expand guide').click();
+  await button('Notes and Books').click();
+  await button('Library').click(); await button('Books').click();
+  const tabs = page.locator('.tablet-tabs');
+  await tabs.getByRole('button',{name:'Lecture',exact:true}).click();
+  await expect(button('Expand PhD')).toHaveAttribute('aria-expanded','false');
+  await expect(button('Collapse guide')).toHaveAttribute('aria-expanded','true');
+  await button('Open Book PhD').click();
+  await expect(button('Expand PhD')).toBeVisible();
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.reload(); await button('Books').click();
+  await expect(button('Collapse guide')).toBeVisible();
+  await button('Expand PhD').click(); await expect(button('Expand page Week 1')).toBeVisible();
+  await button('Collapse guide').click(); await button('LanCarbon: From 0 to 1').click();
+  await expect(button('Expand guide')).toBeVisible();
+  await expect(page.getByRole('article',{name:'Guide chapter'})).toBeVisible();
+});
+
+test('guide and ReadMe selections follow the current article and translate with the configured provider', async ({page}) => {
+  await page.addInitScript(() => {
+    window.LanCarbonNative = { invoke(id, method, payload) {
+      const text = JSON.parse(payload).text;
+      const value = method === 'translate' ? JSON.stringify({choices:[{message:{content:'Mock: ' + text}}]}) : '';
+      window.lanCarbonReply?.({id,ok:true,value});
+    }};
+  });
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  const sidebar = page.locator('.tablet-sidebar');
+  const button = (name:string) => sidebar.getByRole('button',{name,exact:true});
+  await button('Books').click(); await button('LanCarbon: From 0 to 1').click();
+  await button('Translate').click(); await page.getByText('Translation settings',{exact:true}).click();
+  await page.getByLabel('Model ID').fill('test'); await page.getByLabel('API Key').fill('test');
+  await page.getByRole('button',{name:'Save translation settings'}).click();
+  const root = 'article.tablet-readme';
+  await selectText(page,root+' section[lang="en"] h1');
+  await expect(page.locator('.translation-output')).toHaveText('Mock: LanCarbon: From 0 to 1');
+  await page.getByLabel('Continuous translation (Z)').check();
+  await button('Notes and Books').click();
+  await selectText(page,root+' section[lang="zh-CN"] h1');
+  const source = page.getByLabel('Translation source');
+  await expect(source).toHaveValue('LanCarbon: From 0 to 1\n笔记与书籍');
+  await expect(page.locator('.translation-output')).toHaveText(/笔记与书籍/);
+  await page.getByLabel('Continuous translation (Z)').uncheck();
+  await button('Notes').click(); await button('ReadMe · Release notes').click();
+  await selectText(page,root+' section[lang="en"] h1');
+  const releaseTitle = await page.locator(root+' section[lang="en"] h1').innerText();
+  await expect(page.locator('.translation-output')).toHaveText('Mock: '+releaseTitle);
+  await selectText(page,'.tablet-sidebar nav button');
+  await expect(source).toHaveValue(releaseTitle);
+});
+
+test('shows a distinct selection on the active line of Notes and Book pages in both themes', async ({page}) => {
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  const sidebar = page.locator('.tablet-sidebar'), editor = page.locator('.cm-content');
+  const button = (name:string) => sidebar.getByRole('button',{name,exact:true});
+  for (const kind of ['Note','Book']) {
+    if (kind === 'Book') await button('Books').click();
+    await button('＋ New '+kind).click(); await editor.fill('Selected text on the current line');
+    for (const [label, color] of [['Light','rgb(138, 185, 231)'],['Dark','rgb(57, 95, 132)']]) {
+      await sidebar.getByRole('button',{name:new RegExp(label+'$')}).click();
+      await editor.press('Control+a');
+      await expect(page.locator('.cm-activeLine')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+      await expect(page.locator('.cm-selectionBackground').first()).toBeVisible();
+      await expect(page.locator('.cm-selectionBackground').first()).toHaveCSS('background-color',color);
+      await editor.press('ArrowRight');
+      await expect(page.locator('.cm-activeLine')).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    }
+  }
 });

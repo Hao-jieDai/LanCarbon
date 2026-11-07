@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type Ref } from "react";
 import { renderMystPreview } from "../preview/mystPreview";
 import readme from "./ReadMe.md?raw";
 import { readmeTab } from "./workspaceTabs";
@@ -10,15 +10,15 @@ function MarkdownSection({ id, title, content, language }: { id: string; title: 
 }
 
 const [english, chinese] = readme.split(/^---\s*$/m);
-export function TabletReadMe() {
-  return <article className="tablet-preview tablet-readme" aria-label="Tablet release notes">
+export function TabletReadMe({ articleRef }: { articleRef: Ref<HTMLElement> }) {
+  return <article ref={articleRef} className="tablet-preview tablet-readme" aria-label="Tablet release notes">
     <MarkdownSection id={readmeTab} title="ReadMe" content={english} language="en"/>
     <MarkdownSection id={readmeTab + "/zh"} title="ReadMe" content={chinese} language="zh-CN"/>
   </article>;
 }
 
-export function TabletGuide({ page }: { page: GuidePage }) {
-  return <article className="tablet-preview tablet-readme" aria-label="Guide chapter">
+export function TabletGuide({ page, articleRef }: { page: GuidePage; articleRef: Ref<HTMLElement> }) {
+  return <article ref={articleRef} className="tablet-preview tablet-readme" aria-label="Guide chapter">
     <MarkdownSection id={page.key} title={page.title} content={page.english} language="en"/>
     <MarkdownSection id={page.key + "/zh"} title={page.title} content={page.chinese} language="zh-CN"/>
   </article>;
