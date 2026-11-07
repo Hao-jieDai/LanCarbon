@@ -4,9 +4,13 @@
 
 本文面向阶段 4/5 接手。两阶段完成后可移除；先将仍有效的维护信息并入长期指南，并同步清理 AGENTS.md 及其他文档中的入口。过时状态由 Git 历史保存，不在本文继续堆叠。
 
+## 2026-11-07 · 鸿蒙 0.1.5 写作目录
+
+点击 **＋ Section** 新建顶层章节，选中任意页面后点击 **＋ Child Page** 创建子页。分支可以折叠，也可通过“移动到”连同子页移入另一页或移回本书顶层。点击笔记、页面或书名旁的垃圾桶，核对范围后确认删除。写作附件保留在 Library。 平板与 Windows 2.5.6 继续使用同一目录和同步协议。覆盖升级时沿用原签名、授权工作目录和配对。MatePad 已覆盖安装 0.1.5 / 6；真机热点双向验收覆盖移动多级分支、反向正文修改及删除后附件保留，回到日常工作区时已核对索引指纹与连接。详见[平板验证说明](harmony-validation.md)。
+
 ## 2026-11-07 · Windows 2.5.6 与鸿蒙 0.1.4 热点同步验收
 
-当前交付为本机 Windows 2.5.6 和 MatePad Edge 验证版 0.1.4。电脑端在 Devices 单独管理 HarmonyOS tablet，平板在 Devices / Sync 导入私有 JSON。Windows 用本机加密凭据，平板令牌存入系统资产保险箱。两端启动后自动重连，按任一端同步。电脑同时连接两个对端时选择目标；原 Windows 配对与平板的共同同步状态独立保存。
+该轮交付为本机 Windows 2.5.6 和 MatePad Edge 验证版 0.1.4。电脑端在 Devices 单独管理 HarmonyOS tablet，平板在 Devices / Sync 导入私有 JSON。Windows 用本机加密凭据，平板令牌存入系统资产保险箱。两端启动后自动重连，按任一端同步。电脑同时连接两个对端时选择目标；原 Windows 配对与平板的共同同步状态独立保存。
 
 打包程序与原生 TLS/ArkWeb 已在真实热点上核对 Note、Book 目录及书页、PDF/批注、图片和附件，传输中断后重试、两端重启后免邀请同步通过。使用隔离测试工作区，个人资料首次合并和真实翻译服务待用户体验。程序位置为 `D:/LanCarbon/Application/LanCarbon.exe`，平板包名 `cn.lancarbon.tabletvalidation`。使用步骤、产物和验证边界见[鸿蒙验证说明](harmony-validation.md)。本轮未创建 GitHub Tag 或 Release。
 

@@ -150,7 +150,7 @@ export function createBook(title = "Untitled Book"): { book: Book; homeNote: Not
   const homeNote = createNote({ title: title.trim() || "Untitled Book", content: "# Home\n" });
   const homePage: BookPage = {
     id: makeId(), noteId: homeNote.id, sourceType: "markdown", exportPath: "index.md",
-    showInToc: true, metadata: {}, children: []
+    showInToc: true, metadata: { authors: [], keywords: [] }, children: []
   };
   return {
     homeNote,
@@ -167,7 +167,7 @@ export function getBookForNote(books: Book[], noteId: string): Book | undefined 
   return books.find(book => Object.values(book.pages).some(page => page.noteId === noteId));
 }
 
-export function collectPageIds(book: Book): string[] {
+export function collectPageIds(book: Book, roots = book.rootPageIds): string[] {
   const result: string[] = [];
   const visit = (id: string) => {
     if (result.includes(id)) return;
@@ -176,7 +176,7 @@ export function collectPageIds(book: Book): string[] {
     result.push(id);
     page.children.forEach(visit);
   };
-  book.rootPageIds.forEach(visit);
+  roots.forEach(visit);
   return result;
 }
 
@@ -195,7 +195,7 @@ export function addNoteToBook(book: Book, note: Note, options: { parentPageId?: 
   const requested = normalizeExportPath(note.title, pageId, options.section);
   const page: BookPage = {
     id: pageId, noteId: note.id, sourceType: "markdown",
-    exportPath: uniquePath(book, requested, pageId), showInToc: true, metadata: {}, children: []
+    exportPath: uniquePath(book, requested, pageId), showInToc: true, metadata: { authors: [], keywords: [] }, children: []
   };
   const pages = { ...book.pages, [pageId]: page };
   if (options.parentPageId && pages[options.parentPageId]) {

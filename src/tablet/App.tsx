@@ -18,6 +18,9 @@ import "katex/dist/katex.min.css";
 import { DirectoryStorage } from "./directory";
 import { exportWriting } from "./export";
 import { AnnotationDialog, type AnnotationAction } from "./AnnotationDialog";
+import { changeWriting, parentOf, type WritingAction } from "./writing";
+import { WritingDialog } from "./WritingDialog";
+import { WritingButton } from "./WritingButton";
 const storage = new DirectoryStorage(new LocalTabletStorage());
 const reason = (e: unknown) => e instanceof Error ? e.message : String(e);
 interface OpenDocument { id: string; title: string; hash: string; version: number; format: "pdf" | "epub"; bytes: Uint8Array }
@@ -28,6 +31,7 @@ export function TabletApp() {
   const [document, setDocument] = useState<OpenDocument>(), [selection, setSelection] = useState<ReaderSelection>(), [jump, setJump] = useState<ReadingAnnotation>(), [assets, setAssets] = useState<PreviewAssets>({});
   const [panel, setPanel] = useState<"translation" | "sync" | "help" | undefined>(), [continuous, setContinuous] = useState(false), [source, setSource] = useState(""), [translated, setTranslated] = useState(""), [translating, setTranslating] = useState(false);
   const [endpoint, setEndpoint] = useState(localStorage.getItem("translation-endpoint") ?? "https://api.siliconflow.cn/v1/chat/completions"), [model, setModel] = useState(localStorage.getItem("translation-model") ?? ""), [key, setKey] = useState("");
+  const [writingAction, setWritingAction] = useState<WritingAction>();
   const [action, setAction] = useState<AnnotationAction>();
   const [invitation, setInvitation] = useState(""), [connection, setConnection] = useState(offline);
   const sync = useRef<TabletConnection | undefined>(undefined), write = useRef<Promise<void>>(Promise.resolve()), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -81,12 +85,40 @@ export function TabletApp() {
   });
   const selected = (text: string) => { setSource(old => continuous && old ? old + "\n" + text : text); };
   const openNote = (id: string) => { setSection(getBookForNote(dataRef.current.books, id) ? "books" : "notes"); setActive(id); setTabs(t => t.includes(id) ? t : [...t, id]); setDocument(undefined); setSelection(undefined); };
-  const addNote = (targetBookId?: string) => {
-    const current = dataRef.current, targetBook = current.books.find(book => book.id === targetBookId);
-    if (lockedRef.current || (targetBookId && !targetBook)) return;
-    const n = createNote({ title: targetBook ? "Untitled Page" : "Untitled Note", content: "" });
-    change({ ...current, notes: [...current.notes, n], books: targetBook ? current.books.map(book => book.id === targetBook.id ? addNoteToBook(book, n) : book) : current.books }); openNote(n.id);
+  const addNote = (bookId?: string, parentPageId?: string) => {
+    const current = dataRef.current, book = current.books.find(item => item.id === bookId);
+    if (lockedRef.current || (bookId && !book) || (parentPageId && !book?.pages[parentPageId])) return;
+    const section = !!book && !parentPageId;
+    const n = createNote({ title: section ? "New Section" : book ? "Untitled Page" : "Untitled Note", content: section ? "# New Section\n" : "" });
+    const books = book ? current.books.map(item => item.id === book.id ? addNoteToBook(book, n, { parentPageId, section }) : item) : current.books;
+    change({ ...current, notes: [...current.notes, n], books }); openNote(n.id);
   };
+  const applyWriting = async (parent: string) => {
+    if (!writingAction || lockedRef.current) throw Error("请等待当前操作完成");
+    freeze(true);
+    try {
+      await flush();
+      const current = dataRef.current, next = changeWriting(current, writingAction, parent);
+      await storage.save(next);
+      dataRef.current = next; setData(next); setSaved(true);
+      if (writingAction.kind === "move") {
+        const book = next.books.find(b => b.id === writingAction.bookId)!;
+        openNote(book.pages[writingAction.pageId].noteId);
+      } else if (!document && active && !next.notes.some(n => n.id === active)) {
+        const book = writingAction.kind === "page" && next.books.find(b => b.id === writingAction.bookId);
+        const previous = current.books.find(b => book && b.id === book.id);
+        const parentId = previous && writingAction.kind === "page" ? parentOf(previous, writingAction.pageId) : "";
+        const fallback = book ? book.pages[parentId || book.homePageId].noteId :
+          tabs.filter(id => next.notes.some(n => n.id === id)).at(-1) ?? next.notes[0]?.id;
+        if (fallback) openNote(fallback); else setActive("");
+      }
+    } finally { freeze(false); }
+  };
+  useEffect(() => {
+    const ids = new Set(data.notes.map(n => n.id));
+    setTabs(old => old.some(id => !ids.has(id)) ? old.filter(id => ids.has(id)) : old);
+    if (active && !ids.has(active)) setActive("");
+  }, [data.notes, active]);
   const addBook = () => { if (lockedRef.current) return; const { book, homeNote } = createBook("Untitled Book"); const current = dataRef.current; change({ ...current, notes: [...current.notes, homeNote], books: [...current.books, book] }); openNote(homeNote.id); };
   const editNote = (patch: Partial<Note>) => {
     const previous = dataRef.current, updatedAt = new Date().toISOString();
@@ -191,6 +223,7 @@ export function TabletApp() {
     const client = new TabletConnection(storage, {
       flush, locked: value => {
         if (value && lockedRef.current) throw Error("本机文件操作尚未完成，请稍后同步");
+        if (value) setWritingAction(undefined);
         freeze(value);
       },
       finished: async message => {
@@ -211,10 +244,13 @@ export function TabletApp() {
     <div className="tablet-body" inert={locked}><aside className="tablet-sidebar"><nav>{["notes", "books", "library"].map(s => <button key={s} className={section === s ? "selected" : ""} onClick={() => { setSection(s); if (s === "library" && storage.root) run(() => directoryJob("refresh")); }}>{s === "notes" ? "Notes" : s === "books" ? "Books" : "Library"}</button>)}</nav>
       {section === "books" ? <>
         <button disabled={!loaded || locked} onClick={addBook}>＋ New Book</button>
-        <BookNavigation books={data.books} notes={data.notes} activeNoteId={document ? "" : active} onOpen={openNote} onAddPage={addNote}/>
+        <BookNavigation books={data.books} notes={data.notes} activeNoteId={document ? "" : active} onOpen={openNote} onAddPage={addNote} onAction={setWritingAction}/>
       </> : section === "notes" ? <>
         <button disabled={!loaded || locked} onClick={() => addNote()}>＋ New Note</button>
-        <div className="item-list">{visibleNotes.map(n => <button key={n.id} className={n.id === active && !document ? "selected" : ""} onClick={() => openNote(n.id)}>{n.title || "Untitled Note"}</button>)}</div>
+        <div className="item-list">{visibleNotes.map(n => <div className="writing-row" key={n.id}>
+          <button className={`note-open ${n.id === active && !document ? "selected" : ""}`} onClick={() => openNote(n.id)}>{n.title || "Untitled Note"}</button>
+          <WritingButton label={`删除 Note ${n.title || "Untitled Note"}`} onClick={() => setWritingAction({kind:"note", noteId:n.id})}/>
+        </div>)}</div>
       </> : <><button disabled={!loaded || locked} onClick={() => libraryInput.current?.click()}>导入 PDF / EPUB</button>{storage.root && <button onClick={() => run(() => directoryJob("refresh"))}>刷新 Library</button>}<LibraryNavigation data={data} activeId={document?.id} onOpen={id => run(() => openDocument(id))} onRemove={removeFile} onNote={openNote}/></>}
       <footer><button onClick={() => setPanel(panel === "translation" ? undefined : "translation")}>Translate</button><button onClick={() => setPanel(panel === "sync" ? undefined : "sync")}>Devices / Sync</button></footer>
     </aside><main><div className="tablet-tabs">{tabs.filter(id => data.notes.some(n => n.id === id)).map(id => {
@@ -230,7 +266,8 @@ export function TabletApp() {
       {!connection.connected && <button disabled={locked || connection.connecting || !loaded || (!connection.host && !invitation.trim())} onClick={() => run(async () => { await sync.current?.connect(invitation || undefined); })}>连接</button>}
       <button disabled={!connection.connected || locked} onClick={() => run(async () => { await sync.current?.trigger(); })}>Sync now</button>
       {connection.connected && <button disabled={locked} onClick={() => run(async () => { await sync.current?.pause(); })}>断开</button>}
-      {connection.host && <button disabled={locked || connection.connecting} onClick={() => run(async () => { await sync.current?.forget(); setInvitation(""); })}>忘记配对</button>}</> : <><p>系统说明，请勿编辑。升级会更新此说明。用户笔记与附件单独保存在本机。</p><p>System guide: do not edit. Upgrades replace this guide. LanCarbon is not responsible for loss of edits to this system guide.</p><ol><li>创建中文 Note，插入图片，保存后关闭并重开。</li><li>打开 Book，在目录中切换页面。点击导出 Book 后，在工作目录的 Exports 中查看全书。</li><li>Library 的 Imports 存放导入的 PDF / EPUB；展开 assets 查看笔记图片和附件。修改 Markdown 引用的方括号文字会更新附件显示名，链接地址保持不变。文件行右侧垃圾桶用于删除；仍被引用时先按提示移除引用，删除会在下次同步时传到对端。</li><li>导入 PDF / EPUB，选字、批注；跨页选文后翻译。</li><li>与 Windows 双向同步，检查图片、文档及批注。</li><li>断网修改、重新连接同步，检查两边的冲突副本。</li></ol><p>尚未完成鸿蒙真机验收。请保留电脑端原数据及备份。备份工作目录时，请一起复制 Data 和 Library。</p><p>在 Annotations 中选择位置可回到 PDF 或 EPUB 的标记。</p></>}</aside>}</div>
+      {connection.host && <button disabled={locked || connection.connecting} onClick={() => run(async () => { await sync.current?.forget(); setInvitation(""); })}>忘记配对</button>}</> : <><p>系统说明，请勿编辑。升级会更新此说明。用户笔记与附件单独保存在本机。</p><p>System guide: do not edit. Upgrades replace this guide. LanCarbon is not responsible for loss of edits to this system guide.</p><ol><li>创建中文 Note，插入图片，保存后关闭并重开。</li><li>打开 Book，通过 ＋ Section 新建章节，通过 ＋ Child Page 建立子页。点击导出 Book 后，在工作目录的 Exports 中查看全书。</li><li>Library 的 Imports 存放导入的 PDF / EPUB；展开 assets 查看笔记图片和附件。修改 Markdown 引用的方括号文字会更新附件显示名，链接地址保持不变。文件行右侧垃圾桶用于删除；仍被引用时先按提示移除引用，删除会在下次同步时传到对端。</li><li>导入 PDF / EPUB，选字、批注；跨页选文后翻译。</li><li>与 Windows 双向同步，检查图片、文档及批注。</li><li>断网修改、重新连接同步，检查两边的冲突副本。</li></ol><p>尚未完成鸿蒙真机验收。请保留电脑端原数据及备份。备份工作目录时，请一起复制 Data 和 Library。</p><p>在 Annotations 中选择位置可回到 PDF 或 EPUB 的标记。</p></>}</aside>}</div>
+    {writingAction && <WritingDialog data={data} action={writingAction} apply={applyWriting} close={() => setWritingAction(undefined)}/>}
     {action && <AnnotationDialog action={action} apply={applyAnnotation} close={() => setAction(undefined)}/>}
     <div className="tablet-status" role="status">{notice}</div>
     <input hidden ref={assetInput} type="file" onChange={e => { const file = e.target.files?.[0]; if (file) run(() => imported(file, false)); e.target.value = ""; }}/>

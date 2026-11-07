@@ -21,7 +21,7 @@ test('local Notes, Books, image preview and cold browser restart preserve conten
     await expect(page.getByText('文件已保存到本机', { exact: true })).toBeVisible(); await page.getByRole('button', { name: 'Preview', exact: true }).click();
     await expect(page.locator('.tablet-preview img')).toBeVisible(); await expect(page.locator('.tablet-preview .katex')).toHaveCount(1);
     await page.getByRole('button', { name: 'Books', exact: true }).click(); await page.getByRole('button', { name: '＋ New Book' }).click();
-    await page.getByLabel('Book title', { exact: true }).fill('课程资料'); await page.getByRole('button', { name: '在 课程资料 中新建页面', exact: true }).click();
+    await page.getByLabel('Book title', { exact: true }).fill('课程资料'); await page.getByRole('button', { name: '＋ Section', exact: true }).click();
     await page.getByLabel('Note title', { exact: true }).fill('第二章'); await page.getByRole('button', { name: 'Edit', exact: true }).click(); await page.locator('.cm-content').fill('Book 页面内容');
     await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('.save-status')).toHaveText('已保存');
     await page.screenshot({ path: 'acceptance/harmony/tablet-book.png' }); await context.close();
@@ -116,7 +116,7 @@ test('Book home renames, nested contents and tabs retain the correct book after 
   await page.locator('.tablet-tabs').getByRole('button', { name: '课堂练习', exact: true }).click();
   await expect(firstGroup.getByRole('button', { name: '课堂练习', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.writing-location')).toContainText('能源课程');
-  await firstGroup.getByRole('button', { name: '在 能源课程 中新建页面', exact: true }).click();
+  await firstGroup.getByRole('button', { name: '＋ Section', exact: true }).click();
   await page.getByLabel('Note title', { exact: true }).fill('新增页面');
   await page.locator('.cm-content').fill('新页面正文');
   await page.getByRole('button', { name: '保存', exact: true }).click();
@@ -251,3 +251,50 @@ for (const format of ['pdf', 'epub'] as const) {
     await expect(page.locator('.tablet-mark')).toHaveCount(0);
   });
 }
+
+test('builds, folds and moves branches; confirmed deletion closes tabs and preserves attachments', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  const sidebar = page.locator('.tablet-sidebar');
+  const select = (name: string) => sidebar.getByRole('button', { name, exact:true }).click();
+  const rename = (value: string) => page.getByLabel('Note title', { exact:true }).fill(value);
+  const dlg = page.getByRole('dialog');
+  await click('＋ New Note'); await rename('Scratch');
+  await page.locator('input[type=file]').nth(0).setInputFiles({ name:'keep.txt', mimeType:'text/plain', buffer:Buffer.from('attachment stays') });
+  await expect(page.getByText('文件已保存到本机', {exact:true})).toBeVisible();
+  await click('删除 Note Scratch'); await dlg.getByText('取消',{exact:true}).click();
+  await expect(sidebar.getByText('Scratch',{exact:true})).toBeVisible();
+  await select('Books'); await click('＋ New Book'); await page.getByLabel('Book title').fill('Course');
+  await click('＋ Section'); await rename('A');
+  await click('＋ Child Page'); await rename('A1'); await page.locator('.cm-content').fill('preserved text');
+  await click('＋ Child Page'); await rename('A1a');
+  await click('＋ Section'); await rename('B');
+  const li = (title: string) => sidebar.getByRole('button',{name:title,exact:true}).locator('xpath=ancestor::li[1]');
+  await expect(li('A').getByRole('button',{name:'A1a',exact:true})).toBeVisible();
+  await click('收起页面 A'); await expect(sidebar.getByRole('button',{name:'A1',exact:true})).toHaveCount(0); await click('展开页面 A');
+  await click('移动 A1');
+  const dest = dlg.getByLabel('移动到');
+  await expect(dest.locator('option').filter({hasText:'A1'})).toHaveCount(0);
+  await dest.selectOption({label:'B'}); await click('确认移动');
+  await expect(li('B').getByRole('button',{name:'A1a',exact:true})).toBeVisible();
+  await expect(page.locator('.cm-content')).toHaveText('preserved text');
+  await click('移动 A1'); await dlg.getByLabel('移动到').selectOption({label:'本书顶层'}); await click('确认移动');
+  await expect(li('B').getByRole('button',{name:'A1',exact:true})).toHaveCount(0);
+  await page.reload(); await select('Books');
+  await expect(li('A1').getByRole('button',{name:'A1a',exact:true})).toBeVisible();
+  await select('A1a'); await select('A1');
+  await click('删除页面 A1'); await expect(dlg).toContainText('1 个子页面'); await click('取消');
+  await expect(li('A1').getByRole('button',{name:'A1a',exact:true})).toBeVisible();
+  await click('删除页面 A1'); await click('确认删除');
+  await expect(sidebar.getByRole('button',{name:'A1',exact:true})).toHaveCount(0);
+  await expect(page.locator('.tablet-tabs').getByRole('button',{name:'A1a',exact:true})).toHaveCount(0);
+  await expect(sidebar.getByRole('button',{name:'删除页面 首页'})).toHaveCount(0);
+  await click('删除 Book Course'); await expect(dlg).toContainText('共 3 页'); await click('取消');
+  await click('删除 Book Course'); await click('确认删除');
+  await expect(page.locator('.book-group')).toHaveCount(0);
+  await select('Notes'); await click('删除 Note Scratch'); await click('确认删除');
+  await page.reload(); await expect(sidebar.getByRole('button',{name:'Scratch',exact:true})).toHaveCount(0);
+  await select('Books'); await expect(page.locator('.book-group')).toHaveCount(0);
+  await select('Library'); await page.getByText('assets',{exact:false}).first().click();
+  await expect(page.getByText('keep.txt',{exact:true})).toBeVisible();
+});

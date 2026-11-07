@@ -19,7 +19,8 @@ import { TabletSync, type SyncWire } from "../src/tablet/sync";
 import { emptyData, fileRefs, sha256, validateData, type TabletData } from "../src/tablet/model";
 import type { TabletStorage } from "../src/tablet/storage";
 import { createNote } from "../src/shared/notes";
-import { createBook } from "../src/shared/books";
+import { changeWriting } from "../src/tablet/writing";
+import { addNoteToBook, createBook } from "../src/shared/books";
 import { removeLibraryItem, syncReferenceNames } from "../src/tablet/library";
 const require = createRequire(import.meta.url);
 const { createBridge } = require("../scripts/harmony-sync-bridge.cjs");
@@ -95,6 +96,36 @@ it("syncs a tablet guest through verified TLS to the real Windows protocol, pres
   // The next exchange must not resurrect removed records or fetch their former blobs.
   await peer.sync(); expect(tablet.data.documents).toHaveLength(0);
   expect(tablet.data.assets.map(a => a.id)).toEqual([second.id]);
+
+  // Start on the tablet and edit the same Book again after Windows has reopened it.
+  const course = createBook("Tablet seminar"), lesson = createNote({ title: "Lecture" });
+  const topic = createNote({ title: "Topic", content: "Tablet original" }), detail = createNote({ title: "Detail" });
+  const other = createNote({ title: "Other section" }), loose = createNote({ title: "Scratch" });
+  let tree = addNoteToBook(course.book, lesson, { section: true });
+  const pageId = (id: string) => Object.values(tree.pages).find(p => p.noteId === id)!.id;
+  tree = addNoteToBook(tree, topic, { parentPageId: pageId(lesson.id) });
+  tree = addNoteToBook(tree, detail, { parentPageId: pageId(topic.id) });
+  tree = addNoteToBook(tree, other, { section: true });
+  tablet.data = { ...tablet.data, books: [...tablet.data.books, tree], notes: [...tablet.data.notes, course.homeNote, lesson, topic, detail, other, loose] };
+  await peer.sync();
+  const fromTablet = (await store.loadWorkspace()).workspace;
+  const desktopTree = fromTablet.books.find(b => b.id === tree.id)!;
+  expect(desktopTree.pages[pageId(topic.id)].children).toEqual([pageId(detail.id)]);
+  fromTablet.notes.find(n => n.id === detail.id)!.content = "Edited on Windows";
+  await store.saveWorkspace(fromTablet);
+  tablet.data = changeWriting(tablet.data, { kind: "move", bookId: tree.id, pageId: pageId(topic.id) }, pageId(other.id));
+  await peer.sync();
+  expect((await store.loadWorkspace()).workspace.books.find(b => b.id === tree.id)!.pages[pageId(other.id)].children).toEqual([pageId(topic.id)]);
+  expect(tablet.data.notes.find(n => n.id === detail.id)?.content).toBe("Edited on Windows");
+  tablet.data = changeWriting(tablet.data, { kind:"page", bookId:tree.id, pageId:pageId(topic.id) });
+  tablet.data = changeWriting(tablet.data, { kind:"note", noteId:loose.id });
+  await peer.sync();
+  expect((await store.loadWorkspace()).workspace.notes.some(n => [topic.id, detail.id, loose.id].includes(n.id))).toBe(false);
+  tablet.data = changeWriting(tablet.data, { kind:"book", bookId:tree.id });
+  await peer.sync(); await peer.sync();
+  expect((await store.loadWorkspace()).workspace.books.some(b => b.id === tree.id)).toBe(false);
+  expect(tablet.data.books.some(b => b.id === tree.id)).toBe(false);
+  expect((await assets.read(second.id)).bytes.length).toBe(800000);
 }, 30000);
 
 it("rejects traversal, mismatched identities and missing Book pages before persisting", () => {
