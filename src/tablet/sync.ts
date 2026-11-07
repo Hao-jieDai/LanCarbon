@@ -11,7 +11,7 @@ export class TabletSync {
   private pending = new Map<number, { done: (v: unknown) => void; fail: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private queue: Promise<unknown> = Promise.resolve();
   private shutdown: Promise<void> = Promise.resolve();
-  private session?: { data: TabletData; staged?: TabletData; refs: Map<string, { hash: string; size: number }> };
+  private session?: { data: TabletData; staged?: TabletData; source?: { hash: string; bytes: Uint8Array }; refs: Map<string, { hash: string; size: number }> };
   constructor(private wire: SyncWire, private store: TabletStorage, private hooks: { flush(): Promise<void>; locked(value: boolean): void; finished(message: string): Promise<void> }) {
     wire.onData = text => this.receive(text);
     wire.onClose = () => this.disconnect();
@@ -29,7 +29,7 @@ export class TabletSync {
     if (this.closed) return this.shutdown; this.closed = true; this.wire.close();
     for (const task of this.pending.values()) { clearTimeout(task.timer); task.fail(Error("Disconnected; reconnect and retry sync")); } this.pending.clear();
     // Wait for any atomic commit already underway before unlocking the editor.
-    this.shutdown = this.queue.catch(() => {}).then(async () => { this.session = undefined; this.hooks.locked(false); await this.hooks.finished("Disconnected; saved local content is retained."); }).catch(() => { this.hooks.locked(false); });
+    this.shutdown = this.queue.catch(() => {}).then(async () => { if (!this.session) return; this.session = undefined; this.hooks.locked(false); await this.hooks.finished("Disconnected; saved local content is retained."); }).catch(() => { this.hooks.locked(false); });
     return this.shutdown;
   }
   private receive(text: string) {
@@ -58,12 +58,13 @@ export class TabletSync {
       try { await this.hooks.flush(); const data = await this.store.load(); this.session = { data, refs: new Map([...fileRefs(data).values()].map(v => [v.hash, v])) }; return { data, workspace: await this.store.identity() }; }
       catch (e) { this.hooks.locked(false); throw e; }
     }
-    if (action === "end") { this.session = undefined; this.hooks.locked(false); await this.hooks.finished(String(value ?? "Sync finished")); return; }
+    if (action === "end") { if (!this.session) return; this.session = undefined; this.hooks.locked(false); await this.hooks.finished(String(value ?? "Sync finished")); return; }
     const s = this.session; if (!s) throw Error("No active sync");
     if (action === "chunk") {
       const v = value as { hash: string; offset: number }, ref = s.refs.get(v.hash);
       if (!ref || !Number.isSafeInteger(v.offset) || v.offset < 0 || v.offset >= ref.size || v.offset % CHUNK) throw Error("Invalid attachment chunk");
-      const bytes = await this.store.blob(v.hash); if (!bytes || bytes.length !== ref.size) throw Error("Missing attachment");
+      const bytes = s.source?.hash === v.hash ? s.source.bytes : await this.store.blob(v.hash); if (!bytes || bytes.length !== ref.size) throw Error("Missing attachment");
+      s.source = { hash: v.hash, bytes };
       return toBase64(bytes.subarray(v.offset, v.offset + CHUNK));
     }
     if (action === "stage") {

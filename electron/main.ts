@@ -3,7 +3,8 @@ import { app, BrowserWindow, dialog, ipcMain, net, screen, shell, safeStorage } 
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import { mkdirSync } from "node:fs";
-import { DeviceSyncPeer } from "./device-sync-peer";
+import { HarmonySyncHost } from "./harmony-sync-host";
+import { DeviceSyncPeer, type DeviceSyncHooks } from "./device-sync-peer";
 import { recoverSync } from "./device-sync-data";
 import { randomUUID } from "node:crypto";
 import { AssetStore, type ResolveConflict } from "./assets";
@@ -348,7 +349,12 @@ app.whenReady().then(async () => {
   ipcMain.on("device-sync:ready",(event,id,error)=>{
     if(event.sender===mainWindow?.webContents && pendingFlush?.id===id) pendingFlush?.done(error);
   });
-  const devicePeer = new DeviceSyncPeer(configurationDirectory,{
+  let syncing = false;
+  const deviceHooks: DeviceSyncHooks = {
+    acquire: () => {
+      if (syncing) throw Error("Another device is syncing. Retry when it finishes.");
+      syncing = true; return () => { syncing = false; };
+    },
     location:()=>({roots:{data:dataDirectory,library:directories.library,systemAssets:systemAssetIds},store}),
     encrypt:secretCodec.encrypt, decrypt:secretCodec.decrypt,
     flush:()=>new Promise<void>((resolve,reject)=>{
@@ -360,22 +366,42 @@ app.whenReady().then(async () => {
     }),
     settle:async()=>{await noteExports;const report=await syncEdits();if(report.errors.length)throw Error(report.errors.join("\n"));},
     finished:()=>{mainWindow?.webContents.send("device-sync:finish");libraryChanged();}
+  };
+  let lastPeer: "windows" | "tablet" = "windows";
+  const makePeer = (name: typeof lastPeer) => new DeviceSyncPeer(configurationDirectory, {
+    ...deviceHooks, finished: () => { lastPeer = name; deviceHooks.finished(); }
   });
+  const devicePeer = makePeer("windows");
+  const tabletHost = new HarmonySyncHost(configurationDirectory, makePeer("tablet"), secretCodec);
   ipcMain.handle("device-sync:action",async(event,name,invite)=>{
     if(event.sender!==mainWindow?.webContents)return {ok:false,error:"Workspace unavailable."};
     try{
       if(name==="host")await devicePeer.host();
       else if(name==="join")await devicePeer.join(invite);
       else if(name==="forget")await devicePeer.forget();
-      else if(name==="sync")await devicePeer.sync();
+      else if(name==="tablet-invite") {
+        const win = mainWindow!;
+        const out = await dialog.showSaveDialog(win, { title:"Save private tablet invitation", defaultPath:"LanCarbon-tablet.json", filters:[{name:"Tablet invitation",extensions:["json"]}] });
+        if (!out.canceled && out.filePath) {
+          const invitation = await tabletHost.offer(String(invite));
+          await fs.writeFile(out.filePath, JSON.stringify(invitation), { mode: 0o600 });
+        }
+      }
+      else if(name==="tablet-forget")await tabletHost.forget();
+      else if(name==="tablet-sync")await tabletHost.sync();
+      else if(name==="sync") {
+        if (!devicePeer.status().connected && tabletHost.status().connected) await tabletHost.sync();
+        else await devicePeer.sync();
+      }
       else if(name!=="status")throw Error("Unknown sync action.");
-      return {ok:true,status:devicePeer.status()};
+      const windows = devicePeer.status(), tablet = tabletHost.status();
+      return {ok:true,status:{...windows, tablet, lastSyncMessage:lastPeer === "tablet" ? tablet.message : windows.message}};
     } catch(e){return {ok:false,error:e instanceof Error?e.message:String(e)};}
   });
-  await devicePeer.restore();
-  app.once("will-quit",()=>devicePeer.close());
+  await Promise.all([devicePeer.restore(), tabletHost.restore()]);
+  app.once("will-quit",()=>{devicePeer.close(); tabletHost.close();});
   let scanningExternal = false;
-  externalTimer = setInterval(() => { if (scanningExternal || devicePeer.status().busy) return; scanningExternal = true; void syncEdits().catch(() => undefined).finally(() => { scanningExternal = false; }); }, 3000);
+  externalTimer = setInterval(() => { if (scanningExternal || syncing || devicePeer.status().busy) return; scanningExternal = true; void syncEdits().catch(() => undefined).finally(() => { scanningExternal = false; }); }, 3000);
   externalTimer.unref();
   const knowledgeTimer = setInterval(() => knowledgeStores.get(dataDirectory)?.requestRefresh(), 5000); knowledgeTimer.unref();
   if (await fs.stat(path.join(dataDirectory, "Research/Knowledge/scope.json")).catch(() => null)) void knowledge().inspect().catch(() => undefined);

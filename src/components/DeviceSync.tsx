@@ -3,15 +3,17 @@ import type { DeviceSyncStatus } from "../shared/types";
 
 export function DeviceSync({onClose}:{onClose:()=>void}){
   const [status,setStatus]=useState<DeviceSyncStatus>(),[invite,setInvite]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+  const [address, setAddress] = useState("");
+  const tablet = status?.tablet;
   const api=window.notesDesktop.deviceSync!;
   useEffect(()=>{
     let current=true;
     const poll=async()=>{const res=await api.action("status");if(current){if(res.ok)setStatus(res.status);else setError(res.error);}};
     void poll();const timer=setInterval(()=>void poll(),800);return ()=>{current=false;clearInterval(timer);};
   },[api]);
-  async function act(action:"host"|"join"|"sync"|"forget"){
+  async function act(action:Parameters<typeof api.action>[0], value=invite){
     setError("");setBusy(true);
-    try{const res=await api.action(action,invite);if(res.ok)setStatus(res.status);else setError(res.error);}
+    try{const res=await api.action(action,value);if(res.ok)setStatus(res.status);else setError(res.error);}
     catch(e){setError(String(e));}finally{setBusy(false);}
   }
   return <div className="modal-backdrop"><section role="dialog" aria-label="Device sync" className="foundation-card device-sync-panel">
@@ -30,6 +32,18 @@ export function DeviceSync({onClose}:{onClose:()=>void}){
       <button disabled={!status.connected||status.busy||busy} onClick={()=>void act("sync")}>Sync now</button>
       <button disabled={status.busy||busy} onClick={()=>void act("forget")}>Forget pairing</button>
     </>}
+    {tablet && <fieldset><legend>HarmonyOS tablet</legend>
+      {tablet.enabled ? <p>{tablet.connected ? "Tablet connected" : "Waiting for tablet"} · {tablet.address}</p> :
+        <label>Computer network address<select value={address || tablet.addresses[0] || ""} onChange={e=>setAddress(e.target.value)}>
+          {tablet.addresses.map(ip=><option key={ip}>{ip}</option>)}
+        </select></label>}
+      <button disabled={busy || tablet.busy || !tablet.enabled && !tablet.addresses.length} onClick={()=>void act("tablet-invite",address || tablet.addresses[0])}>
+        {tablet.enabled ? "Save tablet invitation" : "Pair HarmonyOS tablet"}
+      </button>
+      {tablet.enabled && <><button disabled={busy || tablet.busy || !tablet.connected} onClick={()=>void act("tablet-sync")}>Sync tablet</button>
+        <button disabled={busy || tablet.busy} onClick={()=>void act("tablet-forget")}>Forget tablet</button></>}
+      {tablet.message && <p role="status">{tablet.message}</p>}
+    </fieldset>}
     {status?.message&&<p role="status">{status.message}</p>}{error&&<p role="alert">{error}</p>}
     <footer><button onClick={onClose}>Close</button></footer>
   </section></div>;

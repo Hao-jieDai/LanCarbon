@@ -12,7 +12,7 @@ import { BookNavigation } from "./BookNavigation";
 import { LibraryNavigation } from "./LibraryNavigation";
 import { removeLibraryItem, syncReferenceNames } from "./library";
 import { TabletReader, type ReaderSelection } from "./Reader";
-import { TabletSync, type SyncWire } from "./sync";
+import { TabletConnection, offline } from "./connection";
 import { nativeCall } from "./native";
 import "katex/dist/katex.min.css";
 import { DirectoryStorage } from "./directory";
@@ -29,8 +29,8 @@ export function TabletApp() {
   const [panel, setPanel] = useState<"translation" | "sync" | "help" | undefined>(), [continuous, setContinuous] = useState(false), [source, setSource] = useState(""), [translated, setTranslated] = useState(""), [translating, setTranslating] = useState(false);
   const [endpoint, setEndpoint] = useState(localStorage.getItem("translation-endpoint") ?? "https://api.siliconflow.cn/v1/chat/completions"), [model, setModel] = useState(localStorage.getItem("translation-model") ?? ""), [key, setKey] = useState("");
   const [action, setAction] = useState<AnnotationAction>();
-  const [invitation, setInvitation] = useState(""), [connected, setConnected] = useState(false);
-  const sync = useRef<TabletSync | undefined>(undefined), connectionTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), write = useRef<Promise<void>>(Promise.resolve()), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [invitation, setInvitation] = useState(""), [connection, setConnection] = useState(offline);
+  const sync = useRef<TabletConnection | undefined>(undefined), write = useRef<Promise<void>>(Promise.resolve()), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const assetInput = useRef<HTMLInputElement>(null), libraryInput = useRef<HTMLInputElement>(null), invitationInput = useRef<HTMLInputElement>(null);
   const note = data.notes.find(n => n.id === active), activeBook = getBookForNote(data.books, active);
   const isBookHome = !!activeBook && activeBook.pages[activeBook.homePageId].noteId === active;
@@ -60,7 +60,7 @@ export function TabletApp() {
       setSection(first && getBookForNote(value.books, first) ? "books" : "notes");
       setLoaded(true); setSaved(true); setNotice(status);
     })().catch(e => { if (live) setNotice("本地数据读取失败，未覆盖原内容：" + reason(e)); });
-    return () => { live = false; sync.current?.disconnect(); };
+    return () => { live = false; };
   }, []);
   useEffect(() => {
     const visible = () => { if (globalThis.document.visibilityState === "hidden" && loaded && !lockedRef.current) void flush().catch(() => {}); };
@@ -186,19 +186,22 @@ export function TabletApp() {
     try { localStorage.setItem("translation-endpoint", endpoint); localStorage.setItem("translation-model", model); const response = JSON.parse(await nativeCall("translate", { endpoint, model, key, text: source })); const text = response.choices?.[0]?.message?.content; if (typeof text !== "string" || !text.trim()) throw Error("翻译服务没有返回正文"); setTranslated(text); }
     catch (e) { setTranslated(reason(e)); } finally { setTranslating(false); }
   };
-  const connect = async () => {
-    await sync.current?.disconnect(); setConnected(false); clearTimeout(connectionTimeout.current);
-    const pair = JSON.parse(invitation); let head = "", ready = false;
-    const wire: SyncWire = { send: text => { void nativeCall("send", text).catch(() => wire.onClose?.()); }, close: () => { void nativeCall("disconnect").catch(() => {}); setConnected(false); } };
-    const client = new TabletSync(wire, storage, { flush, locked: value => { if (value && lockedRef.current) throw Error("本机文件操作尚未完成，请稍后同步。"); freeze(value); }, finished: async message => { const value = await storage.load(); dataRef.current = value; setData(value); setSaved(true); setRevision(n => n + 1); setDocument(undefined); setSelection(undefined); setNotice(message); } }); sync.current = client;
-    window.lanCarbonNetwork = event => {
-      if (event.kind === "closed") { clearTimeout(connectionTimeout.current); wire.onClose?.(); return; }
-      if (!ready) { head += event.text; const end = head.indexOf("\n"); if (end < 0) return; if (head.slice(0, end) !== '{"bridge":"ready"}') { client.disconnect(); return; } ready = true; clearTimeout(connectionTimeout.current); setConnected(true); setNotice("Connected · 可以开始双向同步"); wire.onData?.(head.slice(end + 1)); head = ""; }
-      else wire.onData?.(event.text);
-    };
-    connectionTimeout.current = setTimeout(() => { client.disconnect(); setNotice("连接超时，请检查电脑桥接窗口和网络"); }, 20000);
-    try { await nativeCall("connect", pair); } catch (e) { client.disconnect(); throw e; }
-  };
+  useEffect(() => {
+    if (!loaded || !storage.available) return;
+    const client = new TabletConnection(storage, {
+      flush, locked: value => {
+        if (value && lockedRef.current) throw Error("本机文件操作尚未完成，请稍后同步");
+        freeze(value);
+      },
+      finished: async message => {
+        const value = await storage.load();
+        dataRef.current = value; setData(value); setSaved(true); setRevision(n => n + 1);
+        setDocument(undefined); setSelection(undefined); setNotice(message);
+      }
+    }, state => { setConnection(state); if (state.connected) setInvitation(""); });
+    sync.current = client; void client.start().catch(e => setNotice(reason(e)));
+    return () => { client.close(); sync.current = undefined; };
+  }, [loaded]);
   const run = (job: () => Promise<unknown>) => { void job().catch(e => setNotice(reason(e))); };
   const visibleNotes = data.notes.filter(n => !getBookForNote(data.books, n.id));
   const currentAnnotations = document ? data.annotations.filter(a => a.documentId === document.id && a.fingerprint === document.hash) : [];
@@ -222,12 +225,17 @@ export function TabletApp() {
       </div>;
     })}</div>
       {document ? <><div className="content-toolbar"><strong>{document.title}</strong>{(["highlight", "underline", "comment"] as AnnotationKind[]).map(kind => <button key={kind} disabled={!selection || locked} onClick={() => annotate(kind)}>{kind}</button>)}</div><TabletReader onPageChange={() => setSelection(undefined)} key={document.id + revision} bytes={document.bytes} format={document.format} annotations={currentAnnotations} jump={jump} onSelection={value => { setSelection(value); selected(value.text); }}/><details className="annotation-list"><summary>Annotations ({currentAnnotations.length})</summary><button onClick={() => { const n = createNote({ title: document.title.slice(0, 90) + " · 批注", content: annotationNoteContent(document.title, document.id, currentAnnotations, new Date().toISOString()) }); change({ ...dataRef.current, notes: [...dataRef.current.notes, n] }); openNote(n.id); }}>Export to Note</button>{currentAnnotations.map(a => <div key={a.id}><button onClick={() => setJump({ ...a })}>{annotationLocation(a)}</button><button onClick={() => setAction({ mode: "edit", annotation: a })}>Edit</button><button onClick={() => setAction({ mode: "delete", annotation: a })}>Delete</button><blockquote>{a.quote}</blockquote><p>{a.comment}</p></div>)}</details></> : note ? <><div className="writing-location" aria-label="当前位置">{activeBook ? <><span>Books</span><span aria-hidden="true">/</span><strong>{activeBook.settings.title || "Untitled Book"}</strong><span aria-hidden="true">/</span><span>{isBookHome ? "首页" : "页面"}</span></> : <span>Notes</span>}</div><div className="content-toolbar"><input aria-label={isBookHome ? "Book title" : "Note title"} maxLength={120} value={note.title} onChange={e => editNote({ title: e.target.value })}/><button onClick={() => setPreview(v => !v)}>{preview ? "Edit" : "Preview"}</button><button onClick={() => assetInput.current?.click()}>附件 / 图片</button><button onClick={() => run(flush)}>保存</button>{storage.available && <button onClick={() => run(() => directoryJob("note"))}>导出 {activeBook ? "页面" : "Note"}</button>}{activeBook && storage.available && <button onClick={() => run(() => directoryJob("book"))}>导出 Book</button>}</div>{preview ? <article className="tablet-preview" onMouseUp={() => { const text = window.getSelection()?.toString(); if (text) selected(text); }} onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={{ __html: html }}/> : <TabletEditor key={note.id + revision} id={note.id + revision} value={note.content} onChange={content => editNote({ content })} onSelection={selected}/>}</> : <div className="empty-state"><h1>开始记笔记</h1><p>创建 Note 或 Book，或者从 Library 导入 PDF、EPUB。</p><p>本机内容可离线编辑；翻译和同步需要连接。</p></div>}
-    </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : panel === "sync" ? "Device sync" : "验收说明"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="选择正文，或粘贴待翻译内容" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>清空选文</button><details><summary>翻译设置</summary><label>HTTPS 接口<input value={endpoint} onChange={e => setEndpoint(e.target.value)}/></label><label>模型 ID<input value={model} onChange={e => setModel(e.target.value)}/></label><label>API Key<input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)}/></label><p>验证版密钥仅保留到退出应用，不参与同步。</p></details><button disabled={translating || !source.trim() || !key || !model} onClick={() => void translate()}>{translating ? "翻译中…" : "翻译"}</button><div className="translation-output">{translated}</div></> : panel === "sync" ? <><p>电脑打开 LanCarbon 配对邀请及验证桥接工具，再导入生成的邀请文件。</p><button onClick={() => invitationInput.current?.click()}>导入邀请文件</button><textarea aria-label="Pairing invitation" placeholder="粘贴鸿蒙验证版邀请 JSON" value={invitation} onChange={e => setInvitation(e.target.value)}/><button disabled={locked} onClick={() => run(connect)}>连接</button><button disabled={!connected || locked} onClick={() => run(async () => { await sync.current?.trigger(); })}>Sync now</button><button disabled={!connected || locked} onClick={() => sync.current?.disconnect()}>断开</button><p>{connected ? "Connected" : "未连接"}</p><p>同步个人 Notes、Books、Library、附件与批注。首次验收请使用测试资料；同一篇笔记的冲突保留副本。</p></> : <><p>系统说明，请勿编辑。升级会更新此说明。用户笔记与附件单独保存在本机。</p><p>System guide: do not edit. Upgrades replace this guide. LanCarbon is not responsible for loss of edits to this system guide.</p><ol><li>创建中文 Note，插入图片，保存后关闭并重开。</li><li>打开 Book，在目录中切换页面。点击导出 Book 后，在工作目录的 Exports 中查看全书。</li><li>Library 的 Imports 存放导入的 PDF / EPUB；展开 assets 查看笔记图片和附件。修改 Markdown 引用的方括号文字会更新附件显示名，链接地址保持不变。文件行右侧垃圾桶用于删除；仍被引用时先按提示移除引用，删除会在下次同步时传到对端。</li><li>导入 PDF / EPUB，选字、批注；跨页选文后翻译。</li><li>与 Windows 双向同步，检查图片、文档及批注。</li><li>断网修改、重新连接同步，检查两边的冲突副本。</li></ol><p>尚未完成鸿蒙真机验收。请保留电脑端原数据及备份。备份工作目录时，请一起复制 Data 和 Library。</p><p>在 Annotations 中选择位置可回到 PDF 或 EPUB 的标记。</p></>}</aside>}</div>
+    </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : panel === "sync" ? "Device sync" : "验收说明"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="选择正文，或粘贴待翻译内容" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>清空选文</button><details><summary>翻译设置</summary><label>HTTPS 接口<input value={endpoint} onChange={e => setEndpoint(e.target.value)}/></label><label>模型 ID<input value={model} onChange={e => setModel(e.target.value)}/></label><label>API Key<input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)}/></label><p>验证版密钥仅保留到退出应用，不参与同步。</p></details><button disabled={translating || !source.trim() || !key || !model} onClick={() => void translate()}>{translating ? "翻译中…" : "翻译"}</button><div className="translation-output">{translated}</div></> : panel === "sync" ? <>{connection.host ? <p>已配对电脑 · {connection.host}</p> : <><button disabled={connection.connecting || !loaded} onClick={() => invitationInput.current?.click()}>导入电脑邀请文件</button><textarea aria-label="Pairing invitation" placeholder="或粘贴配对邀请" value={invitation} onChange={e => setInvitation(e.target.value)}/></>}
+      <p role="status">{connection.connected ? "Connected" : connection.connecting ? "正在连接…" : connection.error || "未连接"}</p>
+      {!connection.connected && <button disabled={locked || connection.connecting || !loaded || (!connection.host && !invitation.trim())} onClick={() => run(async () => { await sync.current?.connect(invitation || undefined); })}>连接</button>}
+      <button disabled={!connection.connected || locked} onClick={() => run(async () => { await sync.current?.trigger(); })}>Sync now</button>
+      {connection.connected && <button disabled={locked} onClick={() => run(async () => { await sync.current?.pause(); })}>断开</button>}
+      {connection.host && <button disabled={locked || connection.connecting} onClick={() => run(async () => { await sync.current?.forget(); setInvitation(""); })}>忘记配对</button>}</> : <><p>系统说明，请勿编辑。升级会更新此说明。用户笔记与附件单独保存在本机。</p><p>System guide: do not edit. Upgrades replace this guide. LanCarbon is not responsible for loss of edits to this system guide.</p><ol><li>创建中文 Note，插入图片，保存后关闭并重开。</li><li>打开 Book，在目录中切换页面。点击导出 Book 后，在工作目录的 Exports 中查看全书。</li><li>Library 的 Imports 存放导入的 PDF / EPUB；展开 assets 查看笔记图片和附件。修改 Markdown 引用的方括号文字会更新附件显示名，链接地址保持不变。文件行右侧垃圾桶用于删除；仍被引用时先按提示移除引用，删除会在下次同步时传到对端。</li><li>导入 PDF / EPUB，选字、批注；跨页选文后翻译。</li><li>与 Windows 双向同步，检查图片、文档及批注。</li><li>断网修改、重新连接同步，检查两边的冲突副本。</li></ol><p>尚未完成鸿蒙真机验收。请保留电脑端原数据及备份。备份工作目录时，请一起复制 Data 和 Library。</p><p>在 Annotations 中选择位置可回到 PDF 或 EPUB 的标记。</p></>}</aside>}</div>
     {action && <AnnotationDialog action={action} apply={applyAnnotation} close={() => setAction(undefined)}/>}
     <div className="tablet-status" role="status">{notice}</div>
     <input hidden ref={assetInput} type="file" onChange={e => { const file = e.target.files?.[0]; if (file) run(() => imported(file, false)); e.target.value = ""; }}/>
     <input hidden ref={libraryInput} type="file" accept=".pdf,.epub" onChange={e => { const file = e.target.files?.[0]; if (file) run(() => imported(file, true)); e.target.value = ""; }}/>
-    <input hidden ref={invitationInput} type="file" accept=".json" onChange={e => { const file = e.target.files?.[0]; if (file) run(async () => { if (file.size > 20000) throw Error("Invalid invitation file"); setInvitation(await file.text()); }); e.target.value = ""; }}/>
+    <input hidden ref={invitationInput} type="file" accept=".json" onChange={e => { const file = e.target.files?.[0]; if (file) run(async () => { if (file.size > 20000) throw Error("Invalid invitation file"); const text = await file.text(); setInvitation(text); await sync.current?.connect(text); }); e.target.value = ""; }}/>
     {locked && <div className="tablet-lock" role="alertdialog" aria-modal="true" aria-label="文件操作"><p>正在处理…</p></div>}
   </div>;
 }

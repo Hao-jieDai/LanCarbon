@@ -191,7 +191,7 @@ export function App() {
         if(!result.ok){setLoadError(result.error);return;}
         const next=result.workspace;
         clearTimeout(saveTimer.current);workspaceRef.current=next;setWorkspace(next);setSaveState("saved");setSyncRevision(n=>n+1);
-        const status=await api.action("status");if(status.ok&&status.status.message)showToast(status.status.message);
+        const status=await api.action("status");if(status.ok){const message=status.status.lastSyncMessage??status.status.message;if(message)showToast(message); }
       } finally{barrier?.remove();barrier=undefined;}
     });
     return ()=>{unsubscribe();finish();barrier?.remove();};
@@ -199,7 +199,7 @@ export function App() {
   async function syncNow(){
     const api=window.notesDesktop.deviceSync;if(!api)return;
     const state=await api.action("status");
-    if(!state.ok || !state.status.connected){setShowDevices(true);return;}
+    if(!state.ok || Number(state.status.connected) + Number(!!state.status.tablet?.connected) !== 1){setShowDevices(true);return;}
     const res=await api.action("sync");if(!res.ok){showToast(res.error);setShowDevices(true);}
   }
   const activeBook = useMemo(() => workspace.books.find(book => book.id === activeBookId) ?? null, [workspace.books, activeBookId]);

@@ -171,10 +171,10 @@ export interface WindowPreferences {
   maximized?: boolean;
 }
 
-export interface DeviceSyncStatus { role:string; connected:boolean; busy:boolean; invites:string[]; message:string }
+export interface DeviceSyncStatus { role:string; connected:boolean; busy:boolean; invites:string[]; message:string; lastSyncMessage?:string; tablet?: { enabled:boolean; listening:boolean; address:string; addresses:string[]; connected:boolean; busy:boolean; message:string } }
 export interface NotesDesktopApi {
   deviceSync?: {
-    action(name:"status"|"host"|"join"|"forget"|"sync", invite?:string): Promise<{ok:true;status:DeviceSyncStatus}|{ok:false;error:string}>;
+    action(name:"status"|"host"|"join"|"forget"|"sync"|"tablet-invite"|"tablet-sync"|"tablet-forget", invite?:string): Promise<{ok:true;status:DeviceSyncStatus}|{ok:false;error:string}>;
     onPrepare(fn:(id:string)=>void):()=>void;
     ready(id:string,error?:string):void;
     onFinish(fn:()=>void):()=>void;

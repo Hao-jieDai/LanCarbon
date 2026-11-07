@@ -1,17 +1,23 @@
 # LanCarbon 项目接手说明
 
-本文件是新对话接手项目的入口，更新于 2026-10-29。先阅读根目录 [AGENTS.md](../AGENTS.md)，再读本文；涉及资料问答时继续阅读 [RAG 更新指南](rag-update-guide.md)和 [当前状态](rag-handoff.md)。后续交付应更新本文的版本、发布状态、已完成范围与下一步事项，避免把历史快照当成当前事实。
+本文件是新对话接手项目的入口，更新于 2026-11-07。先阅读根目录 [AGENTS.md](../AGENTS.md)，再读本文；涉及资料问答时继续阅读 [RAG 更新指南](rag-update-guide.md)和 [当前状态](rag-handoff.md)。后续交付应更新本文的版本、发布状态、已完成范围与下一步事项，避免把历史快照当成当前事实。
 
 本文面向阶段 4/5 接手。两阶段完成后可移除；先将仍有效的维护信息并入长期指南，并同步清理 AGENTS.md 及其他文档中的入口。过时状态由 Git 历史保存，不在本文继续堆叠。
+
+## 2026-11-07 · Windows 2.5.6 与鸿蒙 0.1.4 热点同步验收
+
+当前交付为本机 Windows 2.5.6 和 MatePad Edge 验证版 0.1.4。电脑端在 Devices 单独管理 HarmonyOS tablet，平板在 Devices / Sync 导入私有 JSON。Windows 用本机加密凭据，平板令牌存入系统资产保险箱。两端启动后自动重连，按任一端同步。电脑同时连接两个对端时选择目标；原 Windows 配对与平板的共同同步状态独立保存。
+
+打包程序与原生 TLS/ArkWeb 已在真实热点上核对 Note、Book 目录及书页、PDF/批注、图片和附件，传输中断后重试、两端重启后免邀请同步通过。使用隔离测试工作区，个人资料首次合并和真实翻译服务待用户体验。程序位置为 `D:/LanCarbon/Application/LanCarbon.exe`，平板包名 `cn.lancarbon.tabletvalidation`。使用步骤、产物和验证边界见[鸿蒙验证说明](harmony-validation.md)。本轮未创建 GitHub Tag 或 Release。
 
 ## 2026-11-05 · 2.5.5 局域网同步（双机验收版）
 
 ### 2026-11-07 · 原生鸿蒙验证工程接手补充
 
-**当前平板验收包为 0.1.3（versionCode 4）。** 授权真实文件夹后，工作区记录写入 Data/workspace.json，原件与附件在 Library/Imports 和 Library/assets。原私有资料校验回读后迁移。外部存入 Imports 的文件原位识别，最后一份无引用资料可从磁盘删除。Note、书页和整本 Book 支持离线导出到 Exports 并携带附件。EPUB 改用章节文字锚点绘制批注，PDF 和 EPUB 共用应用内编辑和删除确认框。Book 首页保留书名和层级。已在 MatePad Edge 选择桌面工作目录、重启验证授权和外部样本识别，导出实际 Note 和带图的 Book。两种格式的测试批注在真机确认删除、重启重开后计数均为零。详细安装包及验证记录见[鸿蒙验证说明](harmony-validation.md)。Windows 版本为 2.5.5。
+**上一轮平板验收包为 0.1.3（versionCode 4）。** 授权真实文件夹后，工作区记录写入 Data/workspace.json，原件与附件在 Library/Imports 和 Library/assets。原私有资料校验回读后迁移。外部存入 Imports 的文件原位识别，最后一份无引用资料可从磁盘删除。Note、书页和整本 Book 支持离线导出到 Exports 并携带附件。EPUB 改用章节文字锚点绘制批注，PDF 和 EPUB 共用应用内编辑和删除确认框。Book 首页保留书名和层级。已在 MatePad Edge 选择桌面工作目录、重启验证授权和外部样本识别，导出实际 Note 和带图的 Book。两种格式的测试批注在真机确认删除、重启重开后计数均为零。详细安装包及验证记录见[鸿蒙验证说明](harmony-validation.md)。Windows 版本为 2.5.5。
 
 
-用户授权为华为 MatePad Edge 14.2 制作独立真机验证版，保留 Notes/Books、Library/附件、PDF/EPUB、同步和翻译，去掉其他 AI 功能及 Build/Publish。当前 Windows 源码及实际安装为 2.5.5（下文“日常安装仍为 2.5.4”是旧快照）。用户已完成 USB 调试授权并连接真机；实测型号 QXS-W00，系统接口报告 OpenHarmony-7.0.0.111 / API 26，不推断设置页面的营销版本名称。
+用户授权为华为 MatePad Edge 14.2 制作独立真机验证版，保留 Notes/Books、Library/附件、PDF/EPUB、同步和翻译，去掉其他 AI 功能及 Build/Publish。当时 Windows 源码及实际安装为 2.5.5（下文“日常安装仍为 2.5.4”是旧快照）。用户已完成 USB 调试授权并连接真机；实测型号 QXS-W00，系统接口报告 OpenHarmony-7.0.0.111 / API 26，不推断设置页面的营销版本名称。
 
 已添加 `harmony/` ArkTS/ArkWeb 工程、`src/tablet/` 独立前端、IndexedDB 原子元数据存储/附件指纹、翻译专用原生接口、Windows 现有同步协议的平板 guest，以及 `scripts/harmony-sync-bridge.cjs` 验证桥接。桥接以证书验证 TLS + 独立令牌接入，再转接现有 PSK TLS；不改变 Windows 同步或日常数据。前端构建、TypeScript 检查、2 项真实协议/数据检查、4 项 Windows Edge 隔离场景与 326 项离线 RAG 通过。翻译是模拟接口，真实调用 0。
 

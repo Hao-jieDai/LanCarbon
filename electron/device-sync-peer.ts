@@ -108,7 +108,8 @@ type Session = {
   directory: string;
   target?: SyncData;
 };
-interface Hooks {
+export interface DeviceSyncHooks {
+  acquire?(): () => void;
   location(): {
     roots: Roots;
     store: NotesStore;
@@ -118,6 +119,20 @@ interface Hooks {
   finished(): void;
   encrypt(text: string): Promise<Buffer>;
   decrypt(bytes: Buffer): Promise<string>;
+}
+async function removeAbandonedTransfers(root: string) {
+  for (const entry of await fs.readdir(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^incoming-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
+    const dir = path.join(root, entry.name);
+    const owner = await fs.readFile(path.join(dir, "owner.pid"), "utf8").catch(() => "");
+    if (!/^[1-9]\d{0,9}$/.test(owner)) continue;
+    try { process.kill(Number(owner), 0); continue; }
+    catch (e) { if ((e as NodeJS.ErrnoException).code !== "ESRCH") continue; }
+    const files = await fs.readdir(dir, { withFileTypes: true });
+    if (!files.every(f => f.isFile() && (f.name === "owner.pid" || /^[a-f0-9]{64}$/.test(f.name)))) continue;
+    for (const file of files) await fs.unlink(path.join(dir, file.name));
+    await fs.rmdir(dir);
+  }
 }
 export class DeviceSyncPeer {
   private pair?: Pair;
@@ -130,9 +145,10 @@ export class DeviceSyncPeer {
   private preparing = false;
   private epoch = 0;
   private guestQueue: Promise<unknown> = Promise.resolve();
+  private release?: () => void;
   private last = "";
   private networking = "";
-  constructor(private readonly config: string, private readonly hooks: Hooks, private readonly port = PORT) { }
+  constructor(private readonly config: string, private readonly hooks: DeviceSyncHooks, private readonly port = PORT) { }
   status() {
     const addresses = Object.values(os.networkInterfaces()).flat().filter(a => a && !a.internal && a.family === "IPv4").map(a => a!.address);
     return { role: this.pair?.role ?? "off", connected: !!this.peer, busy: this.active || this.preparing || !!this.session, message: this.last || this.networking,
@@ -215,6 +231,11 @@ export class DeviceSyncPeer {
       this.retry = setTimeout(() => this.connect(), 4000);
     } });
   }
+  acceptTablet(socket: tls.TLSSocket, token: string) {
+    if (this.peer || this.active || this.preparing || this.session) throw Error("Tablet session already in use.");
+    this.pair = { role: "host", secret: token, port: this.port };
+    this.attach(socket);
+  }
   private attach(socket: tls.TLSSocket) {
     this.networking = "";
     this.last = "";
@@ -243,6 +264,7 @@ export class DeviceSyncPeer {
   private async begin() {
     if (this.preparing || this.session)
       throw Error("A sync is already in progress.");
+    this.release = this.hooks.acquire?.();
     this.preparing = true;
     const epoch = this.epoch;
     try {
@@ -255,11 +277,14 @@ export class DeviceSyncPeer {
         throw Error("Device disconnected.");
       const root = await managedDirectory(roots.data, "DeviceSync");
       const workspace = await workspaceIdentity(root);
+      await removeAbandonedTransfers(root);
       const directory = await fs.mkdtemp(path.join(root, "incoming-"));
+      await fs.writeFile(path.join(directory, "owner.pid"), String(process.pid), { flag: "wx" });
       this.session = { roots, store, before, blobs, directory };
       return { data: before.data, workspace };
     }
     catch (e) {
+      this.release?.(); this.release = undefined;
       this.hooks.finished();
       throw e;
     }
@@ -275,6 +300,7 @@ export class DeviceSyncPeer {
         await fs.rm(session.directory, { recursive: true, force: true });
       }
       finally {
+        this.release?.(); this.release = undefined;
         this.hooks.finished();
       }
   }

@@ -65,6 +65,32 @@ it("pairs two authenticated peers, merges Books, files, annotations, conflicts, 
   expect(await fs.readFile(await b.library.filePath(id))).toEqual(pdf);
   expect((await b.library.folders()).map(f=>f.name)).toEqual(["Renamed"]);
 },45000);
+it("removes only abandoned owned attachment staging on the next sync", async () => {
+  const listenPort = await port();
+  const host = await machine(listenPort), guest = await machine(listenPort);
+  const staging = path.join(host.roots.data, "DeviceSync");
+  await fs.mkdir(staging, { recursive: true });
+  const digestName = "a".repeat(64);
+  const makeStage = async (pid: string, file: string) => {
+    const dir = await fs.mkdtemp(path.join(staging, "incoming-"));
+    await fs.writeFile(path.join(dir, "owner.pid"), pid);
+    await fs.writeFile(path.join(dir, file), "partial");
+    return dir;
+  };
+  const dead = "2147483646";
+  const abandoned = await makeStage(dead, digestName);
+  const live = await makeStage(String(process.pid), digestName);
+  const unrelated = await makeStage(dead, "personal.txt");
+  await host.peer.host();
+  const invite = host.peer.status().invites[0].replace(/^LC1:[^:]+:/, "LC1:127.0.0.1:");
+  await guest.peer.join(invite);
+  await waitFor(() => host.peer.status().connected && guest.peer.status().connected);
+  await host.peer.sync();
+  await expect(fs.stat(abandoned)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await fs.readFile(path.join(live, digestName), "utf8")).toBe("partial");
+  expect(await fs.readFile(path.join(unrelated, "personal.txt"), "utf8")).toBe("partial");
+}, 30000);
+
 it("keeps a note edited on one side when deleted on the other",async()=>{
   const m=await machine(await port());const n=createNote({title:"Keep",content:"original"});await m.store.saveWorkspace({version:2,notes:[n],books:[]});const first=await m.read();
   const plan=mergeData({...first,notes:[]},{...first,notes:[{...n,content:"edited"}]},hashes(first));
