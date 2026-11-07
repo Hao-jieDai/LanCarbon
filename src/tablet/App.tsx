@@ -9,7 +9,7 @@ import { emptyData, sha256, toBase64, type TabletData } from "./model";
 import { LocalTabletStorage } from "./storage";
 import { TabletEditor } from "./Editor";
 import { BookNavigation } from "./BookNavigation";
-import { LibraryNavigation } from "./LibraryNavigation";
+import { LibraryDeleteDialog, LibraryNavigation } from "./LibraryNavigation";
 import { removeLibraryItem, syncReferenceNames } from "./library";
 import { TabletReader, type ReaderSelection } from "./Reader";
 import { TabletConnection, offline } from "./connection";
@@ -21,23 +21,37 @@ import { AnnotationDialog, type AnnotationAction } from "./AnnotationDialog";
 import { changeWriting, parentOf, type WritingAction } from "./writing";
 import { WritingDialog } from "./WritingDialog";
 import { WritingButton } from "./WritingButton";
+import { fileTab, noteTab, useWorkspaceTabs } from "./workspaceTabs";
+
 const storage = new DirectoryStorage(new LocalTabletStorage());
 const reason = (e: unknown) => e instanceof Error ? e.message : String(e);
-interface OpenDocument { id: string; title: string; hash: string; version: number; format: "pdf" | "epub"; bytes: Uint8Array }
 export function TabletApp() {
   const [data, setData] = useState<TabletData>(emptyData()), dataRef = useRef(data);
-  const [loaded, setLoaded] = useState(false), [active, setActive] = useState(""), [tabs, setTabs] = useState<string[]>([]), [section, setSection] = useState("notes");
-  const [notice, setNotice] = useState("Loading local workspace…"), [saved, setSaved] = useState(false), [locked, setLocked] = useState(false), lockedRef = useRef(false), [preview, setPreview] = useState(false), [revision, setRevision] = useState(0);
-  const [document, setDocument] = useState<OpenDocument>(), [selection, setSelection] = useState<ReaderSelection>(), [jump, setJump] = useState<ReadingAnnotation>(), [assets, setAssets] = useState<PreviewAssets>({});
-  const [panel, setPanel] = useState<"translation" | "sync" | "help" | undefined>(), [continuous, setContinuous] = useState(false), [source, setSource] = useState(""), [translated, setTranslated] = useState(""), [translating, setTranslating] = useState(false);
+  const [loaded, setLoaded] = useState(false), [section, setSection] = useState("notes");
+  const [notice, setNotice] = useState("Loading local workspace…"), [saved, setSaved] = useState(false), [locked, setLocked] = useState(false), lockedRef = useRef(false), [previewNotes, setPreviewNotes] = useState<Set<string>>(new Set()), [revision, setRevision] = useState(0);
+  const [selection, setSelection] = useState<ReaderSelection>(), [jump, setJump] = useState<ReadingAnnotation>(), [assets, setAssets] = useState<PreviewAssets>({});
+  const [panel, setPanel] = useState<"translation" | "sync" | undefined>(), [continuous, setContinuous] = useState(false), [source, setSource] = useState(""), [translated, setTranslated] = useState(""), [translating, setTranslating] = useState(false);
   const [endpoint, setEndpoint] = useState(localStorage.getItem("translation-endpoint") ?? "https://api.siliconflow.cn/v1/chat/completions"), [model, setModel] = useState(localStorage.getItem("translation-model") ?? ""), [key, setKey] = useState("");
   const [writingAction, setWritingAction] = useState<WritingAction>();
   const [action, setAction] = useState<AnnotationAction>();
   const [invitation, setInvitation] = useState(""), [connection, setConnection] = useState(offline);
   const sync = useRef<TabletConnection | undefined>(undefined), write = useRef<Promise<void>>(Promise.resolve()), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const assetInput = useRef<HTMLInputElement>(null), libraryInput = useRef<HTMLInputElement>(null), invitationInput = useRef<HTMLInputElement>(null);
+  const [removingFile, setRemovingFile] = useState("");
+  const tabs = useWorkspaceTabs(data);
+  const selectedTab = useRef<HTMLButtonElement>(null);
+  useEffect(() => { selectedTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tabs.activeKey]);
+  const active = tabs.activeKey.startsWith("note/") ? tabs.activeKey.slice(5) : "";
+  const fileId = tabs.activeKey.startsWith("file/") ? tabs.activeKey.slice(5) : "";
+  const document = data.documents.find(d => d.id === fileId);
+  const attachment = data.assets.find(a => a.id === fileId && !a.documentId);
+  const [readerFile, setReaderFile] = useState<{ hash: string; bytes?: Uint8Array; error?: string }>();
+  const positions = useRef(new Map<string, number>());
+  const readerKey = document ? fileTab(document.id) + "/" + document.sha256 : "";
+  const preview = previewNotes.has(active);
   const note = data.notes.find(n => n.id === active), activeBook = getBookForNote(data.books, active);
   const isBookHome = !!activeBook && activeBook.pages[activeBook.homePageId].noteId === active;
+  const activePage = activeBook && Object.values(activeBook.pages).find(p => p.noteId === active);
   const freeze = (value: boolean) => { lockedRef.current = value; setLocked(value); };
   const persist = (snapshot: TabletData) => {
     const job = write.current.catch(() => {}).then(() => storage.save(snapshot)); write.current = job;
@@ -60,7 +74,7 @@ export function TabletApp() {
       if (!live) return;
       dataRef.current = value; setData(value);
       const first = value.notes[0]?.id;
-      setActive(first ?? ""); setTabs(first ? [first] : []);
+      if (first) tabs.open(noteTab(first));
       setSection(first && getBookForNote(value.books, first) ? "books" : "notes");
       setLoaded(true); setSaved(true); setNotice(status);
     })().catch(e => { if (live) setNotice("本地数据读取失败，未覆盖原内容：" + reason(e)); });
@@ -84,7 +98,24 @@ export function TabletApp() {
     }; window.addEventListener("keydown", hotkey); return () => window.removeEventListener("keydown", hotkey);
   });
   const selected = (text: string) => { setSource(old => continuous && old ? old + "\n" + text : text); };
-  const openNote = (id: string) => { setSection(getBookForNote(dataRef.current.books, id) ? "books" : "notes"); setActive(id); setTabs(t => t.includes(id) ? t : [...t, id]); setDocument(undefined); setSelection(undefined); };
+  function openTab(key: string) {
+    if (!key) return;
+    if (key.startsWith("file/")) setSection("library");
+    else setSection(getBookForNote(dataRef.current.books, key.slice(5)) ? "books" : "notes");
+    tabs.open(key);
+  }
+  const openNote = (id: string) => openTab(noteTab(id));
+  useEffect(() => { setSelection(undefined); setJump(undefined); }, [tabs.activeKey, readerKey]);
+  useEffect(() => {
+    let live = true;
+    const hash = document?.sha256;
+    setReaderFile(undefined);
+    if (hash) void storage.blob(hash).then(bytes => {
+      if (!bytes) throw Error(storage.root ? "找不到原件，请在文件管理中恢复文件，或从 Library 删除条目" : "附件缺失，请重新同步");
+      if (live) setReaderFile({ hash, bytes });
+    }).catch(e => { if (live) setReaderFile({ hash, error: reason(e) }); });
+    return () => { live = false; };
+  }, [document?.sha256, revision]);
   const addNote = (bookId?: string, parentPageId?: string) => {
     const current = dataRef.current, book = current.books.find(item => item.id === bookId);
     if (lockedRef.current || (bookId && !book) || (parentPageId && !book?.pages[parentPageId])) return;
@@ -108,17 +139,16 @@ export function TabletApp() {
         const book = writingAction.kind === "page" && next.books.find(b => b.id === writingAction.bookId);
         const previous = current.books.find(b => book && b.id === book.id);
         const parentId = previous && writingAction.kind === "page" ? parentOf(previous, writingAction.pageId) : "";
-        const fallback = book ? book.pages[parentId || book.homePageId].noteId :
-          tabs.filter(id => next.notes.some(n => n.id === id)).at(-1) ?? next.notes[0]?.id;
-        if (fallback) openNote(fallback); else setActive("");
+        if (book) openNote(book.pages[parentId || book.homePageId].noteId);
+        else {
+          const remaining = tabs.visible.filter(key => key.startsWith("file/") || next.notes.some(n => noteTab(n.id) === key));
+          const last = remaining.at(-1);
+          if (last) openTab(last);
+          else if (next.notes.length) openNote(next.notes[0].id);
+        }
       }
     } finally { freeze(false); }
   };
-  useEffect(() => {
-    const ids = new Set(data.notes.map(n => n.id));
-    setTabs(old => old.some(id => !ids.has(id)) ? old.filter(id => ids.has(id)) : old);
-    if (active && !ids.has(active)) setActive("");
-  }, [data.notes, active]);
   const addBook = () => { if (lockedRef.current) return; const { book, homeNote } = createBook("Untitled Book"); const current = dataRef.current; change({ ...current, notes: [...current.notes, homeNote], books: [...current.books, book] }); openNote(homeNote.id); };
   const editNote = (patch: Partial<Note>) => {
     const previous = dataRef.current, updatedAt = new Date().toISOString();
@@ -149,11 +179,6 @@ export function TabletApp() {
       await storage.save(next); dataRef.current = next; setData(next); setSaved(true); setRevision(n => n + 1); setNotice("文件已保存到本机");
     } finally { freeze(false); }
   };
-  const openDocument = async (id: string) => {
-    await flush(); const d = dataRef.current.documents.find(x => x.id === id); if (!d) return;
-    const bytes = await storage.blob(d.sha256); if (!bytes) throw Error(storage.root ? "找不到原件，请在文件管理中恢复文件，或从 Library 删除条目" : "附件缺失，请重新同步");
-    setDocument({ id, title: d.title, hash: d.sha256, version: d.version ?? 1, format: d.format, bytes }); setSelection(undefined); setJump(undefined);
-  };
   const removeFile = async (id: string) => {
     if (lockedRef.current) throw Error("请等待当前操作完成。");
     // Lock before awaiting persistence; a sync cannot interleave with this metadata commit.
@@ -161,15 +186,15 @@ export function TabletApp() {
     try {
       await flush(); const next = removeLibraryItem(dataRef.current, id);
       await storage.save(next); dataRef.current = next; setData(next); setSaved(true);
-      if (document?.id === id) { setDocument(undefined); setSelection(undefined); setJump(undefined); }
+      if (fileId === id) openTab(tabs.close(fileTab(id)));
       setNotice(storage.warning || "文件已从 Library 删除");
     } finally { freeze(false); }
   };
   const annotate = (kind: AnnotationKind) => {
     if (!document || !selection) return;
     const now = new Date().toISOString();
-    const annotation: ReadingAnnotation = { id: crypto.randomUUID(), documentId: document.id, fingerprint: document.hash,
-      fileVersion: document.version, kind, color: "pink", quote: selection.text, comment: "", anchor: selection.anchor, createdAt: now, updatedAt: now };
+    const annotation: ReadingAnnotation = { id: crypto.randomUUID(), documentId: document.id, fingerprint: document.sha256,
+      fileVersion: document.version ?? 1, kind, color: "pink", quote: selection.text, comment: "", anchor: selection.anchor, createdAt: now, updatedAt: now };
     if (kind === "comment") { setAction({ mode: "create", annotation }); return; }
     change({ ...dataRef.current, annotations: [...dataRef.current.annotations, annotation] });
   };
@@ -190,12 +215,11 @@ export function TabletApp() {
       if (loaded) await flush();
       if (operation === "choose" || !storage.root) {
         const migrated = await storage.bind(); dataRef.current = migrated; setData(migrated); setLoaded(true); setSaved(true);
-        if (!active && migrated.notes.length) openNote(migrated.notes[0].id);
+        if (!tabs.activeKey && migrated.notes.length) openNote(migrated.notes[0].id);
       }
       if (operation === "choose" || operation === "refresh") {
         const next = await storage.refresh();
         dataRef.current = next; setData(next);
-        if (document && !next.documents.some(d => d.id === document.id && d.sha256 === document.hash)) { setDocument(undefined); setSelection(undefined); }
         setNotice(storage.warning || (operation === "choose" ? storage.root : "Library 已刷新"));
       } else {
         const id = operation === "book" ? activeBook?.id : active;
@@ -223,13 +247,13 @@ export function TabletApp() {
     const client = new TabletConnection(storage, {
       flush, locked: value => {
         if (value && lockedRef.current) throw Error("本机文件操作尚未完成，请稍后同步");
-        if (value) setWritingAction(undefined);
+        if (value) { setWritingAction(undefined); setRemovingFile(""); }
         freeze(value);
       },
       finished: async message => {
         const value = await storage.load();
         dataRef.current = value; setData(value); setSaved(true); setRevision(n => n + 1);
-        setDocument(undefined); setSelection(undefined); setNotice(message);
+        setSelection(undefined); setJump(undefined); setNotice(message);
       }
     }, state => { setConnection(state); if (state.connected) setInvitation(""); });
     sync.current = client; void client.start().catch(e => setNotice(reason(e)));
@@ -237,36 +261,60 @@ export function TabletApp() {
   }, [loaded]);
   const run = (job: () => Promise<unknown>) => { void job().catch(e => setNotice(reason(e))); };
   const visibleNotes = data.notes.filter(n => !getBookForNote(data.books, n.id));
-  const currentAnnotations = document ? data.annotations.filter(a => a.documentId === document.id && a.fingerprint === document.hash) : [];
+  const currentAnnotations = document ? data.annotations.filter(a => a.documentId === document.id && a.fingerprint === document.sha256) : [];
   const html = note && preview ? renderMystPreview(note, data.notes, assets).html : "";
   return <div className="tablet-app">
-    <header><strong>LanCarbon</strong><span>鸿蒙真机验证</span>{storage.available && <button disabled={locked} title={storage.root || undefined} onClick={() => storage.root && loaded ? setNotice(storage.root) : run(() => directoryJob("choose"))}>{storage.root && loaded ? "工作目录" : "选择工作目录"}</button>}<span className="save-status" role="status">{saved ? "已保存" : "保存中 / 尚未保存"}</span><button onClick={() => setPanel(panel === "help" ? undefined : "help")}>验收说明</button></header>
+    <header><strong>LanCarbon</strong><span>鸿蒙真机验证</span>{storage.available && <button disabled={locked} title={storage.root || undefined} onClick={() => storage.root && loaded ? setNotice(storage.root) : run(() => directoryJob("choose"))}>{storage.root && loaded ? "工作目录" : "选择工作目录"}</button>}<span className="save-status" role="status">{saved ? "已保存" : "保存中 / 尚未保存"}</span></header>
     <div className="tablet-body" inert={locked}><aside className="tablet-sidebar"><nav>{["notes", "books", "library"].map(s => <button key={s} className={section === s ? "selected" : ""} onClick={() => { setSection(s); if (s === "library" && storage.root) run(() => directoryJob("refresh")); }}>{s === "notes" ? "Notes" : s === "books" ? "Books" : "Library"}</button>)}</nav>
       {section === "books" ? <>
         <button disabled={!loaded || locked} onClick={addBook}>＋ New Book</button>
-        <BookNavigation books={data.books} notes={data.notes} activeNoteId={document ? "" : active} onOpen={openNote} onAddPage={addNote} onAction={setWritingAction}/>
+        <BookNavigation books={data.books} notes={data.notes} activeNoteId={document ? "" : active} onOpen={openNote} onAddPage={addNote}/>
       </> : section === "notes" ? <>
         <button disabled={!loaded || locked} onClick={() => addNote()}>＋ New Note</button>
         <div className="item-list">{visibleNotes.map(n => <div className="writing-row" key={n.id}>
           <button className={`note-open ${n.id === active && !document ? "selected" : ""}`} onClick={() => openNote(n.id)}>{n.title || "Untitled Note"}</button>
-          <WritingButton label={`删除 Note ${n.title || "Untitled Note"}`} onClick={() => setWritingAction({kind:"note", noteId:n.id})}/>
         </div>)}</div>
-      </> : <><button disabled={!loaded || locked} onClick={() => libraryInput.current?.click()}>导入 PDF / EPUB</button>{storage.root && <button onClick={() => run(() => directoryJob("refresh"))}>刷新 Library</button>}<LibraryNavigation data={data} activeId={document?.id} onOpen={id => run(() => openDocument(id))} onRemove={removeFile} onNote={openNote}/></>}
-      <footer><button onClick={() => setPanel(panel === "translation" ? undefined : "translation")}>Translate</button><button onClick={() => setPanel(panel === "sync" ? undefined : "sync")}>Devices / Sync</button></footer>
-    </aside><main><div className="tablet-tabs">{tabs.filter(id => data.notes.some(n => n.id === id)).map(id => {
-      const title = data.notes.find(n => n.id === id)!.title || "Untitled";
-      return <div key={id} className={`tablet-tab ${id === active && !document ? "selected" : ""}`}>
-        <button className="tablet-tab-open" aria-current={id === active && !document ? "page" : undefined} title={title} onClick={() => openNote(id)}>{title}</button>
-        <button className="tablet-tab-close" aria-label={`关闭 ${title} 标签`} onClick={() => { const remaining = tabs.filter(t => t !== id); setTabs(remaining); if (active === id) { const next = remaining.at(-1); if (next) openNote(next); else setActive(""); } }}>×</button>
+      </> : <><button disabled={!loaded || locked} onClick={() => libraryInput.current?.click()}>导入 PDF / EPUB</button>{storage.root && <button onClick={() => run(() => directoryJob("refresh"))}>刷新 Library</button>}<LibraryNavigation data={data} activeId={fileId} onOpen={id => openTab(fileTab(id))}/></>}
+      <footer><button onClick={() => setPanel(panel === "translation" ? undefined : "translation")}>Translate</button><button onClick={() => setPanel(panel === "sync" ? undefined : "sync")}>Sync</button></footer>
+    </aside><main><div className="tablet-tabs">{tabs.visible.map(key => {
+      const title = tabs.titles.get(key)!;
+      return <div key={key} className={`tablet-tab ${key === tabs.activeKey ? "selected" : ""}`}>
+        <button className="tablet-tab-open" ref={key === tabs.activeKey ? selectedTab : undefined} aria-current={key === tabs.activeKey ? "page" : undefined} title={title} onClick={() => openTab(key)}>{title}</button>
+        <button className="tablet-tab-close" aria-label={`关闭 ${title} 标签`} onClick={() => { const next = tabs.close(key); if (key === tabs.activeKey) openTab(next); }}>×</button>
       </div>;
     })}</div>
-      {document ? <><div className="content-toolbar"><strong>{document.title}</strong>{(["highlight", "underline", "comment"] as AnnotationKind[]).map(kind => <button key={kind} disabled={!selection || locked} onClick={() => annotate(kind)}>{kind}</button>)}</div><TabletReader onPageChange={() => setSelection(undefined)} key={document.id + revision} bytes={document.bytes} format={document.format} annotations={currentAnnotations} jump={jump} onSelection={value => { setSelection(value); selected(value.text); }}/><details className="annotation-list"><summary>Annotations ({currentAnnotations.length})</summary><button onClick={() => { const n = createNote({ title: document.title.slice(0, 90) + " · 批注", content: annotationNoteContent(document.title, document.id, currentAnnotations, new Date().toISOString()) }); change({ ...dataRef.current, notes: [...dataRef.current.notes, n] }); openNote(n.id); }}>Export to Note</button>{currentAnnotations.map(a => <div key={a.id}><button onClick={() => setJump({ ...a })}>{annotationLocation(a)}</button><button onClick={() => setAction({ mode: "edit", annotation: a })}>Edit</button><button onClick={() => setAction({ mode: "delete", annotation: a })}>Delete</button><blockquote>{a.quote}</blockquote><p>{a.comment}</p></div>)}</details></> : note ? <><div className="writing-location" aria-label="当前位置">{activeBook ? <><span>Books</span><span aria-hidden="true">/</span><strong>{activeBook.settings.title || "Untitled Book"}</strong><span aria-hidden="true">/</span><span>{isBookHome ? "首页" : "页面"}</span></> : <span>Notes</span>}</div><div className="content-toolbar"><input aria-label={isBookHome ? "Book title" : "Note title"} maxLength={120} value={note.title} onChange={e => editNote({ title: e.target.value })}/><button onClick={() => setPreview(v => !v)}>{preview ? "Edit" : "Preview"}</button><button onClick={() => assetInput.current?.click()}>附件 / 图片</button><button onClick={() => run(flush)}>保存</button>{storage.available && <button onClick={() => run(() => directoryJob("note"))}>导出 {activeBook ? "页面" : "Note"}</button>}{activeBook && storage.available && <button onClick={() => run(() => directoryJob("book"))}>导出 Book</button>}</div>{preview ? <article className="tablet-preview" onMouseUp={() => { const text = window.getSelection()?.toString(); if (text) selected(text); }} onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={{ __html: html }}/> : <TabletEditor key={note.id + revision} id={note.id + revision} value={note.content} onChange={content => editNote({ content })} onSelection={selected}/>}</> : <div className="empty-state"><h1>开始记笔记</h1><p>创建 Note 或 Book，或者从 Library 导入 PDF、EPUB。</p><p>本机内容可离线编辑；翻译和同步需要连接。</p></div>}
-    </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : panel === "sync" ? "Device sync" : "验收说明"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="选择正文，或粘贴待翻译内容" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>清空选文</button><details><summary>翻译设置</summary><label>HTTPS 接口<input value={endpoint} onChange={e => setEndpoint(e.target.value)}/></label><label>模型 ID<input value={model} onChange={e => setModel(e.target.value)}/></label><label>API Key<input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)}/></label><p>验证版密钥仅保留到退出应用，不参与同步。</p></details><button disabled={translating || !source.trim() || !key || !model} onClick={() => void translate()}>{translating ? "翻译中…" : "翻译"}</button><div className="translation-output">{translated}</div></> : panel === "sync" ? <>{connection.host ? <p>已配对电脑 · {connection.host}</p> : <><button disabled={connection.connecting || !loaded} onClick={() => invitationInput.current?.click()}>导入电脑邀请文件</button><textarea aria-label="Pairing invitation" placeholder="或粘贴配对邀请" value={invitation} onChange={e => setInvitation(e.target.value)}/></>}
+      {document ? <><div className="content-toolbar"><strong>{document.title}</strong>{(["highlight", "underline", "comment"] as const).map(kind =>
+        <WritingButton icon={kind} key={kind} label={kind} disabled={!selection || locked} onClick={() => annotate(kind)}/>)}
+        <WritingButton icon="delete" label={`删除 ${document.title}`} disabled={data.assets.some(a => a.documentId === fileId && a.systemManaged)} onClick={() => setRemovingFile(fileId)}/>
+      </div>
+      {readerFile?.hash === document.sha256 && readerFile.bytes ? <TabletReader key={readerKey} initialIndex={positions.current.get(readerKey) ?? 0}
+        onPageChange={index => { positions.current.set(readerKey, index); setSelection(undefined); }}
+        bytes={readerFile.bytes} format={document.format} annotations={currentAnnotations} jump={jump} onSelection={value => { setSelection(value); selected(value.text); }}/>
+        : <p role="status">{readerFile?.hash === document.sha256 && readerFile.error || "正在打开文档…"}</p>}
+      <details className="annotation-list"><summary>Annotations ({currentAnnotations.length})</summary><button onClick={() => { const n = createNote({ title: document.title.slice(0, 90) + " · 批注", content: annotationNoteContent(document.title, document.id, currentAnnotations, new Date().toISOString()) }); change({ ...dataRef.current, notes: [...dataRef.current.notes, n] }); openNote(n.id); }}>Export to Note</button>{currentAnnotations.map(a => <div key={a.id}><button onClick={() => setJump({ ...a })}>{annotationLocation(a)}</button><button onClick={() => setAction({ mode: "edit", annotation: a })}>Edit</button><button onClick={() => setAction({ mode: "delete", annotation: a })}>Delete</button><blockquote>{a.quote}</blockquote><p>{a.comment}</p></div>)}</details></> : attachment ? <>
+        <div className="content-toolbar"><strong>{attachment.name}</strong><WritingButton icon="delete" label={`删除 ${attachment.name}`} disabled={attachment.systemManaged} onClick={() => setRemovingFile(fileId)}/></div>
+        <article className="tablet-preview">{assets[attachment.id]?.url && <img src={assets[attachment.id].url} alt={attachment.name}/>}<p>{attachment.mime} · {Math.ceil(attachment.size / 1024)} KB</p></article>
+      </> : note ? <><div className="writing-location" aria-label="当前位置">{activeBook ? <><span>Books</span><span aria-hidden="true">/</span><strong>{activeBook.settings.title || "Untitled Book"}</strong><span aria-hidden="true">/</span><span>{isBookHome ? "首页" : "页面"}</span></> : <span>Notes</span>}</div><div className="content-toolbar"><input aria-label={isBookHome ? "Book title" : "Note title"} maxLength={120} value={note.title} onChange={e => editNote({ title: e.target.value })}/>
+        <WritingButton icon={preview ? "edit" : "preview"} label={preview ? "Edit" : "Preview"} onClick={() => setPreviewNotes(old => {
+          const next = new Set(old); if (next.has(active)) next.delete(active); else next.add(active); return next;
+        })}/>
+        <WritingButton icon="attachment" label="附件" onClick={() => assetInput.current?.click()}/>
+        {storage.available && <WritingButton icon="exportPage" label={activeBook ? "导出页面" : "导出 Note"} onClick={() => run(() => directoryJob("note"))}/>}
+        {activeBook && storage.available && <WritingButton icon="exportBook" label="导出 Book" onClick={() => run(() => directoryJob("book"))}/>}
+        {activeBook && activePage && !isBookHome && <WritingButton icon="move" label={`移动 ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "move", bookId: activeBook.id, pageId: activePage.id })}/>}
+        {activeBook && activePage ? isBookHome
+          ? <WritingButton icon="delete" label={`删除 Book ${activeBook.settings.title || "Untitled Book"}`} onClick={() => setWritingAction({ kind: "book", bookId: activeBook.id })}/>
+          : <WritingButton icon="delete" label={`删除页面 ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "page", bookId: activeBook.id, pageId: activePage.id })}/>
+          : <WritingButton icon="delete" label={`删除 Note ${note.title || "Untitled Note"}`} onClick={() => setWritingAction({ kind: "note", noteId: active })}/>}
+      </div>{preview ? <article className="tablet-preview" onMouseUp={() => { const text = window.getSelection()?.toString(); if (text) selected(text); }} onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={{ __html: html }}/> : <TabletEditor key={note.id + revision} id={note.id + revision} value={note.content} onChange={content => editNote({ content })} onSelection={selected}/>}</> : <div className="empty-state"><h1>开始记笔记</h1><p>创建 Note 或 Book，或者从 Library 导入 PDF、EPUB。</p><p>本机内容可离线编辑；翻译和同步需要连接。</p></div>}
+    </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : "Sync"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="选择正文，或粘贴待翻译内容" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>清空选文</button><details><summary>翻译设置</summary><label>HTTPS 接口<input value={endpoint} onChange={e => setEndpoint(e.target.value)}/></label><label>模型 ID<input value={model} onChange={e => setModel(e.target.value)}/></label><label>API Key<input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)}/></label><p>验证版密钥仅保留到退出应用，不参与同步。</p></details><button disabled={translating || !source.trim() || !key || !model} onClick={() => void translate()}>{translating ? "翻译中…" : "翻译"}</button><div className="translation-output">{translated}</div></> : <>{connection.host ? <p>已配对电脑 · {connection.host}</p> : <><button disabled={connection.connecting || !loaded} onClick={() => invitationInput.current?.click()}>导入电脑邀请文件</button><textarea aria-label="Pairing invitation" placeholder="或粘贴配对邀请" value={invitation} onChange={e => setInvitation(e.target.value)}/></>}
       <p role="status">{connection.connected ? "Connected" : connection.connecting ? "正在连接…" : connection.error || "未连接"}</p>
       {!connection.connected && <button disabled={locked || connection.connecting || !loaded || (!connection.host && !invitation.trim())} onClick={() => run(async () => { await sync.current?.connect(invitation || undefined); })}>连接</button>}
       <button disabled={!connection.connected || locked} onClick={() => run(async () => { await sync.current?.trigger(); })}>Sync now</button>
       {connection.connected && <button disabled={locked} onClick={() => run(async () => { await sync.current?.pause(); })}>断开</button>}
-      {connection.host && <button disabled={locked || connection.connecting} onClick={() => run(async () => { await sync.current?.forget(); setInvitation(""); })}>忘记配对</button>}</> : <><p>系统说明，请勿编辑。升级会更新此说明。用户笔记与附件单独保存在本机。</p><p>System guide: do not edit. Upgrades replace this guide. LanCarbon is not responsible for loss of edits to this system guide.</p><ol><li>创建中文 Note，插入图片，保存后关闭并重开。</li><li>打开 Book，通过 ＋ Section 新建章节，通过 ＋ Child Page 建立子页。点击导出 Book 后，在工作目录的 Exports 中查看全书。</li><li>Library 的 Imports 存放导入的 PDF / EPUB；展开 assets 查看笔记图片和附件。修改 Markdown 引用的方括号文字会更新附件显示名，链接地址保持不变。文件行右侧垃圾桶用于删除；仍被引用时先按提示移除引用，删除会在下次同步时传到对端。</li><li>导入 PDF / EPUB，选字、批注；跨页选文后翻译。</li><li>与 Windows 双向同步，检查图片、文档及批注。</li><li>断网修改、重新连接同步，检查两边的冲突副本。</li></ol><p>尚未完成鸿蒙真机验收。请保留电脑端原数据及备份。备份工作目录时，请一起复制 Data 和 Library。</p><p>在 Annotations 中选择位置可回到 PDF 或 EPUB 的标记。</p></>}</aside>}</div>
+      {connection.host && <button disabled={locked || connection.connecting} onClick={() => run(async () => { await sync.current?.forget(); setInvitation(""); })}>忘记配对</button>}</>}</aside>}</div>
+    {removingFile && (data.documents.some(d => d.id === removingFile) || data.assets.some(a => a.id === removingFile)) &&
+      <LibraryDeleteDialog data={data} id={removingFile} onNote={openNote} onRemove={removeFile} close={() => setRemovingFile("")}/>}
     {writingAction && <WritingDialog data={data} action={writingAction} apply={applyWriting} close={() => setWritingAction(undefined)}/>}
     {action && <AnnotationDialog action={action} apply={applyAnnotation} close={() => setAction(undefined)}/>}
     <div className="tablet-status" role="status">{notice}</div>

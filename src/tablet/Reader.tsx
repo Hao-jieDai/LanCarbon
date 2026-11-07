@@ -9,13 +9,13 @@ import type { AnnotationAnchor, ReadingAnnotation } from "../shared/annotations"
 import { annotationColors } from "../shared/annotations";
 GlobalWorkerOptions.workerSrc = workerUrl;
 export interface ReaderSelection { text: string; anchor: AnnotationAnchor }
-export function TabletReader({ bytes, format, annotations, onSelection, onPageChange, jump }: { bytes: Uint8Array; format: "pdf" | "epub"; annotations: ReadingAnnotation[]; onSelection(selection: ReaderSelection): void; onPageChange(): void; jump?: ReadingAnnotation }) {
+export function TabletReader({ bytes, format, annotations, onSelection, initialIndex, onPageChange, jump }: { bytes: Uint8Array; format: "pdf" | "epub"; annotations: ReadingAnnotation[]; onSelection(selection: ReaderSelection): void; initialIndex: number; onPageChange(index: number): void; jump?: ReadingAnnotation }) {
   const host = useRef<HTMLDivElement>(null), page = useRef<HTMLDivElement>(null), html = useRef<HTMLDivElement>(null);
-  const [pdf, setPdf] = useState<PDFDocumentProxy>(), [epub, setEpub] = useState<TabletEpub>(), [index, setIndex] = useState(0), [count, setCount] = useState(0), [error, setError] = useState(""), [chapterPath, setChapterPath] = useState(""), [width, setWidth] = useState(800), [ready, setReady] = useState(false);
+  const [pdf, setPdf] = useState<PDFDocumentProxy>(), [epub, setEpub] = useState<TabletEpub>(), [index, setIndex] = useState(initialIndex), [count, setCount] = useState(0), [error, setError] = useState(""), [chapterPath, setChapterPath] = useState(""), [width, setWidth] = useState(800), [ready, setReady] = useState(false);
   useEffect(() => { const observer = new ResizeObserver(([e]) => setWidth(Math.max(200, e.contentRect.width - 40))); observer.observe(host.current!); return () => observer.disconnect(); }, []);
   useEffect(() => {
     let live = true, task: ReturnType<typeof getDocument> | undefined, book: TabletEpub | undefined;
-    setPdf(undefined); setEpub(undefined); setIndex(0); setCount(0); setError("");
+    setPdf(undefined); setEpub(undefined); setCount(0); setError("");
     void (async () => {
       if (format === "pdf") { task = getDocument({ data: bytes.slice(), cMapUrl: "./pdfjs/cmaps/", cMapPacked: true, standardFontDataUrl: "./pdfjs/standard_fonts/", wasmUrl: "./pdfjs/wasm/" }); const doc = await task.promise; if (live) { setPdf(doc); setCount(doc.numPages); } }
       else { book = await new TabletEpub(bytes).open(); if (live) { setEpub(book); setCount(book.chapters.length); } }
@@ -40,7 +40,7 @@ export function TabletReader({ bytes, format, annotations, onSelection, onPageCh
   }, [pdf, index, width]);
   const lastSelection = useRef(""), lastJump = useRef<ReadingAnnotation>(undefined);
   const reset = useRef(onPageChange); reset.current = onPageChange;
-  useEffect(() => { lastSelection.current = ""; reset.current(); }, [bytes, index]);
+  useEffect(() => { lastSelection.current = ""; reset.current(index); }, [bytes, index]);
   useEffect(() => {
     if (!epub) return;
     let live = true;

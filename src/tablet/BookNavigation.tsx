@@ -1,12 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Book, Note } from "../shared/types";
-import { WritingButton } from "./WritingButton";
-import type { WritingAction } from "./writing";
 
 interface Actions {
   onOpen(noteId: string): void;
   onAddPage(bookId: string, parentPageId?: string): void;
-  onAction(action: WritingAction): void;
 }
 interface Props extends Actions { books: Book[]; notes: Note[]; activeNoteId: string }
 
@@ -18,7 +15,7 @@ export function BookNavigation({ books, notes, ...props }: Props) {
   </div>;
 }
 
-function BookGroup({ book, titles, activeNoteId, onOpen, onAddPage, onAction }: Actions & {
+function BookGroup({ book, titles, activeNoteId, onOpen, onAddPage }: Actions & {
   book: Book; titles: Map<string, string>; activeNoteId: string;
 }) {
   const [expanded, setExpanded] = useState(true), [folded, setFolded] = useState<Set<string>>(new Set());
@@ -56,8 +53,6 @@ function BookGroup({ book, titles, activeNoteId, onOpen, onAddPage, onAction }: 
           onClick={() => onOpen(page.noteId)} title={home ? titles.get(page.noteId) : title}>
           <svg viewBox="0 0 24 24" aria-hidden="true">{home ? <path d="M3 10 12 3l9 7M5 9v12h14V9M9 21v-8h6v8"/> : <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/>}</svg><span>{title}</span>
         </button>
-        {!home && <><WritingButton move label={`移动 ${title}`} onClick={() => onAction({ kind: "move", bookId: book.id, pageId: id })}/>
-          <WritingButton label={`删除页面 ${title}`} onClick={() => onAction({kind:"page", bookId:book.id, pageId:id})}/></>}
       </div>
       {!!page.children.length && open && <ul className="book-pages">{page.children.map(child => renderPage(child, branch))}</ul>}
     </li>;
@@ -69,7 +64,6 @@ function BookGroup({ book, titles, activeNoteId, onOpen, onAddPage, onAction }: 
       <button className="book-name" aria-label={`打开 Book ${title}`} title={title} onClick={() => { setExpanded(true); onOpen(book.pages[book.homePageId].noteId); }}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h14a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2zm0 15a2 2 0 0 1 2-2h14M8 3v13"/></svg><span>{title}</span>
       </button>
-      <WritingButton label={`删除 Book ${title}`} onClick={() => onAction({ kind:"book", bookId:book.id })}/>
     </div>
     {expanded && <div className="book-contents">
       <div className="book-create"><button onClick={() => onAddPage(book.id)}>＋ Section</button>
