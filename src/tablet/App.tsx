@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createNote } from "../shared/notes";
 import { createBook, addNoteToBook, getBookForNote } from "../shared/books";
 import { assetMarkdown, MAX_ASSET_BYTES, type Asset } from "../shared/assets";
@@ -417,7 +417,9 @@ export function TabletApp() {
     openTab(libraryWorkspace);
   }
   const currentAnnotations = document ? data.annotations.filter(a => a.documentId === document.id && a.fingerprint === document.sha256) : [];
-  const html = note && preview ? renderMystPreview(note, data.notes, assets).html : "";
+  const previewMarkup = useMemo(() => ({
+    __html: note && preview ? renderMystPreview(note, data.notes, assets).html : "",
+  }), [note, preview, data.notes, assets]);
   return <div className="tablet-app">
     <header><div className="tablet-brand"><img src={logo} alt=""/><strong>LanCarbon</strong></div>{storage.available && <button disabled={locked} title={storage.root || undefined} onClick={() => storage.root && loaded ? setNotice(storage.root) : run(() => directoryJob("choose"))}>{storage.root && loaded ? "Workspace folder" : "Choose workspace folder"}</button>}<span className="save-status" role="status">{saved ? "Saved" : "Pending changes"}</span></header>
     <div className="tablet-body" inert={locked}><aside className="tablet-sidebar"><nav>{["notes", "books", "library"].map(s => <button key={s} className={section === s ? "selected" : ""} disabled={!loaded} onClick={() => selectSection(s)}>{s === "notes" ? "Notes" : s === "books" ? "Books" : "Library"}</button>)}</nav>
@@ -464,7 +466,7 @@ export function TabletApp() {
           ? <WritingButton icon="delete" label={`Delete Book ${activeBook.settings.title || "Untitled Book"}`} onClick={() => setWritingAction({ kind: "book", bookId: activeBook.id })}/>
           : <WritingButton icon="delete" label={`Delete page ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "page", bookId: activeBook.id, pageId: activePage.id })}/>
           : <WritingButton icon="delete" label={`Delete Note ${note.title || "Untitled Note"}`} onClick={() => setWritingAction({ kind: "note", noteId: active })}/>}
-      </div>{preview ? <article ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={{ __html: html }}/> : <div className="tablet-editor"><MarkdownEditor theme={theme} key={note.id + revision} value={note.content}
+      </div>{preview ? <article ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={previewMarkup}/> : <div className="tablet-editor"><MarkdownEditor theme={theme} key={note.id + revision} value={note.content}
           compactToolbar visible={!locked} onChange={content => editNote({ content })} onTextSelection={selected}/></div>}</> : <div className="empty-state"><h1>Start writing</h1><p>Create a Note or Book, or import a PDF or EPUB into Library.</p><p>Write and read offline. Connect to translate or sync.</p></div>}
     </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : "Sync"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="Select text or paste it here to translate" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>Clear selection</button><details><summary>Translation settings</summary><fieldset disabled={savingSettings} className="translation-fields">
       <label>HTTPS endpoint<input value={endpoint} onChange={e => { settingsChanged.current = true; setEndpoint(e.target.value); }}/></label>

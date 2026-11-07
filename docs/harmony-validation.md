@@ -4,9 +4,9 @@
 
 ## 当前交付状态
 
-**Windows 2.5.6 与鸿蒙验证版 0.1.14（versionCode 15）支持在电脑热点上直接配对、双向同步及重启后自动重连。** MatePad Edge 与 Windows 打包程序已使用隔离工作区完成真机验收。平板继续使用上次授权的公开工作目录，既有桌面 Windows 配对独立保存。
+**Windows 2.5.6 与鸿蒙验证版 0.1.15（versionCode 16）支持在电脑热点上直接配对、双向同步及重启后自动重连。** MatePad Edge 与 Windows 打包程序已使用隔离工作区完成真机验收。平板继续使用上次授权的公开工作目录，既有桌面 Windows 配对独立保存。
 
-本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26，工程兼容目标为 API 12。编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`，本机签名验证包另存为 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.14.hap`。设备调试签名绑定获授权的设备。
+本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26，工程兼容目标为 API 12。编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`，本机签名验证包另存为 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.15.hap`。设备调试签名绑定获授权的设备。
 
 签名登录最初报网络/HTTP 代理错误；日志显示本地回调 socket 创建失败，从开始菜单重开 IDE 后登录恢复，未修改网络设置，根因未确定。打开平板 USB 调试并允许授权后成功生成签名；另将默认 Product 关联到生成的 `default` signingConfig。初次启动白屏的根因是 ArkWeb 对 `resource:` 页面 ES module/CSS 的跨域限制。现按官方方式将固定 HTTPS 来源 `https://lancarbon.invalid/` 的资源请求映射到安装包内 `web/` 静态文件，并拒绝其他网络来源及路径穿越；没有关闭跨域或证书校验。
 
@@ -167,6 +167,12 @@ MatePad Edge 已覆盖安装 0.1.8 / 9，真机实际从 Note、Book 分别进�
 从侧栏 Library 进入主工作区。左侧分类列出所有文件、Imports 及各级子目录、写作附件。主区可查找文件名、按类型筛选、按添加时间或名称排序，文件行提供移动文档、删除文件入口。打开文件后从侧栏 Library 回到原列表，保留筛选条件与浏览位置。顶部标签专用于写作页面和已打开的文件。
 
 签名包 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.9.hap` 共 9,215,796 字节，SHA-256 为 `00C8B4BFBCADA7366F0808AFC69596E11260C8F5078C66C71B7933F2CC5E66EE`，包内 266 个 Web 资源逐个核对。已通过类型检查、742 项离线测试与 14 项 Edge 平板界面测试，覆盖目录、搜索、筛选、排序、移动、删除确认、阅读和窄屏操作。真机覆盖安装后核对了笔记、书籍、批注、目录及 38 份原件。 已在 MatePad Edge 从 Note 和 Book 进入资料库、打开真实 PDF 与 EPUB，再从侧栏回到原目录和写作附件分类。
+
+### 0.1.15 写作选区配色
+
+编辑器与预览的选区采用同一主题色。浅色为 `#dcb3ba`，深色为 `#734d59`。普通正文与选区背景的对比度分别为 6.99:1 和 5.95:1。预览在翻译状态更新时复用相同的正文节点，以保留原文选区。
+
+MatePad Edge 已覆盖安装并启动 0.1.15 / 16。24 项平板界面测试通过，中文笔记和书页在两种主题中均核对了编辑和预览选区。升级后的工作区和 38 份原件通过摘要核对。最终签名包为 9,313,913 字节，SHA-256 为 `1607E4FF714F9ECA795AC5E65E3525C9E647C7294A1A4385A2D8B4C4BF448A1B`。
 
 ### 0.1.14 书籍目录与选文
 

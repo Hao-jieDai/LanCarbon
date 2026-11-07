@@ -757,8 +757,9 @@ test('shows a distinct selection on the active line of Notes and Book pages in b
   const button = (name:string) => sidebar.getByRole('button',{name,exact:true});
   for (const kind of ['Note','Book']) {
     if (kind === 'Book') await button('Books').click();
-    await button('＋ New '+kind).click(); await editor.fill('Selected text on the current line');
-    for (const [label, color] of [['Light','rgb(138, 185, 231)'],['Dark','rgb(57, 95, 132)']]) {
+    await button('＋ New '+kind).click(); await editor.fill('选中本行的课堂笔记');
+    if (kind === 'Note') await button('Translate').click();
+    for (const [label, color] of [['Light','rgb(220, 179, 186)'],['Dark','rgb(115, 77, 89)']]) {
       await sidebar.getByRole('button',{name:new RegExp(label+'$')}).click();
       await editor.press('Control+a');
       await expect(page.locator('.cm-activeLine')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -766,6 +767,15 @@ test('shows a distinct selection on the active line of Notes and Book pages in b
       await expect(page.locator('.cm-selectionBackground').first()).toHaveCSS('background-color',color);
       await editor.press('ArrowRight');
       await expect(page.locator('.cm-activeLine')).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+      await editor.press('Control+e');
+      await page.getByRole('button',{name:'Clear selection',exact:true}).click();
+      await selectText(page,'.tablet-preview p');
+      await expect(page.getByLabel('Translation source')).toHaveValue('选中本行的课堂笔记');
+      expect(await page.locator('.tablet-preview p').evaluate(el => ({
+        text: window.getSelection()?.toString(),
+        color: getComputedStyle(el,'::selection').backgroundColor,
+      }))).toEqual({text:'选中本行的课堂笔记',color});
+      await page.keyboard.press('Control+e');
     }
   }
 });

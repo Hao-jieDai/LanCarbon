@@ -5,8 +5,8 @@ import { readmeTab } from "./workspaceTabs";
 import type { GuidePage } from "./guide";
 
 function MarkdownSection({ id, title, content, language }: { id: string; title: string; content: string; language: string }) {
-  const html = useMemo(() => renderMystPreview({ id, title, content }).html, [id, title, content]);
-  return <section lang={language} dangerouslySetInnerHTML={{ __html: html }}/>;
+  const markup = useMemo(() => ({ __html: renderMystPreview({ id, title, content }).html }), [id, title, content]);
+  return <section lang={language} dangerouslySetInnerHTML={markup}/>;
 }
 
 const [english, chinese] = readme.split(/^---\s*$/m);

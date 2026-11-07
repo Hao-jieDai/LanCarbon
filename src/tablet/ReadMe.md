@@ -1,5 +1,9 @@
 # LanCarbon · HarmonyOS release notes
 
+## 0.1.15
+
+Text selections in the editor and preview now use dusty rose in Light and muted plum in Dark. Selected text stays highlighted in preview when the translation panel updates.
+
 ## 0.1.14
 
 Books remembers which books and chapters you expand on this tablet, including the Guide Book. You can translate selected text in the guide and ReadMe. Selected text in Notes and Book pages has a blue highlight in Light and Dark; the current-line tint returns when the selection ends.
@@ -66,6 +70,10 @@ The first device build provided offline Notes, Books and attachments, PDF and EP
 ---
 
 # LanCarbon · 鸿蒙平板更新记录
+
+## 0.1.15
+
+编辑和预览时，选区在浅色主题下使用灰玫瑰粉，在深色主题下使用暗莓色。翻译面板更新时，预览正文中的选区会继续显示。
 
 ## 0.1.14
 
