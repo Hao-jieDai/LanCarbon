@@ -30,6 +30,8 @@ interface MarkdownEditorProps {
   value: string;
   theme: Theme;
   visible?: boolean;
+  compactToolbar?: boolean;
+  onTextSelection?(text: string): void;
   onChange(value: string): void;
 }
 
@@ -66,10 +68,12 @@ function editorTheme(theme: Theme) {
   ];
 }
 
-export function MarkdownEditor({ session, value, theme, visible = true, onChange, resourceNotes = [], resourceBooks = [], beforeResourceChange, onResourcesChanged,bibliographyBook,onBibliographyBookChange,navigation,onNavigated }: MarkdownEditorProps) {
+export function MarkdownEditor({ session, value, theme, visible = true, onChange, onTextSelection, compactToolbar = false, resourceNotes = [], resourceBooks = [], beforeResourceChange, onResourcesChanged,bibliographyBook,onBibliographyBookChange,navigation,onNavigated }: MarkdownEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
+  const selectionListener = useRef(onTextSelection);
+  selectionListener.current = onTextSelection;
   const themeCompartmentRef = useRef(new Compartment());
   const [editorView, setEditorView] = useState<EditorView | null>(null);
   const [revision, setRevision] = useState(0);
@@ -127,7 +131,21 @@ export function MarkdownEditor({ session, value, theme, visible = true, onChange
 
   useEffect(() => {
     if (!hostRef.current) return;
+    let selectionFrame = 0, lastSelection = "";
+    const reportSelection = (_event: Event, view: EditorView) => {
+      cancelAnimationFrame(selectionFrame);
+      selectionFrame = requestAnimationFrame(() => {
+        const { from, to, empty } = view.state.selection.main;
+        const text = view.state.sliceDoc(from, to);
+        const range = empty ? "" : JSON.stringify([from, to, text]);
+        if (range && range !== lastSelection) selectionListener.current?.(text);
+        lastSelection = range;
+      });
+    };
     const extensions = [
+          selectionListener.current ? EditorView.domEventHandlers({
+            mouseup: reportSelection, keyup: reportSelection, touchend: reportSelection,
+          }) : [],
           basicSetup,
           markdown({ base: markdownLanguage }),
           Prec.highest(keymap.of([
@@ -154,7 +172,7 @@ export function MarkdownEditor({ session, value, theme, visible = true, onChange
     if (session?.scrollTop) requestAnimationFrame(() => { if (viewRef.current === view) view.scrollDOM.scrollTop = session.scrollTop!; });
     viewRef.current = view;
     setEditorView(view);
-    return () => { if (session) { session.state = view.state; session.scrollTop = view.scrollDOM.scrollTop; } viewRef.current = null; view.destroy(); };
+    return () => { cancelAnimationFrame(selectionFrame); if (session) { session.state = view.state; session.scrollTop = view.scrollDOM.scrollTop; } viewRef.current = null; view.destroy(); };
     // The editor belongs to one note. External value/theme changes are handled
     // by the focused effects below without recreating selection or undo history.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -203,7 +221,7 @@ export function MarkdownEditor({ session, value, theme, visible = true, onChange
       {bibliographyBook&&<button disabled={importing} onClick={()=>setCitationsOpen(true)}>Citations</button>}
       <span>{importing ? "Importing…" : "Drop files or paste a screenshot into the editor"}</span>
     </div>}
-    {visible && <FormattingToolbar view={editorView} revision={revision} onCommand={command} onPanel={panel} />}
+    {visible && <FormattingToolbar compact={compactToolbar} view={editorView} revision={revision} onCommand={command} onPanel={panel} />}
     {message && <div className="format-notice" role="status"><span>{message}</span><button type="button" aria-label="Dismiss formatting notice" onClick={() => setMessage("")}>×</button></div>}
     <div className="content-input markdown-editor" ref={hostRef} />
     {visible && resourcesOpen && <AssetPanel onResourcesChanged={onResourcesChanged} notes={resourceNotes} books={resourceBooks} beforeChange={beforeResourceChange} onInsert={asset => insertAssets([asset])} onClose={() => setResourcesOpen(false)} />}

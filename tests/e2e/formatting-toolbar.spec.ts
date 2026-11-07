@@ -23,7 +23,7 @@ test("formatting toolbar: keyboard, dialogs, preview, responsive layout and pers
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.session.isSpellCheckerEnabled())).toBe(false);
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.getByRole("button", { name: /Toolbar acceptance/ }).click();
+    await page.locator(".note-card").filter({hasText:"Toolbar acceptance"}).click();
     await page.setViewportSize({ width: 1600, height: 1000 });
     const toolbar = page.getByRole("group", { name: "Formatting toolbar" });
     const expectNoSpellcheck = async () => {
@@ -240,7 +240,7 @@ test("formatting toolbar: keyboard, dialogs, preview, responsive layout and pers
     await expect.poll(async () => (await page.locator(".sidebar").boundingBox())!.x + (await page.locator(".sidebar").boundingBox())!.width).toBeLessThanOrEqual(0);
     await page.screenshot({ path: testInfo.outputPath("toolbar-narrow.png"), animations: "disabled" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.getByRole("button", { name: "Open notes list" }).click();
+    await page.getByRole("button", { name: "Open workspace list" }).click();
     await expect.poll(() => page.evaluate(() => {
       const toolbar = document.querySelector(".format-toolbar")!.getBoundingClientRect();
       return !!document.elementFromPoint(110, toolbar.y + toolbar.height / 2)?.closest(".sidebar");
@@ -258,7 +258,7 @@ test("formatting toolbar: keyboard, dialogs, preview, responsive layout and pers
     expect(content).toContain("| 笔记 | 4 |"); expect(content).toContain("\\frac{2}{b}");
     expect(errors).toEqual([]);
     await app.close(); app = await launch(); page = await app.firstWindow();
-    await page.getByRole("button", { name: /Toolbar acceptance/ }).click();
+    await page.locator(".note-card").filter({hasText:"Toolbar acceptance"}).click();
     await expect(page.getByLabel("Note content")).toContainText("| 笔记 | 4 |");
     await expect(page.getByLabel("Note content")).toContainText("中文输入");
   } finally {

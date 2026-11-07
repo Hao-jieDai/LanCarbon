@@ -3,6 +3,7 @@ import { socket, http } from '@kit.NetworkKit';
 import { WorkspaceFiles } from './WorkspaceFiles';
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
+import { KeyCode } from '@kit.InputKit';
 
 import { savedTranslation, saveTranslation, TranslationSettings, validEndpoint } from './TranslationSettings';
 import { Pairing, TabletPairing } from './TabletPairing';
@@ -39,7 +40,42 @@ class Reply {
   error: string;
   constructor(id: number, ok: boolean, value: string, error: string) { this.id = id; this.ok = ok; this.value = value; this.error = error; }
 }
+const writingKeys: Map<number, string> = new Map<number, string>([
+  [KeyCode.KEYCODE_A, 'a'], [KeyCode.KEYCODE_B, 'b'], [KeyCode.KEYCODE_I, 'i'], [KeyCode.KEYCODE_K, 'k'],
+  [KeyCode.KEYCODE_F, 'f'], [KeyCode.KEYCODE_Z, 'z'], [KeyCode.KEYCODE_E, 'e'], [KeyCode.KEYCODE_T, 't']
+]);
+
+const writingModifiers: Set<number> = new Set<number>([
+  KeyCode.KEYCODE_CTRL_LEFT, KeyCode.KEYCODE_CTRL_RIGHT, KeyCode.KEYCODE_SHIFT_LEFT, KeyCode.KEYCODE_SHIFT_RIGHT,
+  KeyCode.KEYCODE_ALT_LEFT, KeyCode.KEYCODE_ALT_RIGHT
+]);
+
 export class NativeBridge {
+  private heldModifiers: Set<number> = new Set<number>();
+  private writingSession: number = 0;
+  setWritingFocus(session: number): void {
+    this.heldModifiers.clear();
+    this.writingSession = Number.isSafeInteger(session) && session > 0 ? session : 0;
+  }
+  handleWritingKey(event: KeyEvent): boolean {
+    if (!this.writingSession) return false;
+    // Some keyboard/IME combinations omit held modifier flags on the letter event.
+    if (writingModifiers.has(event.keyCode)) {
+      if (event.type === KeyType.Down) this.heldModifiers.add(event.keyCode);
+      else this.heldModifiers.delete(event.keyCode);
+      return false;
+    }
+    if (event.type !== KeyType.Down) return false;
+    const ctrl = this.heldModifiers.has(KeyCode.KEYCODE_CTRL_LEFT) || this.heldModifiers.has(KeyCode.KEYCODE_CTRL_RIGHT) || event.getModifierKeyState?.(['Ctrl']);
+    if (!ctrl) return false;
+    const key = writingKeys.get(event.keyCode);
+    if (!key) return false;
+    const shift = this.heldModifiers.has(KeyCode.KEYCODE_SHIFT_LEFT) || this.heldModifiers.has(KeyCode.KEYCODE_SHIFT_RIGHT) || !!event.getModifierKeyState?.(['Shift']);
+    const alt = this.heldModifiers.has(KeyCode.KEYCODE_ALT_LEFT) || this.heldModifiers.has(KeyCode.KEYCODE_ALT_RIGHT) || !!event.getModifierKeyState?.(['Alt']);
+    if (alt !== (key === 't') || (shift && key !== 'z')) return false;
+    this.controller.runJavaScript("window.lanCarbonWritingKey?.(" + this.writingSession + ",'" + key + "'," + shift + "," + alt + ")").catch(() => {});
+    return true;
+  }
   private channel?: socket.TLSSocket;
   private decoder: util.TextDecoder = util.TextDecoder.create('utf-8');
   private controller: webview.WebviewController;

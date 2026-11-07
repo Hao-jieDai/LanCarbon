@@ -44,7 +44,8 @@ struct Index {
         .domStorageAccess(true)
         .databaseAccess(true)
         .fileAccess(true)
-        .javaScriptProxy({ object: this.bridge, name: 'LanCarbonNative', methodList: ['invoke', 'hasWorkspace'], controller: this.controller })
+        .javaScriptProxy({ object: this.bridge, name: 'LanCarbonNative', methodList: ['invoke', 'hasWorkspace', 'setWritingFocus'], controller: this.controller })
+        .onKeyPreIme((event: KeyEvent) => this.bridge.handleWritingKey(event))
         .onInterceptRequest((event) => this.localResource(event ? event.request.getRequestUrl() : ''))
         .onOverrideUrlLoading((request: WebResourceRequest) => !request.getRequestUrl().startsWith('https://lancarbon.invalid/'))
         .onShowFileSelector((event) => {

@@ -5,11 +5,14 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { directiveOptions, type Command, type PanelKind } from "../editor/markdownTools";
 import { ThemedSelect, type SelectOption } from "./ThemedSelect";
 
-interface Props { view: EditorView | null; revision: number; onCommand(command: Command): void; onPanel(kind: PanelKind): void }
+interface Props { compact?: boolean; view: EditorView | null; revision: number; onCommand(command: Command): void; onPanel(kind: PanelKind): void }
 const extraFormats: [Command, string, ReactNode][] = [["underline", "Underline", <u>U</u>], ["delete", "Strikethrough", <s>S</s>], ["sup", "Superscript", <span>x<sup>2</sup></span>], ["sub", "Subscript", <span>x<sub>2</sub></span>], ["separator", "Divider", "―"]];
 const inlinePanels: [PanelKind, string][] = [["abbr", "Abbr"], ["keyboard", "Keyboard"]];
 
-export function FormattingToolbar({ view, revision, onCommand, onPanel }: Props) {
+const desktopOverflowOrder = ["keyboard", "abbr", "align", "separator", "redo", "undo", "code", "link", "quote", "lists", "sub", "sup", "delete", "underline"];
+const compactOverflowOrder = ["keyboard", "abbr", "directives", "align", "separator", "sub", "sup", "delete", "redo", "undo", "code", "quote", "underline", "math", "table", "link", "lists", "heading", "italic", "bold"];
+
+export function FormattingToolbar({ view, revision, compact, onCommand, onPanel }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   useLayoutEffect(() => {
@@ -27,8 +30,7 @@ export function FormattingToolbar({ view, revision, onCommand, onPanel }: Props)
       const hidden: string[] = [];
       if (total() > available) {
         visible.add("overflow");
-        // Remove individual controls, keeping the writing basics and Directives available.
-        for (const id of ["keyboard", "abbr", "align", "separator", "redo", "undo", "code", "link", "quote", "lists", "sub", "sup", "delete", "underline"]) {
+        for (const id of (compact ? compactOverflowOrder : desktopOverflowOrder)) {
           if (total() <= available) break;
           visible.delete(id); hidden.push(id);
         }
@@ -47,7 +49,7 @@ export function FormattingToolbar({ view, revision, onCommand, onPanel }: Props)
     measure();
     void document.fonts?.ready.then(measure);
     return () => { disposed = true; observer.disconnect(); };
-  }, []);
+  }, [compact]);
   const selection = view?.state.selection.main;
   const selectedLines = selection && view ? view.state.doc.sliceString(view.state.doc.lineAt(selection.from).from, view.state.doc.lineAt(selection.to > selection.from && view.state.doc.sliceString(selection.to - 1, selection.to) === "\n" ? selection.to - 1 : selection.to).to).split("\n") : [""];
   const headings = selectedLines.map(line => /^(?:\s*>\s*)*\s*(#{1,6})\s/.exec(line)?.[1].length ?? 0);
@@ -71,11 +73,13 @@ export function FormattingToolbar({ view, revision, onCommand, onPanel }: Props)
   const alignOptions = [{ value: "alignLeft", label: "Align left" }, { value: "alignCenter", label: "Align center" }, { value: "alignRight", label: "Align right" }];
   const item = (id: string, content: ReactNode, options: SelectOption[] = [], divider = false) => ({ id, content, options, divider });
   const commandItem = (id: Command, label: string, symbol: ReactNode, pressed?: boolean | "mixed", disabled = false, hint = label) => item(id, button(label, symbol, () => onCommand(id), pressed, disabled, hint), [{ value: id, label, disabled }]);
-  const panelItem = (id: PanelKind, label: string) => item(id, button(label, label, () => onPanel(id)), [{ value: "panel:" + id, label }]);
+  const panelItem = (id: PanelKind, label: string) => item(id, button(label, label, () => onPanel(id), undefined, false, id === "link" ? "Link · Ctrl+K" : label), [{ value: "panel:" + id, label }]);
+  const headingOptions = [{ value: "heading0", label: "Paragraph" }, ...[1, 2, 3, 4, 5, 6].map(level => ({value: "heading" + level, label: "Heading " + level}))];
+  const directiveMenu = directiveOptions.map(({ value, label }) => ({ value: "panel:" + value, label }));
   const items = [
     commandItem("undo", "Undo", "↶", undefined, !view || !undoDepth(view.state), "Undo · Ctrl+Z"),
     commandItem("redo", "Redo", "↷", undefined, !view || !redoDepth(view.state), "Redo · Ctrl+Shift+Z"),
-    item("heading", <ThemedSelect className="format-heading" label="Paragraph style" value={heading} options={[{ value: "mixed", label: "Mixed", disabled: true }, { value: "0", label: "Paragraph" }, ...[1, 2, 3, 4, 5, 6].map(level => ({ value: String(level), label: "Heading " + level }))]} onChange={value => onCommand(("heading" + value) as Command)} title="Set the heading level of the current or selected lines" disabled={!view} />, [], true),
+    item("heading", <ThemedSelect className="format-heading" label="Paragraph style" value={heading} options={[{ value: "mixed", label: "Mixed", disabled: true }, { value: "0", label: "Paragraph" }, ...[1, 2, 3, 4, 5, 6].map(level => ({ value: String(level), label: "Heading " + level }))]} onChange={value => onCommand(("heading" + value) as Command)} title="Set the heading level of the current or selected lines" disabled={!view} />, headingOptions, true),
     { ...commandItem("bold", "Bold", <strong>B</strong>, active("StrongEmphasis"), false, "Bold · Ctrl+B · Click again to remove"), divider: true },
     commandItem("italic", "Italic", <em>I</em>, active("Emphasis"), false, "Italic · Ctrl+I · Click again to remove"),
     ...extraFormats.slice(0, 4).map(([id, label, symbol]) => commandItem(id, label, symbol)),
@@ -88,7 +92,7 @@ export function FormattingToolbar({ view, revision, onCommand, onPanel }: Props)
     { ...panelItem("table", "Table"), content: button("Table", "▦ Table", () => onPanel("table")), divider: true },
     { ...panelItem("math", "Math"), content: button("Math", "ƒ Math", () => onPanel("math")) },
     commandItem("separator", "Divider", "―"),
-    item("directives", menu("directives", "Directives", directiveOptions.map(({ value, label }) => ({ value: "panel:" + value, label }))), [], true)
+    item("directives", menu("directives", "Directives", directiveMenu), directiveMenu, true)
   ];
   const more = items.filter(control => collapsed.includes(control.id)).flatMap(control => control.options);
   items.push(item("overflow", menu("overflow", "More tools", more, "⋯")));

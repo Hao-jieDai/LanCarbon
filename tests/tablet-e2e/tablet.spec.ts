@@ -588,3 +588,102 @@ test('offline guide has both languages on each chapter page and stays separate f
   await expect(sidebar.locator('[data-book-id]')).toHaveCount(1);
   await expect(guide).toBeVisible();
 });
+
+test('formatting shortcuts edit only the focused Note or Book body and preserve Chinese selections', async ({page}) => {
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  const button = (name:string) => page.getByRole('button',{name,exact:true});
+  const editor = page.getByLabel('Note content',{exact:true});
+  await button('＋ New Note').click();
+  const title = page.getByLabel('Note title',{exact:true});
+  await editor.fill('课堂笔记');
+  await title.fill('课堂摘要'); await title.press('Control+b');
+  await expect(editor).toHaveText('课堂笔记');
+  await editor.press('Control+a'); await editor.press('Control+b');
+  await expect(editor).toHaveText('**课堂笔记**');
+  await editor.press('Control+z'); await expect(editor).toHaveText('课堂笔记');
+  await editor.press('Control+Shift+Z'); await expect(editor).toHaveText('**课堂笔记**');
+  await editor.press('Control+b'); await expect(editor).toHaveText('课堂笔记');
+  await editor.press('Control+a'); await button('Italic').click(); await expect(editor).toHaveText('*课堂笔记*');
+  await editor.press('Control+i'); await expect(editor).toHaveText('课堂笔记');
+  await editor.press('Control+a'); await editor.press('Control+k');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Link text')).toHaveValue('课堂笔记');
+  await dialog.getByLabel('Link URL').fill('https://example.org/paper');
+  await dialog.getByRole('button',{name:'Apply',exact:true}).click();
+  await expect(editor).toHaveText('[课堂笔记](<https://example.org/paper>)');
+  await expect(editor).toBeFocused();
+  await editor.press('Control+f');
+  const search = page.locator('.cm-search input[name=search]');
+  await expect(search).toBeVisible(); await search.fill('课堂');
+  await search.press('Escape'); await expect(search).toBeHidden();
+  await button('Books').click(); await button('＋ New Book').click();
+  await button('＋ Section').click(); await editor.fill('章节摘要'); await editor.press('Control+a');
+  await editor.press('Control+b'); await editor.press('Control+e');
+  await expect(page.locator('.tablet-preview strong')).toHaveText('章节摘要');
+  await expect(page.getByRole('group',{name:'Formatting toolbar'})).toHaveCount(0);
+  await page.locator('.tablet-tabs').getByRole('button',{name:'课堂摘要',exact:true}).click();
+  await expect(editor).toHaveText('[课堂笔记](<https://example.org/paper>)');
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+});
+
+test('one-line toolbar keeps table and math accessible beside Translate and applies drafts to the active page', async ({page}) => {
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  const button = (name:string) => page.getByRole('button',{name,exact:true});
+  const editor = page.getByLabel('Note content',{exact:true});
+  await button('＋ New Note').click(); await editor.fill('原始正文');
+  await editor.press('Control+End'); await editor.press('Enter'); await editor.press('Enter');
+  await button('Translate').click();
+  await page.setViewportSize({width:820,height:700});
+  const toolbar = page.getByRole('group',{name:'Formatting toolbar'}), more = toolbar.getByRole('button',{name:'More tools'});
+  await expect(more).toBeVisible();
+  await expect.poll(() => toolbar.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return [...el.querySelectorAll('[data-format-item]:not([data-collapsed])')].every(item => {
+      const rect = item.getBoundingClientRect();
+      return rect.left >= box.left && rect.right <= box.right + 1 && rect.top >= box.top && rect.bottom <= box.bottom + 1;
+    });
+  })).toBe(true);
+  const tool = async (name:string) => {
+    const visible = toolbar.getByRole('button',{name,exact:true});
+    if (await visible.isVisible()) await visible.click();
+    else { await more.click(); await page.getByRole('menuitem',{name,exact:true}).click(); }
+  };
+  const dialog = page.getByRole('dialog');
+  await tool('Table'); await dialog.getByLabel('Header 1',{exact:true}).fill('课程');
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(editor).not.toContainText('|');
+  await tool('Table'); await dialog.getByLabel('Header 1',{exact:true}).fill('课程');
+  await dialog.getByLabel('Row 1, column 1',{exact:true}).fill('能源');
+  await dialog.getByRole('button',{name:'Apply',exact:true}).click();
+  await expect(editor).toContainText('| 课程'); await expect(editor).toBeFocused();
+  await editor.press('Control+End'); await editor.press('Enter'); await editor.press('Enter');
+  await tool('Math'); await dialog.getByLabel('Formula',{exact:true}).fill('E=mc^2');
+  await expect(dialog.locator('.formula-preview .katex')).toHaveCount(1);
+  await dialog.getByRole('button',{name:'Apply',exact:true}).click();
+  await expect(editor).toContainText('E=mc^2');
+  await editor.press('Control+e');
+  await expect(page.locator('.tablet-preview th').first()).toHaveText('课程');
+  await expect(page.locator('.tablet-preview .katex')).toHaveCount(1);
+});
+
+test('native writing shortcuts ignore a stale body, dialog fields and ongoing IME composition', async ({page}) => {
+  await page.addInitScript(() => {
+    window.LanCarbonNative = { setWritingFocus(session:number) { document.body.dataset.writingSession = String(session); }, invoke() {} };
+  });
+  await page.goto('http://127.0.0.1:5178/tablet.html');
+  await page.getByRole('button',{name:'＋ New Note'}).click();
+  const editor = page.getByLabel('Note content',{exact:true});
+  const session = () => page.evaluate(() => Number(document.body.dataset.writingSession));
+  const send = (id:number, key:string) => page.evaluate(([owner, key]) => window.lanCarbonWritingKey?.(owner, key, false, false), [id, key] as const);
+  await editor.fill('课堂笔记'); await editor.press('Control+a');
+  const first = await session(); expect(first).toBeGreaterThan(0);
+  await send(first,'b'); await expect(editor).toHaveText('**课堂笔记**');
+  await editor.dispatchEvent('compositionstart'); expect(await session()).toBe(0);
+  await send(first,'i'); await expect(editor).toHaveText('**课堂笔记**');
+  await editor.dispatchEvent('compositionend'); const latest = await session(); expect(latest).toBeGreaterThan(first);
+  await send(first,'b'); await expect(editor).toHaveText('**课堂笔记**');
+  await send(latest,'k'); const dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Link URL').focus(); expect(await session()).toBe(0);
+  await send(latest,'z'); await dialog.getByRole('button',{name:'Cancel'}).click();
+  await expect(editor).toHaveText('**课堂笔记**');
+});

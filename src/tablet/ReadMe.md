@@ -1,5 +1,9 @@
 # LanCarbon · HarmonyOS release notes
 
+## 0.1.13
+
+Notes and Book pages now share the desktop formatting toolbar in **Edit**. Use **Ctrl+B** for bold, **Ctrl+I** for italic, **Ctrl+K** for links, **Ctrl+F** to find text, and **Ctrl+Z / Ctrl+Shift+Z** to undo or redo. **Table** and **Math** open offline editors. On a narrow page, open **More tools** for additional commands.
+
 ## 0.1.12
 
 The Guide Book now lists each topic once in the Books sidebar. Open a chapter to read it in English, then scroll down to the Chinese text on the same page.
@@ -58,6 +62,10 @@ The first device build provided offline Notes, Books and attachments, PDF and EP
 ---
 
 # LanCarbon · 鸿蒙平板更新记录
+
+## 0.1.13
+
+笔记和书页的 **Edit** 模式已加入电脑版格式工具栏。**Ctrl+B** 加粗，**Ctrl+I** 斜体，**Ctrl+K** 插入或编辑链接，**Ctrl+F** 查找当前正文，**Ctrl+Z / Ctrl+Shift+Z** 撤销或重做。**Table** 和 **Math** 可离线编辑表格和公式；可用宽度较小时，更多命令收在 **More tools** 中。
 
 ## 0.1.12
 

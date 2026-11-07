@@ -11,7 +11,7 @@ import { ThemeSwitch, useColorTheme } from "../components/ThemeSwitch";
 import { guideByKey } from "./guide";
 import { GuideNavigation } from "./GuideNavigation";
 import { TabletGuide, TabletReadMe } from "./TabletReadMe";
-import { TabletEditor } from "./Editor";
+import { MarkdownEditor } from "../components/MarkdownEditor";
 import { BookNavigation } from "./BookNavigation";
 import { FolderDialog, type FolderAction, LibraryDeleteDialog } from "./LibraryNavigation";
 import logo from "../../build/icon.png";
@@ -464,7 +464,8 @@ export function TabletApp() {
           ? <WritingButton icon="delete" label={`Delete Book ${activeBook.settings.title || "Untitled Book"}`} onClick={() => setWritingAction({ kind: "book", bookId: activeBook.id })}/>
           : <WritingButton icon="delete" label={`Delete page ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "page", bookId: activeBook.id, pageId: activePage.id })}/>
           : <WritingButton icon="delete" label={`Delete Note ${note.title || "Untitled Note"}`} onClick={() => setWritingAction({ kind: "note", noteId: active })}/>}
-      </div>{preview ? <article ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={{ __html: html }}/> : <TabletEditor theme={theme} key={note.id + revision} id={note.id + revision} value={note.content} onChange={content => editNote({ content })} onSelection={selected}/>}</> : <div className="empty-state"><h1>Start writing</h1><p>Create a Note or Book, or import a PDF or EPUB into Library.</p><p>Write and read offline. Connect to translate or sync.</p></div>}
+      </div>{preview ? <article ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={{ __html: html }}/> : <div className="tablet-editor"><MarkdownEditor theme={theme} key={note.id + revision} value={note.content}
+          compactToolbar visible={!locked} onChange={content => editNote({ content })} onTextSelection={selected}/></div>}</> : <div className="empty-state"><h1>Start writing</h1><p>Create a Note or Book, or import a PDF or EPUB into Library.</p><p>Write and read offline. Connect to translate or sync.</p></div>}
     </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : "Sync"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="Select text or paste it here to translate" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>Clear selection</button><details><summary>Translation settings</summary><fieldset disabled={savingSettings} className="translation-fields">
       <label>HTTPS endpoint<input value={endpoint} onChange={e => { settingsChanged.current = true; setEndpoint(e.target.value); }}/></label>
       <label>Model ID<input value={model} onChange={e => { settingsChanged.current = true; setModel(e.target.value); }}/></label>

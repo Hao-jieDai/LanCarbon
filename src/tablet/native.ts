@@ -1,7 +1,7 @@
 export interface NativeReply { id: number; ok: boolean; value?: string; error?: string }
 declare global {
   interface Window {
-    LanCarbonNative?: { hasWorkspace?(): boolean; invoke(id: number, method: string, payload: string): void };
+    LanCarbonNative?: { hasWorkspace?(): boolean; setWritingFocus?(session: number): void; invoke(id: number, method: string, payload: string): void };
     lanCarbonReply?: (reply: NativeReply) => void;
     lanCarbonNetwork?: (event: { kind: "data" | "closed"; text: string }) => void;
   }

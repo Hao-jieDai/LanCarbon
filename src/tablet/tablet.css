@@ -1,5 +1,10 @@
+@import "../editor/formatting.css";
+
 /* Tablet appearance follows the local Light / Dark preference. PDF paper retains its source colors. */
 :root {
+  --sans:system-ui,sans-serif; --serif:Georgia,serif; --line:var(--border); --surface:var(--quiet);
+  --surface-hover:var(--rose); --accent-soft:var(--rose); --accent-light:var(--link); --shadow:#0003;
+  --input-copy:var(--ink); --footer-copy:var(--muted); --placeholder:var(--muted);
   color-scheme: light;
   --ink:#382e30; --paper:#fffafa; --muted:#78666a; --accent:#a7616a; --on-accent:#fff;
   --border:#e5cdd0; --rose:#f0dfe1; --quiet:#f7edef; --reader-bg:#ede9e9; --overlay:#fffafaeb;
@@ -101,3 +106,15 @@
 .tablet-readme ul{padding-left:1.5em}
 
 .tablet-readme section + section{margin-top:3rem;border-top:1px solid var(--border);padding-top:2rem}
+
+.tablet-editor{display:flex;flex-direction:column;padding:6px 12px 12px;min-width:0}
+.tablet-editor .markdown-workspace{display:flex;flex:1;flex-direction:column;container-type:inline-size;min-height:0}
+.tablet-editor .markdown-workspace[hidden]{display:none}
+.tablet-editor .markdown-editor{flex:1;min-height:0;overflow:hidden}
+.tablet-editor .cm-editor{font-size:17px}
+.tablet-editor .cm-scroller{font-family:var(--serif);line-height:1.65}
+.tablet-editor .format-toolbar{margin-bottom:6px}
+.insert-form{grid-template-columns:minmax(0,1fr)}
+.insert-form .modal-help,.insert-form .insert-error{margin:0;font-size:12px;line-height:1.5;color:var(--muted)}
+.insert-form .insert-error{color:var(--link)}
+@media(max-width:650px){.formula-template-group{grid-template-columns:minmax(0,1fr);gap:4px}}

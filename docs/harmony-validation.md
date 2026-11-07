@@ -4,9 +4,9 @@
 
 ## 当前交付状态
 
-**Windows 2.5.6 与鸿蒙验证版 0.1.12（versionCode 13）支持在电脑热点上直接配对、双向同步及重启后自动重连。** MatePad Edge 与 Windows 打包程序已使用隔离工作区完成真机验收。平板继续使用上次授权的公开工作目录，既有桌面 Windows 配对独立保存。
+**Windows 2.5.6 与鸿蒙验证版 0.1.13（versionCode 14）支持在电脑热点上直接配对、双向同步及重启后自动重连。** MatePad Edge 与 Windows 打包程序已使用隔离工作区完成真机验收。平板继续使用上次授权的公开工作目录，既有桌面 Windows 配对独立保存。
 
-本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26，工程兼容目标为 API 12。编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`，本机签名验证包另存为 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.12.hap`。设备调试签名绑定获授权的设备。
+本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26，工程兼容目标为 API 12。编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`，本机签名验证包另存为 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.13.hap`。设备调试签名绑定获授权的设备。
 
 签名登录最初报网络/HTTP 代理错误；日志显示本地回调 socket 创建失败，从开始菜单重开 IDE 后登录恢复，未修改网络设置，根因未确定。打开平板 USB 调试并允许授权后成功生成签名；另将默认 Product 关联到生成的 `default` signingConfig。初次启动白屏的根因是 ArkWeb 对 `resource:` 页面 ES module/CSS 的跨域限制。现按官方方式将固定 HTTPS 来源 `https://lancarbon.invalid/` 的资源请求映射到安装包内 `web/` 静态文件，并拒绝其他网络来源及路径穿越；没有关闭跨域或证书校验。
 
@@ -167,6 +167,14 @@ MatePad Edge 已覆盖安装 0.1.8 / 9，真机实际从 Note、Book 分别进�
 从侧栏 Library 进入主工作区。左侧分类列出所有文件、Imports 及各级子目录、写作附件。主区可查找文件名、按类型筛选、按添加时间或名称排序，文件行提供移动文档、删除文件入口。打开文件后从侧栏 Library 回到原列表，保留筛选条件与浏览位置。顶部标签专用于写作页面和已打开的文件。
 
 签名包 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.9.hap` 共 9,215,796 字节，SHA-256 为 `00C8B4BFBCADA7366F0808AFC69596E11260C8F5078C66C71B7933F2CC5E66EE`，包内 266 个 Web 资源逐个核对。已通过类型检查、742 项离线测试与 14 项 Edge 平板界面测试，覆盖目录、搜索、筛选、排序、移动、删除确认、阅读和窄屏操作。真机覆盖安装后核对了笔记、书籍、批注、目录及 38 份原件。 已在 MatePad Edge 从 Note 和 Book 进入资料库、打开真实 PDF 与 EPUB，再从侧栏回到原目录和写作附件分类。
+
+### 0.1.13 写作工具栏
+
+Note、Book 首页、Section 和 Child Page 的编辑正文复用桌面的格式命令和离线面板。快捷键包括 Ctrl+B、Ctrl+I、Ctrl+K、Ctrl+F、Ctrl+Z 和 Ctrl+Shift+Z。缩窄主区时次要控件进入 **More tools**。平板保留原有附件入口、行距、独立页面模式和选文翻译。**Notes and Books** 教程章节提供英文和中文操作说明。
+
+本轮通过类型检查、742 项离线测试、21 项平板界面测试及桌面格式工具栏回归。MatePad Edge 的独立样例库通过系统按下与释放按键，在中文正文上核对了加粗和取消加粗、斜体、撤销与重做、链接和查找，并打开表格与公式面板。窄屏的折叠菜单、表格及公式写入与预览由平板界面自动化覆盖。
+
+MatePad Edge 已覆盖安装并启动 0.1.13 / 14。签名包为 9,313,922 字节，SHA-256 为 `6124D1D72AE5303E774C5345E4AB1DAFD10493E0FCEC0E88C2CF2CC9182064AA`，包内 266 份 Web 资源逐一核对。升级前后的 35 篇笔记及书页、1 本书、2 个资料目录、9 份文档、29 条附件记录、3 条阅读批注一致。另核对了公开目录中 38 个文件的位置和内容摘要。
 
 ### 0.1.12 每章同页双语
 
