@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { guideByKey, guideHome, guideLanguages, guidePages, guideTitle } from "./guide";
+import { guideByKey, guideChapters, guideHome, guideTitle } from "./guide";
 
 export function GuideNavigation({ selected, onOpen }: { selected: string; onOpen(key: string): void }) {
   const page = guideByKey.get(selected);
@@ -14,14 +14,11 @@ export function GuideNavigation({ selected, onOpen }: { selected: string; onOpen
         <span>{guideTitle}</span>
       </button>
     </div>
-    {expanded && <div className="book-contents guide-contents">
-      {guideLanguages.map(({code, label}) => <details key={code} open={(page?.language ?? "en") === code} lang={code}>
-        <summary>{label}</summary><ul className="book-pages">
-          {guidePages.filter(chapter => chapter.key !== guideHome && chapter.language === code).map(chapter =>
-            <li key={chapter.key}><button className={"book-page" + (selected === chapter.key ? " selected" : "")}
-              aria-current={selected === chapter.key ? "page" : undefined} onClick={() => onOpen(chapter.key)}>{chapter.title}</button></li>)}
-        </ul>
-      </details>)}
-    </div>}
+    {expanded && <div className="book-contents"><ul className="book-pages">
+      {guideChapters.map(chapter => <li key={chapter.key}>
+        <button className={"book-page" + (selected === chapter.key ? " selected" : "")}
+          aria-current={selected === chapter.key ? "page" : undefined} onClick={() => onOpen(chapter.key)}>{chapter.title}</button>
+      </li>)}
+    </ul></div>}
   </section>;
 }

@@ -539,7 +539,7 @@ test('tablet remembers its theme and provides a bundled versioned ReadMe separat
   await light.click(); await page.reload(); await expect(light).toHaveAttribute('aria-pressed','true');
 });
 
-test('offline guide has English and Chinese chapters and stays separate from a same-name personal Book', async ({page, context}) => {
+test('offline guide has both languages on each chapter page and stays separate from a same-name personal Book', async ({page, context}) => {
   await page.goto('http://127.0.0.1:5178/tablet.html');
   const sidebar = page.locator('.tablet-sidebar'), tabs = page.locator('.tablet-tabs');
   const button = (name:string) => sidebar.getByRole('button',{name,exact:true});
@@ -555,19 +555,27 @@ test('offline guide has English and Chinese chapters and stays separate from a s
   const article = page.getByRole('article',{name:'Guide chapter'});
   await expect(article).toContainText('managed by LanCarbon');
   await expect(article).toContainText('不承担责任');
-  await expect(guide.locator('summary')).toHaveText(['English','中文']);
-  const languages = guide.locator('details');
-  for (const [index, code] of ['en','zh-CN'].entries()) {
-    const language = languages.nth(index);
-    if (await language.getAttribute('open') === null) await language.locator('summary').click();
-    const chapters = language.getByRole('button');
-    await expect(chapters).toHaveCount(5);
-    for (const chapter of await chapters.all()) {
-      const heading = (await chapter.innerText()).trim();
-      await chapter.click();
-      await expect(article.locator('section')).toHaveAttribute('lang',code);
-      await expect(article.getByRole('heading',{level:1})).toHaveText(heading);
-    }
+  const chapters = guide.locator('.book-pages button');
+  const chapterTitles = [
+    ['Notes and Books', '笔记与书籍'],
+    ['Files and Library', '文件与资料库'],
+    ['Reading and annotations', '阅读与批注'],
+    ['Translating a passage', '选文翻译'],
+    ['Pairing and sync', '配对与同步'],
+  ];
+  await expect(chapters).toHaveText(chapterTitles.map(([english]) => english));
+  for (const [english, chinese] of chapterTitles) {
+    const chapter = guide.getByRole('button',{name:english,exact:true});
+    await chapter.click();
+    const sections = article.locator('section');
+    await expect(sections).toHaveCount(2);
+    await expect(sections.nth(0)).toHaveAttribute('lang','en');
+    await expect(sections.nth(1)).toHaveAttribute('lang','zh-CN');
+    await expect(article.getByRole('heading',{level:1})).toHaveText([english, chinese]);
+    await sections.nth(1).getByRole('heading').scrollIntoViewIfNeeded();
+    await expect(sections.nth(1).getByRole('heading')).toBeInViewport();
+    await expect(tabs.getByRole('button',{name:english,exact:true})).toHaveAttribute('aria-current','page');
+    await expect(chapter).toHaveAttribute('aria-current','page');
   }
   await tabs.getByRole('button',{name:'Notes and Books',exact:true}).click();
   await expect(guide.getByRole('button',{name:'Notes and Books',exact:true})).toHaveAttribute('aria-current','page');

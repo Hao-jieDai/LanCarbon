@@ -1,5 +1,9 @@
 # LanCarbon · HarmonyOS release notes
 
+## 0.1.12
+
+The Guide Book now lists each topic once in the Books sidebar. Open a chapter to read it in English, then scroll down to the Chinese text on the same page.
+
 ## 0.1.11
 
 - Open **Books → LanCarbon: From 0 to 1** for the offline tablet guide. Chapters cover writing, files, reading, translation and sync.
@@ -54,6 +58,10 @@ The first device build provided offline Notes, Books and attachments, PDF and EP
 ---
 
 # LanCarbon · 鸿蒙平板更新记录
+
+## 0.1.12
+
+平板教程的目录按主题列出，每章只有一个入口。打开后先读英文，向下滚动即可阅读本章对应的中文。
 
 ## 0.1.11
 

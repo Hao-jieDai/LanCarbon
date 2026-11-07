@@ -19,6 +19,7 @@ export function TabletReadMe() {
 
 export function TabletGuide({ page }: { page: GuidePage }) {
   return <article className="tablet-preview tablet-readme" aria-label="Guide chapter">
-    <MarkdownSection id={page.key} title={page.title} content={page.content} language={page.language}/>
+    <MarkdownSection id={page.key} title={page.title} content={page.english} language="en"/>
+    <MarkdownSection id={page.key + "/zh"} title={page.title} content={page.chinese} language="zh-CN"/>
   </article>;
 }
