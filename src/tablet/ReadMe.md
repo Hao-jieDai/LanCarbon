@@ -1,4 +1,64 @@
+# LanCarbon · HarmonyOS release notes
+
+## 0.1.11
+
+- Open **Books → LanCarbon: From 0 to 1** for the offline tablet guide. Chapters cover writing, files, reading, translation and sync.
+- Menus, dialogs, reader controls and status messages now use English. The ReadMe and guide provide English first, followed by Chinese.
+
+## 0.1.10
+
+- **Reading** Changing PDF pages or EPUB chapters starts at the top. Selecting an annotation location still jumps to its passage.
+- **Appearance** Choose **Light** or **Dark** in the sidebar. Notes, Book pages, EPUB and Library follow the theme, and the tablet remembers the choice. PDF colors are preserved.
+- **ReadMe** Open **Notes → ReadMe** for offline tablet release notes, updated with the app.
+
+## 0.1.9
+
+Library shows folders on the left and files on the right. Search by name, filter by type, sort, move or delete files from the list. Tap a file to read it, then tap **Library** to return to the list.
+
+## 0.1.8
+
+Fixed an issue where opening Library left a Note or Book page on screen.
+
+## 0.1.7
+
+Create nested folders under Imports, move PDFs and EPUBs, and sync empty folders with your computer in either direction. **Ctrl+E** switches between editing and preview. **Ctrl+Alt+T** opens or closes translation. After saving your settings, select text with the panel open to translate it automatically. **Z** toggles continuous translation.
+
+## 0.1.6
+
+Notes and Book pages remember their own editing mode. PDFs, EPUBs and attachments open in tabs. The document delete button is beside Comment. **Translate** and **Sync** sit together at the bottom of the sidebar.
+
+## 0.1.5
+
+Books support sections and nested child pages. Collapse or move a whole branch. Confirm deletion of a Note, page or Book and sync the change to the paired computer.
+
+## 0.1.4
+
+Pair directly with Windows over a hotspot. With both apps open, tap **Sync now** on either device to sync personal writing, Library files and annotations in both directions. Paired devices reconnect after restarting.
+
+## 0.1.3
+
+Choose a LanCarbon workspace in Files, save papers directly to Library/Imports and export Notes, pages or entire Books to Exports offline. Improved annotation navigation and deletion.
+
+## 0.1.2
+
+Fixed PDFs that failed to open on the tablet. Library distinguishes reading documents from writing attachments, updates attachment display names from reference text and supports deleting unreferenced files.
+
+## 0.1.1
+
+The Books sidebar groups Home and other pages under their Book. Renaming Home also renames its Book. Other pages can be renamed individually.
+
+## 0.1.0
+
+The first device build provided offline Notes, Books and attachments, PDF and EPUB reading, and passage translation.
+
+---
+
 # LanCarbon · 鸿蒙平板更新记录
+
+## 0.1.11
+
+- 打开 **Books → LanCarbon: From 0 to 1** 查看离线平板教程，按章节学习写作、文件管理、阅读、翻译和同步。
+- 菜单、弹窗、阅读工具和状态提示统一为英文。ReadMe 和教程均先提供英文，再提供中文。
 
 ## 0.1.10
 

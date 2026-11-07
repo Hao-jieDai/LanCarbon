@@ -31,7 +31,7 @@ export class TabletConnection {
   async connect(invitation?: string) {
     if (this.closed || this.client || this.state.connecting) return;
     const pair = invitation ? JSON.parse(invitation) : undefined;
-    if (!pair && !this.state.host) throw Error("请先导入电脑生成的邀请文件");
+    if (!pair && !this.state.host) throw Error("Import the pairing invitation from your computer first.");
     this.paused = false; clearTimeout(this.retry);
     const epoch = ++this.epoch;
     this.update({ connecting: true, error: "" });
@@ -48,27 +48,27 @@ export class TabletConnection {
             if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end--;
             await nativeCall("send", text.slice(pos, end)); pos = end;
           }
-        }).catch(() => { if (epoch === this.epoch) void this.drop("发送中断，等待重连"); });
+        }).catch(() => { if (epoch === this.epoch) void this.drop("Transfer interrupted. Waiting to reconnect."); });
       },
-      close: () => { if (epoch === this.epoch) void this.drop("电脑连接已断开"); }
+      close: () => { if (epoch === this.epoch) void this.drop("Disconnected from the computer."); }
     };
     this.client = new TabletSync(wire, this.storage, this.hooks);
     window.lanCarbonNetwork = event => {
       if (epoch !== this.epoch || this.closed) return;
-      if (event.kind === "closed") { void this.drop("电脑连接已断开"); return; }
+      if (event.kind === "closed") { void this.drop("Disconnected from the computer."); return; }
       if (ready) { wire.onData?.(event.text); return; }
       head += event.text; const end = head.indexOf("\n");
       if (end < 0 && head.length <= 1024) return;
-      if (end < 0 || head.slice(0, end) !== '{"bridge":"ready"}') { void this.drop("电脑未确认配对"); return; }
+      if (end < 0 || head.slice(0, end) !== '{"bridge":"ready"}') { void this.drop("The computer did not confirm pairing."); return; }
       ready = true; clearTimeout(this.timer); wire.onData?.(head.slice(end + 1)); head = "";
       if (pair) void nativeCall("remember").then(host => {
         if (epoch === this.epoch) this.update({ host, connected: true, connecting: false });
-      }).catch(() => { if (epoch === this.epoch) void this.drop("电脑已连接，但保存配对失败，请解锁平板后重试"); });
+      }).catch(() => { if (epoch === this.epoch) void this.drop("Connected, but pairing could not be saved. Unlock the tablet and try again."); });
       else this.update({ connected: true, connecting: false, error: "" });
     };
-    this.timer = setTimeout(() => { if (epoch === this.epoch) void this.drop("连接超时，请检查电脑热点及 Devices 状态"); }, 15000);
+    this.timer = setTimeout(() => { if (epoch === this.epoch) void this.drop("Connection timed out. Check the hotspot and Devices on your computer."); }, 15000);
     try { await nativeCall(pair ? "connect" : "reconnect", pair); }
-    catch { if (epoch === this.epoch) await this.drop("暂时无法连接电脑，请检查两端网络"); }
+    catch { if (epoch === this.epoch) await this.drop("Could not reach the computer. Check the network on both devices."); }
   }
   private drop(error: string) {
     ++this.epoch; clearTimeout(this.timer); clearTimeout(this.retry);
@@ -80,7 +80,7 @@ export class TabletConnection {
     return this.shutdown;
   }
   trigger() {
-    if (!this.client || !this.state.connected) throw Error("请等待电脑连接");
+    if (!this.client || !this.state.connected) throw Error("Wait for the computer to connect.");
     return this.client.trigger();
   }
   async pause() { this.paused = true; await this.drop(""); }

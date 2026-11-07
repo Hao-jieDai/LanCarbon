@@ -8,7 +8,9 @@ import type { Note } from "../shared/types";
 import { emptyData, sha256, toBase64, type TabletData } from "./model";
 import { LocalTabletStorage } from "./storage";
 import { ThemeSwitch, useColorTheme } from "../components/ThemeSwitch";
-import { TabletReadMe } from "./TabletReadMe";
+import { guideByKey } from "./guide";
+import { GuideNavigation } from "./GuideNavigation";
+import { TabletGuide, TabletReadMe } from "./TabletReadMe";
 import { TabletEditor } from "./Editor";
 import { BookNavigation } from "./BookNavigation";
 import { FolderDialog, type FolderAction, LibraryDeleteDialog } from "./LibraryNavigation";
@@ -49,7 +51,7 @@ export function TabletApp() {
       const [url, name] = JSON.parse(raw) as [string, string];
       setSavedEndpoint(url); setSavedModel(name);
       if (!settingsChanged.current) { setEndpoint(url); setModel(name); }
-    }).catch(() => { if (live) setNotice("读取翻译设置失败，请解锁设备后重试"); });
+    }).catch(() => { if (live) setNotice("Could not read translation settings. Unlock the tablet and try again."); });
     return () => { live = false; };
   }, []);
   async function saveSettings() {
@@ -57,7 +59,7 @@ export function TabletApp() {
     try {
       await nativeCall("translation.save", { endpoint, model, key });
       previousTranslation.current = undefined;
-      setSavedEndpoint(endpoint); setSavedModel(model); setKey(""); setNotice("翻译设置已保存到本机");
+      setSavedEndpoint(endpoint); setSavedModel(model); setKey(""); setNotice("Translation settings saved on this device");
     } finally { setSavingSettings(false); }
   }
   const [writingAction, setWritingAction] = useState<WritingAction>();
@@ -67,6 +69,7 @@ export function TabletApp() {
   const assetInput = useRef<HTMLInputElement>(null), libraryInput = useRef<HTMLInputElement>(null), invitationInput = useRef<HTMLInputElement>(null);
   const [removingFile, setRemovingFile] = useState("");
   const tabs = useWorkspaceTabs(data);
+  const guidePage = guideByKey.get(tabs.activeKey);
   const browsingLibrary = tabs.activeKey === libraryWorkspace;
   const [location, setLocation] = useState<LibraryLocation>({ collection: "all", folderId: null });
   const [filters, updateFilters] = useState(defaultFilters);
@@ -94,9 +97,9 @@ export function TabletApp() {
   const freeze = (value: boolean) => { lockedRef.current = value; setLocked(value); };
   const persist = (snapshot: TabletData) => {
     const job = write.current.catch(() => {}).then(() => storage.save(snapshot)); write.current = job;
-    void job.then(() => { if (dataRef.current === snapshot) setSaved(true); }).catch(e => { setSaved(false); setNotice("保存失败，当前内容仍保留在编辑器：" + reason(e)); }); return job;
+    void job.then(() => { if (dataRef.current === snapshot) setSaved(true); }).catch(e => { setSaved(false); setNotice("Could not save. Your changes are still in the editor. " + reason(e)); }); return job;
   };
-  const flush = async () => { if (!loaded) throw Error("工作目录尚未就绪"); clearTimeout(timer.current); await persist(dataRef.current); };
+  const flush = async () => { if (!loaded) throw Error("The workspace folder is not ready."); clearTimeout(timer.current); await persist(dataRef.current); };
   const change = (next: TabletData) => {
     if (lockedRef.current) return;
     dataRef.current = next; setData(next); setSaved(false); clearTimeout(timer.current);
@@ -105,10 +108,10 @@ export function TabletApp() {
   useEffect(() => {
     let live = true;
     void (async () => {
-      let value = await storage.load(), status = "离线笔记已就绪";
+      let value = await storage.load(), status = "Local workspace ready";
       if (storage.root) {
         try { value = await storage.refresh(); status = storage.warning || status; }
-        catch (e) { status = "Library 刷新失败 · " + reason(e); }
+        catch (e) { status = "Could not refresh Library · " + reason(e); }
       }
       if (!live) return;
       dataRef.current = value; setData(value);
@@ -116,7 +119,7 @@ export function TabletApp() {
       if (first) tabs.open(noteTab(first));
       setSection(first && getBookForNote(value.books, first) ? "books" : "notes");
       setLoaded(true); setSaved(true); setNotice(status);
-    })().catch(e => { if (live) setNotice("本地数据读取失败，未覆盖原内容：" + reason(e)); });
+    })().catch(e => { if (live) setNotice("Could not load the local workspace. Your files are intact. " + reason(e)); });
     return () => { live = false; };
   }, []);
   useEffect(() => {
@@ -183,7 +186,8 @@ export function TabletApp() {
   function openTab(key: string) {
     if (!key) return;
     if (key === libraryWorkspace || key.startsWith("file/")) setSection("library");
-    else if (key === readmeTab) setSection("notes");
+    else if (guideByKey.has(key)) { lastWriting.current.books = key; setSection("books"); }
+    else if (key === readmeTab) { lastWriting.current.notes = key; setSection("notes"); }
     else {
       const category = getBookForNote(dataRef.current.books, key.slice(5)) ? "books" : "notes";
       lastWriting.current[category] = key;
@@ -198,7 +202,7 @@ export function TabletApp() {
     const hash = document?.sha256;
     setReaderFile(undefined);
     if (hash) void storage.blob(hash).then(bytes => {
-      if (!bytes) throw Error(storage.root ? "找不到原件，请在文件管理中恢复文件，或从 Library 删除条目" : "附件缺失，请重新同步");
+      if (!bytes) throw Error(storage.root ? "Original file missing. Restore it in Files or remove its Library entry." : "Attachment missing. Sync again to restore it.");
       if (live) setReaderFile({ hash, bytes });
     }).catch(e => { if (live) setReaderFile({ hash, error: reason(e) }); });
     return () => { live = false; };
@@ -212,7 +216,7 @@ export function TabletApp() {
     change({ ...current, notes: [...current.notes, n], books }); openNote(n.id);
   };
   const applyWriting = async (parent: string) => {
-    if (!writingAction || lockedRef.current) throw Error("请等待当前操作完成");
+    if (!writingAction || lockedRef.current) throw Error("Wait for the current operation to finish.");
     freeze(true);
     try {
       await flush();
@@ -252,10 +256,10 @@ export function TabletApp() {
     freeze(true);
     try {
       await flush();
-      if (!file.size || file.size > MAX_ASSET_BYTES) throw Error("每个附件须在 1 字节至 100 MB 之间。");
+      if (!file.size || file.size > MAX_ASSET_BYTES) throw Error("Each attachment must be between 1 byte and 100 MB.");
       const bytes = new Uint8Array(await file.arrayBuffer()), hash = await sha256(bytes), ext = file.name.split(".").pop()?.toLowerCase() ?? "bin", now = new Date().toISOString();
       if (!/^[a-z0-9]{1,12}$/.test(ext)) throw Error("Unsupported filename extension");
-      if (asDocument && !["pdf", "epub"].includes(ext)) throw Error("请选择 PDF 或 EPUB");
+      if (asDocument && !["pdf", "epub"].includes(ext)) throw Error("Select a PDF or EPUB file.");
       await storage.putBlob(hash, bytes); let next = dataRef.current;
       if (asDocument) {
         if (!next.documents.some(d => d.sha256 === hash)) next = { ...next, documents: [...next.documents, { id: "import:" + hash + "." + ext, folderId: folder, relativePath: folderLocation(next.folders, folder) + "/" + hash + "." + ext, sha256: hash, title: file.name.slice(0, 200), format: ext as "pdf" | "epub", source: "import", size: bytes.length, createdAt: now, version: 1 }] };
@@ -263,7 +267,7 @@ export function TabletApp() {
         const asset: Asset = { id: hash + "." + ext, file: hash + "." + ext, name: file.name, size: bytes.length, mime: file.type || "application/octet-stream", createdAt: now, version: 1 };
         next = { ...next, assets: next.assets.some(a => a.id === asset.id) ? next.assets : [...next.assets, asset], notes: next.notes.map(n => n.id === active ? { ...n, content: n.content + "\n\n" + assetMarkdown(asset) + "\n", updatedAt: now } : n) };
       }
-      await storage.save(next); dataRef.current = next; setData(next); setSaved(true); setRevision(n => n + 1); setNotice("文件已保存到本机");
+      await storage.save(next); dataRef.current = next; setData(next); setSaved(true); setRevision(n => n + 1); setNotice("File saved on this device");
       if (asDocument && browsingLibrary) {
         const existing = next.documents.find(d => d.sha256 === hash);
         setLocation({ collection: "imports", folderId: existing?.folderId ?? null });
@@ -272,7 +276,7 @@ export function TabletApp() {
     } finally { freeze(false); }
   };
   async function applyFolder(value: string) {
-    if (!folderAction || lockedRef.current) throw Error("请等待当前操作完成");
+    if (!folderAction || lockedRef.current) throw Error("Wait for the current operation to finish.");
     freeze(true);
     try {
       await flush();
@@ -285,18 +289,18 @@ export function TabletApp() {
         target = value || null; next = moveDocument(current, folderAction.documentId, target);
       }
       await storage.save(next); dataRef.current = next; setData(next); setLocation({ collection: "imports", folderId: target }); setFilters(defaultFilters); setSaved(true);
-      setNotice(storage.warning || (folderAction.kind === "create" ? "已创建 " : "已移动到 ") + folderLocation(next.folders, target));
+      setNotice(storage.warning || (folderAction.kind === "create" ? "Created " : "Moved to ") + folderLocation(next.folders, target));
     } finally { freeze(false); }
   }
   const removeFile = async (id: string) => {
-    if (lockedRef.current) throw Error("请等待当前操作完成。");
+    if (lockedRef.current) throw Error("Wait for the current operation to finish.");
     // Lock before awaiting persistence; a sync cannot interleave with this metadata commit.
     freeze(true);
     try {
       await flush(); const next = removeLibraryItem(dataRef.current, id);
       await storage.save(next); dataRef.current = next; setData(next); setSaved(true);
       if (fileId === id) openTab(tabs.close(fileTab(id)));
-      setNotice(storage.warning || "文件已从 Library 删除");
+      setNotice(storage.warning || "File removed from Library");
     } finally { freeze(false); }
   };
   const annotate = (kind: AnnotationKind) => {
@@ -308,9 +312,9 @@ export function TabletApp() {
     change({ ...dataRef.current, annotations: [...dataRef.current.annotations, annotation] });
   };
   const applyAnnotation = async (comment: string) => {
-    if (!action || lockedRef.current) throw Error("当前操作尚未完成");
+    if (!action || lockedRef.current) throw Error("Wait for the current operation to finish.");
     const current = dataRef.current, annotation = action.annotation;
-    if (!current.documents.some(d => d.id === annotation.documentId && d.sha256 === annotation.fingerprint)) throw Error("原文已变化，请重新打开");
+    if (!current.documents.some(d => d.id === annotation.documentId && d.sha256 === annotation.fingerprint)) throw Error("The document has changed. Reopen it to continue.");
     const updated = { ...annotation, comment, updatedAt: new Date().toISOString() };
     const annotations = action.mode === "create" ? [...current.annotations, updated]
       : action.mode === "delete" ? current.annotations.filter(a => a.id !== annotation.id)
@@ -329,12 +333,12 @@ export function TabletApp() {
       if (operation === "choose" || operation === "refresh") {
         const next = await storage.refresh();
         dataRef.current = next; setData(next);
-        setNotice(storage.warning || (operation === "choose" ? storage.root : "Library 已刷新"));
+        setNotice(storage.warning || (operation === "choose" ? storage.root : "Library refreshed"));
       } else {
         const id = operation === "book" ? activeBook?.id : active;
-        if (!id) throw Error("请先打开要导出的内容");
+        if (!id) throw Error("Open a Note or Book to export.");
         const location = await exportWriting(dataRef.current, id, operation, storage);
-        setNotice("已导出到 " + location);
+        setNotice("Exported to " + location);
       }
     } finally { freeze(false); }
   };
@@ -353,7 +357,7 @@ export function TabletApp() {
     setTranslated("");
     const text = source.trim();
     if (panel !== "translation" || !text || key || !savedEndpoint || savedEndpoint !== endpoint || savedModel !== model) return;
-    if (text.length > 20000) { setTranslated("选文超过 20,000 字符，请缩短后再试"); return; }
+    if (text.length > 20000) { setTranslated("Select up to 20,000 characters to translate."); return; }
     const timeout = setTimeout(async () => {
       setTranslating(true);
       const request = JSON.stringify([endpoint, model, text]);
@@ -361,7 +365,7 @@ export function TabletApp() {
         if (previousTranslation.current?.request !== request) {
           const result = nativeCall("translate", { endpoint, model, text, key: "" }).then(raw => {
             const answer = JSON.parse(raw).choices?.[0]?.message?.content;
-            if (typeof answer !== "string" || !answer.trim()) throw Error("翻译服务没有返回正文");
+            if (typeof answer !== "string" || !answer.trim()) throw Error("The translation service returned no text.");
             return answer;
           });
           previousTranslation.current = { request, result };
@@ -382,7 +386,7 @@ export function TabletApp() {
         await flush();
         if (storage.root) { const next = await storage.refresh(); dataRef.current = next; setData(next); }
       }, locked: value => {
-        if (value && lockedRef.current) throw Error("本机文件操作尚未完成，请稍后同步");
+        if (value && lockedRef.current) throw Error("A file operation is in progress. Try syncing when it finishes.");
         if (value) { setWritingAction(undefined); setRemovingFile(""); setFolderAction(undefined); }
         freeze(value);
       },
@@ -400,7 +404,7 @@ export function TabletApp() {
   function selectSection(category: string) {
     if (category === "library") { openTab(libraryWorkspace); return; }
     setSection(category);
-    if (!browsingLibrary && !fileId && tabs.activeKey !== readmeTab) return;
+    if (!browsingLibrary && !fileId && tabs.activeKey !== readmeTab && !guidePage) return;
     const remembered = lastWriting.current[category];
     const first = category === "books" ? data.books[0]?.pages[data.books[0].homePageId]?.noteId : visibleNotes[0]?.id;
     if (remembered && tabs.visible.includes(remembered)) openTab(remembered);
@@ -415,15 +419,15 @@ export function TabletApp() {
   const currentAnnotations = document ? data.annotations.filter(a => a.documentId === document.id && a.fingerprint === document.sha256) : [];
   const html = note && preview ? renderMystPreview(note, data.notes, assets).html : "";
   return <div className="tablet-app">
-    <header><div className="tablet-brand"><img src={logo} alt=""/><strong>LanCarbon</strong></div>{storage.available && <button disabled={locked} title={storage.root || undefined} onClick={() => storage.root && loaded ? setNotice(storage.root) : run(() => directoryJob("choose"))}>{storage.root && loaded ? "工作目录" : "选择工作目录"}</button>}<span className="save-status" role="status">{saved ? "已保存" : "保存中 / 尚未保存"}</span></header>
+    <header><div className="tablet-brand"><img src={logo} alt=""/><strong>LanCarbon</strong></div>{storage.available && <button disabled={locked} title={storage.root || undefined} onClick={() => storage.root && loaded ? setNotice(storage.root) : run(() => directoryJob("choose"))}>{storage.root && loaded ? "Workspace folder" : "Choose workspace folder"}</button>}<span className="save-status" role="status">{saved ? "Saved" : "Pending changes"}</span></header>
     <div className="tablet-body" inert={locked}><aside className="tablet-sidebar"><nav>{["notes", "books", "library"].map(s => <button key={s} className={section === s ? "selected" : ""} disabled={!loaded} onClick={() => selectSection(s)}>{s === "notes" ? "Notes" : s === "books" ? "Books" : "Library"}</button>)}</nav>
       {section === "books" ? <>
         <button disabled={!loaded || locked} onClick={addBook}>＋ New Book</button>
-        <BookNavigation books={data.books} notes={data.notes} activeNoteId={document ? "" : active} onOpen={openNote} onAddPage={addNote}/>
+        <BookNavigation systemGuide={<GuideNavigation selected={tabs.activeKey} onOpen={openTab}/>} books={data.books} notes={data.notes} activeNoteId={document ? "" : active} onOpen={openNote} onAddPage={addNote}/>
       </> : section === "notes" ? <>
         <button disabled={!loaded || locked} onClick={() => addNote()}>＋ New Note</button>
         <div className="item-list"><button className={"tablet-readme-entry" + (tabs.activeKey === readmeTab ? " selected" : "")}
-          aria-label="ReadMe · 平板更新" onClick={() => openTab(readmeTab)}>ReadMe <small>平板更新</small></button>{visibleNotes.map(n => <div className="writing-row" key={n.id}>
+          aria-label="ReadMe · Release notes" onClick={() => openTab(readmeTab)}>ReadMe <small>Release notes</small></button>{visibleNotes.map(n => <div className="writing-row" key={n.id}>
           <button className={`note-open ${n.id === active && !document ? "selected" : ""}`} onClick={() => openNote(n.id)}>{n.title || "Untitled Note"}</button>
         </div>)}</div>
       </> : <LibrarySidebar folders={data.folders} location={{collection: location.collection, folderId: folder}} onBrowse={browse}/>}
@@ -432,46 +436,46 @@ export function TabletApp() {
       const title = tabs.titles.get(key)!;
       return <div key={key} className={`tablet-tab ${key === tabs.activeKey ? "selected" : ""}`}>
         <button className="tablet-tab-open" ref={key === tabs.activeKey ? selectedTab : undefined} aria-current={key === tabs.activeKey ? "page" : undefined} title={title} onClick={() => openTab(key)}>{title}</button>
-        <button className="tablet-tab-close" aria-label={`关闭 ${title} 标签`} onClick={() => { const next = tabs.close(key); if (key === tabs.activeKey) openTab(next); }}>×</button>
+        <button className="tablet-tab-close" aria-label={`Close ${title} tab`} onClick={() => { const next = tabs.close(key); if (key === tabs.activeKey) openTab(next); }}>×</button>
       </div>;
     })}</div>
-      {tabs.activeKey === readmeTab ? <TabletReadMe/> : browsingLibrary ? <TabletLibrary scroll={libraryScroll} data={data} location={{collection: location.collection, folderId: folder}} filters={filters} onFilter={setFilters}
+      {guidePage ? <TabletGuide key={guidePage.key} page={guidePage}/> : tabs.activeKey === readmeTab ? <TabletReadMe/> : browsingLibrary ? <TabletLibrary scroll={libraryScroll} data={data} location={{collection: location.collection, folderId: folder}} filters={filters} onFilter={setFilters}
         onImport={() => libraryInput.current?.click()} onCreate={() => setFolderAction({kind: "create", parentId: folder})}
         onRefresh={storage.root ? () => run(() => directoryJob("refresh")) : undefined}
         onOpen={id => openTab(fileTab(id))} onMove={id => setFolderAction({kind: "move", documentId: id})} onDelete={setRemovingFile}/> : document ? <><div className="content-toolbar"><strong>{document.title}</strong>{(["highlight", "underline", "comment"] as const).map(kind =>
         <WritingButton icon={kind} key={kind} label={kind} disabled={!selection || locked} onClick={() => annotate(kind)}/>)}
-        <WritingButton icon="delete" label={`删除 ${document.title}`} disabled={data.assets.some(a => a.documentId === fileId && a.systemManaged)} onClick={() => setRemovingFile(fileId)}/>
-        <WritingButton icon="move" label="移动文档" onClick={() => setFolderAction({kind:"move", documentId:fileId})}/>
+        <WritingButton icon="delete" label={`Delete ${document.title}`} disabled={data.assets.some(a => a.documentId === fileId && a.systemManaged)} onClick={() => setRemovingFile(fileId)}/>
+        <WritingButton icon="move" label="Move document" onClick={() => setFolderAction({kind:"move", documentId:fileId})}/>
       </div>
       {readerFile?.hash === document.sha256 && readerFile.bytes ? <TabletReader key={readerKey} initialIndex={positions.current.get(readerKey) ?? 0}
         onPageChange={index => { positions.current.set(readerKey, index); setSelection(undefined); }}
         bytes={readerFile.bytes} format={document.format} annotations={currentAnnotations} jump={jump} onSelection={value => { setSelection(value); selected(value.text); }}/>
-        : <p role="status">{readerFile?.hash === document.sha256 && readerFile.error || "正在打开文档…"}</p>}
-      <details className="annotation-list"><summary>Annotations ({currentAnnotations.length})</summary><button onClick={() => { const n = createNote({ title: document.title.slice(0, 90) + " · 批注", content: annotationNoteContent(document.title, document.id, currentAnnotations, new Date().toISOString()) }); change({ ...dataRef.current, notes: [...dataRef.current.notes, n] }); openNote(n.id); }}>Export to Note</button>{currentAnnotations.map(a => <div key={a.id}><button onClick={() => setJump({ ...a })}>{annotationLocation(a)}</button><button onClick={() => setAction({ mode: "edit", annotation: a })}>Edit</button><button onClick={() => setAction({ mode: "delete", annotation: a })}>Delete</button><blockquote>{a.quote}</blockquote><p>{a.comment}</p></div>)}</details></> : attachment ? <>
-        <div className="content-toolbar"><strong>{attachment.name}</strong><WritingButton icon="delete" label={`删除 ${attachment.name}`} disabled={attachment.systemManaged} onClick={() => setRemovingFile(fileId)}/></div>
+        : <p role="status">{readerFile?.hash === document.sha256 && readerFile.error || "Opening document…"}</p>}
+      <details className="annotation-list"><summary>Annotations ({currentAnnotations.length})</summary><button onClick={() => { const n = createNote({ title: document.title.slice(0, 90) + " · Annotations", content: annotationNoteContent(document.title, document.id, currentAnnotations, new Date().toISOString()) }); change({ ...dataRef.current, notes: [...dataRef.current.notes, n] }); openNote(n.id); }}>Export to Note</button>{currentAnnotations.map(a => <div key={a.id}><button onClick={() => setJump({ ...a })}>{annotationLocation(a)}</button><button onClick={() => setAction({ mode: "edit", annotation: a })}>Edit</button><button onClick={() => setAction({ mode: "delete", annotation: a })}>Delete</button><blockquote>{a.quote}</blockquote><p>{a.comment}</p></div>)}</details></> : attachment ? <>
+        <div className="content-toolbar"><strong>{attachment.name}</strong><WritingButton icon="delete" label={`Delete ${attachment.name}`} disabled={attachment.systemManaged} onClick={() => setRemovingFile(fileId)}/></div>
         <article className="tablet-preview">{assets[attachment.id]?.url && <img src={assets[attachment.id].url} alt={attachment.name}/>}<p>{attachment.mime} · {Math.ceil(attachment.size / 1024)} KB</p></article>
-      </> : note ? <><div className="writing-location" aria-label="当前位置">{activeBook ? <><span>Books</span><span aria-hidden="true">/</span><strong>{activeBook.settings.title || "Untitled Book"}</strong><span aria-hidden="true">/</span><span>{isBookHome ? "首页" : "页面"}</span></> : <span>Notes</span>}</div><div className="content-toolbar"><input aria-label={isBookHome ? "Book title" : "Note title"} maxLength={120} value={note.title} onChange={e => editNote({ title: e.target.value })}/>
+      </> : note ? <><div className="writing-location" aria-label="Current location">{activeBook ? <><span>Books</span><span aria-hidden="true">/</span><strong>{activeBook.settings.title || "Untitled Book"}</strong><span aria-hidden="true">/</span><span>{isBookHome ? "Home" : "Page"}</span></> : <span>Notes</span>}</div><div className="content-toolbar"><input aria-label={isBookHome ? "Book title" : "Note title"} maxLength={120} value={note.title} onChange={e => editNote({ title: e.target.value })}/>
         <WritingButton icon={preview ? "edit" : "preview"} label={preview ? "Edit" : "Preview"} hint={(preview ? "Edit" : "Preview") + " (Ctrl+E)"} onClick={togglePreview}/>
-        <WritingButton icon="attachment" label="附件" onClick={() => assetInput.current?.click()}/>
-        {storage.available && <WritingButton icon="exportPage" label={activeBook ? "导出页面" : "导出 Note"} onClick={() => run(() => directoryJob("note"))}/>}
-        {activeBook && storage.available && <WritingButton icon="exportBook" label="导出 Book" onClick={() => run(() => directoryJob("book"))}/>}
-        {activeBook && activePage && !isBookHome && <WritingButton icon="move" label={`移动 ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "move", bookId: activeBook.id, pageId: activePage.id })}/>}
+        <WritingButton icon="attachment" label="Attachment" onClick={() => assetInput.current?.click()}/>
+        {storage.available && <WritingButton icon="exportPage" label={activeBook ? "Export page" : "Export Note"} onClick={() => run(() => directoryJob("note"))}/>}
+        {activeBook && storage.available && <WritingButton icon="exportBook" label="Export Book" onClick={() => run(() => directoryJob("book"))}/>}
+        {activeBook && activePage && !isBookHome && <WritingButton icon="move" label={`Move ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "move", bookId: activeBook.id, pageId: activePage.id })}/>}
         {activeBook && activePage ? isBookHome
-          ? <WritingButton icon="delete" label={`删除 Book ${activeBook.settings.title || "Untitled Book"}`} onClick={() => setWritingAction({ kind: "book", bookId: activeBook.id })}/>
-          : <WritingButton icon="delete" label={`删除页面 ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "page", bookId: activeBook.id, pageId: activePage.id })}/>
-          : <WritingButton icon="delete" label={`删除 Note ${note.title || "Untitled Note"}`} onClick={() => setWritingAction({ kind: "note", noteId: active })}/>}
-      </div>{preview ? <article ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={{ __html: html }}/> : <TabletEditor theme={theme} key={note.id + revision} id={note.id + revision} value={note.content} onChange={content => editNote({ content })} onSelection={selected}/>}</> : <div className="empty-state"><h1>开始记笔记</h1><p>创建 Note 或 Book，或者从 Library 导入 PDF、EPUB。</p><p>本机内容可离线编辑；翻译和同步需要连接。</p></div>}
-    </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : "Sync"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="选择正文，或粘贴待翻译内容" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>清空选文</button><details><summary>翻译设置</summary><fieldset disabled={savingSettings} className="translation-fields">
-      <label>HTTPS 接口<input value={endpoint} onChange={e => { settingsChanged.current = true; setEndpoint(e.target.value); }}/></label>
-      <label>模型 ID<input value={model} onChange={e => { settingsChanged.current = true; setModel(e.target.value); }}/></label>
-      <label>API Key<input type="password" autoComplete="off" placeholder={savedEndpoint && savedEndpoint === endpoint ? "已保存，可输入新密钥替换" : ""} value={key} onChange={e => { settingsChanged.current = true; setKey(e.target.value); }}/></label>
-      {!!window.LanCarbonNative && <button disabled={!endpoint || !model.trim() || (!key && savedEndpoint !== endpoint)} onClick={() => run(saveSettings)}>保存翻译设置</button>}</fieldset></details>
-      <div className="translation-output" aria-live="polite">{translating ? "翻译中…" : translated || (source.trim() && (!savedEndpoint || savedEndpoint !== endpoint || savedModel !== model || key) ? "请先保存翻译设置" : "")}</div></> : <>{connection.host ? <p>已配对电脑 · {connection.host}</p> : <><button disabled={connection.connecting || !loaded} onClick={() => invitationInput.current?.click()}>导入电脑邀请文件</button><textarea aria-label="Pairing invitation" placeholder="或粘贴配对邀请" value={invitation} onChange={e => setInvitation(e.target.value)}/></>}
-      <p role="status">{connection.connected ? "Connected" : connection.connecting ? "正在连接…" : connection.error || "未连接"}</p>
-      {!connection.connected && <button disabled={locked || connection.connecting || !loaded || (!connection.host && !invitation.trim())} onClick={() => run(async () => { await sync.current?.connect(invitation || undefined); })}>连接</button>}
+          ? <WritingButton icon="delete" label={`Delete Book ${activeBook.settings.title || "Untitled Book"}`} onClick={() => setWritingAction({ kind: "book", bookId: activeBook.id })}/>
+          : <WritingButton icon="delete" label={`Delete page ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "page", bookId: activeBook.id, pageId: activePage.id })}/>
+          : <WritingButton icon="delete" label={`Delete Note ${note.title || "Untitled Note"}`} onClick={() => setWritingAction({ kind: "note", noteId: active })}/>}
+      </div>{preview ? <article ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={{ __html: html }}/> : <TabletEditor theme={theme} key={note.id + revision} id={note.id + revision} value={note.content} onChange={content => editNote({ content })} onSelection={selected}/>}</> : <div className="empty-state"><h1>Start writing</h1><p>Create a Note or Book, or import a PDF or EPUB into Library.</p><p>Write and read offline. Connect to translate or sync.</p></div>}
+    </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : "Sync"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="Select text or paste it here to translate" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>Clear selection</button><details><summary>Translation settings</summary><fieldset disabled={savingSettings} className="translation-fields">
+      <label>HTTPS endpoint<input value={endpoint} onChange={e => { settingsChanged.current = true; setEndpoint(e.target.value); }}/></label>
+      <label>Model ID<input value={model} onChange={e => { settingsChanged.current = true; setModel(e.target.value); }}/></label>
+      <label>API Key<input type="password" autoComplete="off" placeholder={savedEndpoint && savedEndpoint === endpoint ? "Key saved. Enter a new key to replace it." : ""} value={key} onChange={e => { settingsChanged.current = true; setKey(e.target.value); }}/></label>
+      {!!window.LanCarbonNative && <button disabled={!endpoint || !model.trim() || (!key && savedEndpoint !== endpoint)} onClick={() => run(saveSettings)}>Save translation settings</button>}</fieldset></details>
+      <div className="translation-output" aria-live="polite">{translating ? "Translating…" : translated || (source.trim() && (!savedEndpoint || savedEndpoint !== endpoint || savedModel !== model || key) ? "Save your translation settings first." : "")}</div></> : <>{connection.host ? <p>Paired computer · {connection.host}</p> : <><button disabled={connection.connecting || !loaded} onClick={() => invitationInput.current?.click()}>Import pairing invitation</button><textarea aria-label="Pairing invitation" placeholder="Or paste the pairing invitation" value={invitation} onChange={e => setInvitation(e.target.value)}/></>}
+      <p role="status">{connection.connected ? "Connected" : connection.connecting ? "Connecting…" : connection.error || "Disconnected"}</p>
+      {!connection.connected && <button disabled={locked || connection.connecting || !loaded || (!connection.host && !invitation.trim())} onClick={() => run(async () => { await sync.current?.connect(invitation || undefined); })}>Connect</button>}
       <button disabled={!connection.connected || locked} onClick={() => run(async () => { await sync.current?.trigger(); })}>Sync now</button>
-      {connection.connected && <button disabled={locked} onClick={() => run(async () => { await sync.current?.pause(); })}>断开</button>}
-      {connection.host && <button disabled={locked || connection.connecting} onClick={() => run(async () => { await sync.current?.forget(); setInvitation(""); })}>忘记配对</button>}</>}</aside>}</div>
+      {connection.connected && <button disabled={locked} onClick={() => run(async () => { await sync.current?.pause(); })}>Disconnect</button>}
+      {connection.host && <button disabled={locked || connection.connecting} onClick={() => run(async () => { await sync.current?.forget(); setInvitation(""); })}>Forget pairing</button>}</>}</aside>}</div>
     {folderAction && <FolderDialog data={data} action={folderAction} apply={applyFolder} close={() => setFolderAction(undefined)}/>}
     {removingFile && (data.documents.some(d => d.id === removingFile) || data.assets.some(a => a.id === removingFile)) &&
       <LibraryDeleteDialog data={data} id={removingFile} onNote={openNote} onRemove={removeFile} close={() => setRemovingFile("")}/>}
@@ -481,6 +485,6 @@ export function TabletApp() {
     <input hidden ref={assetInput} type="file" onChange={e => { const file = e.target.files?.[0]; if (file) run(() => imported(file, false)); e.target.value = ""; }}/>
     <input hidden ref={libraryInput} type="file" accept=".pdf,.epub" onChange={e => { const file = e.target.files?.[0]; if (file) run(() => imported(file, true)); e.target.value = ""; }}/>
     <input hidden ref={invitationInput} type="file" accept=".json" onChange={e => { const file = e.target.files?.[0]; if (file) run(async () => { if (file.size > 20000) throw Error("Invalid invitation file"); const text = await file.text(); setInvitation(text); await sync.current?.connect(text); }); e.target.value = ""; }}/>
-    {locked && <div className="tablet-lock" role="alertdialog" aria-modal="true" aria-label="文件操作"><p>正在处理…</p></div>}
+    {locked && <div className="tablet-lock" role="alertdialog" aria-modal="true" aria-label="File operation"><p>Working…</p></div>}
   </div>;
 }

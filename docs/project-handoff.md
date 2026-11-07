@@ -4,6 +4,10 @@
 
 本文面向阶段 4/5 接手。两阶段完成后可移除；先将仍有效的维护信息并入长期指南，并同步清理 AGENTS.md 及其他文档中的入口。过时状态由 Git 历史保存，不在本文继续堆叠。
 
+## 2026-11-07 · 鸿蒙 0.1.11 英文界面与双语教程
+
+MatePad Edge 已覆盖安装 0.1.11 / 12。平板界面统一为英文，Notes 顶部的 ReadMe 先英文后中文。Books 内置独立的 `LanCarbon: From 0 to 1`，目录按 English、中文排列，涵盖写作、资料库、阅读批注、翻译、配对与同步。两份文档都直接取自安装包。后续更新平板版时维护 `src/tablet/ReadMe.md`；操作流程变化时同步维护 `src/tablet/guide/` 的两个语言版本。覆盖安装前后已核对个人资料及 38 份原件。详见[验证记录](harmony-validation.md)。
+
 ## 2026-11-07 · 鸿蒙 0.1.10 翻页、外观与更新说明
 
 MatePad Edge 已覆盖安装 0.1.10 / 11。PDF 翻页与 EPUB 换章从顶部开始，侧栏 Light / Dark 记住本机选择，Notes 顶部的 ReadMe 提供平板历次更新。以后变更平板版本时同步维护 `src/tablet/ReadMe.md`。更新后已比对原工作区及 38 份原件，详见[平板验证记录](harmony-validation.md)。

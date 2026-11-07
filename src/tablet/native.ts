@@ -14,7 +14,7 @@ window.lanCarbonReply = reply => {
   if (reply.ok) task.resolve(reply.value ?? ""); else task.reject(Error(reply.error || "Native operation failed"));
 };
 export function nativeCall(method: string, payload: unknown = {}): Promise<string> {
-  if (!window.LanCarbonNative) return Promise.reject(Error("此功能需要鸿蒙安装版；浏览器仅供离线界面验证。"));
+  if (!window.LanCarbonNative) return Promise.reject(Error("This feature requires the HarmonyOS app."));
   return new Promise((resolve, reject) => {
     const id = ++sequence, timer = setTimeout(() => { waiting.delete(id); reject(Error("Native operation timed out")); }, 90000);
     waiting.set(id, { resolve, reject, timer });

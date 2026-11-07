@@ -57,7 +57,7 @@ export class NativeBridge {
     this.execute(method, payload).then((value: string) => {
       this.reply(new Reply(id, true, value, ''));
     }).catch((error: Error) => {
-      if (method.startsWith('ws.')) { this.reply(new Reply(id, false, '', '文件操作失败 · ' + (error.message || String(error)))); return; }
+      if (method.startsWith('ws.')) { this.reply(new Reply(id, false, '', 'File operation failed. · ' + (error.message || String(error)))); return; }
       // Never send request headers, credentials or server response bodies to logs.
       this.reply(new Reply(id, false, '', 'Operation failed. Check the address, network, certificate and translation settings.'));
     });

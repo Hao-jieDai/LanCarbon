@@ -73,7 +73,7 @@ test("migration preserves legacy data until read-back verification and recovers 
   const original = { ...emptyData(), notes: [note], assets: [asset] };
   const env = environment(original); env.cache.set(hash, bytes);
   const storage = env.open(); env.faults.corruptReads = true;
-  await expect(storage.bind()).rejects.toThrow("校验");
+  await expect(storage.bind()).rejects.toThrow("verification");
   expect(await env.legacy.load()).toEqual(original); expect(env.cache.has(hash)).toBe(true);
   env.faults.corruptReads = false;
   await expect(storage.bind()).resolves.toEqual(original);
@@ -96,7 +96,7 @@ test("discovers external originals in place and retries interrupted physical del
   expect([...env.files.keys()]).toEqual([index, path]); expect(env.cache.size).toBe(0);
   env.faults.denyUnlink = true;
   await storage.save({ ...listed, documents: [] });
-  expect(env.files.has(path)).toBe(true); expect(storage.warning).toContain("重试");
+  expect(env.files.has(path)).toBe(true); expect(storage.warning).toContain("retry");
   expect((await storage.refresh()).documents).toHaveLength(0);
   env.faults.denyUnlink = false;
   const reopened = env.open(); await reopened.load(); await reopened.refresh();

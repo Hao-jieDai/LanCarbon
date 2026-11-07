@@ -27,18 +27,18 @@ describe("tablet Library management", () => {
   it("protects Notes, Book settings, bibliography and annotation return links before deletion", () => {
     const data = workspace(), { book, homeNote } = createBook("Course");
     data.books = [book]; data.notes = [homeNote]; book.settings.logo = `assets/${id}`;
-    expect(() => removeLibraryItem(data, id)).toThrow(/仍被引用/);
+    expect(() => removeLibraryItem(data, id)).toThrow(/still in use/);
     book.settings.logo = ""; homeNote.content = `![keep](assets/${id})`;
     expect(libraryRemoval(data, id).usages[0].location).toBe("Book: Course");
-    expect(() => removeLibraryItem(data, id)).toThrow(/仍被引用/);
+    expect(() => removeLibraryItem(data, id)).toThrow(/still in use/);
     homeNote.content = ""; book.settings.bibliography = [{ assetId: id, name: "sources.bib", entries: [] }];
-    expect(() => removeLibraryItem(data, id)).toThrow(/仍被引用/);
+    expect(() => removeLibraryItem(data, id)).toThrow(/still in use/);
     book.settings.bibliography = [];
     const docId = "import:" + "b".repeat(64) + ".pdf";
     data.documents.push({ id: docId, title: "Source", sha256: "b".repeat(64), relativePath: "Imports/" + "b".repeat(64) + ".pdf", format: "pdf", source: "import", size: 10, createdAt: time });
     data.assets[0].documentId = docId;
     homeNote.content = `[Return](${annotationLink(docId, "12345678-1234-1234-1234-123456789012")})`;
-    expect(() => removeLibraryItem(data, docId)).toThrow(/仍被引用/);
+    expect(() => removeLibraryItem(data, docId)).toThrow(/still in use/);
     homeNote.content = "";
     const removed = removeLibraryItem(data, docId);
     expect(removed.documents).toHaveLength(0); expect(removed.assets).toHaveLength(0);

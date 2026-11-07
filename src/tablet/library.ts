@@ -56,13 +56,13 @@ export function syncReferenceNames(data: TabletData, before: string, after: stri
 
 export function libraryRemoval(data: TabletData, id: string) {
   const document = data.documents.find(d => d.id === id), asset = data.assets.find(a => a.id === id);
-  if (!document && !asset) throw Error("文件已不存在，请刷新列表。");
+  if (!document && !asset) throw Error("This file no longer exists. Refresh the list.");
   const assetIds = new Set(data.assets.filter(a => a.id === id || a.documentId === document?.id && !!document).map(a => a.id));
-  if (data.assets.some(a => assetIds.has(a.id) && a.systemManaged)) throw Error("系统教程附件不能删除。");
+  if (data.assets.some(a => assetIds.has(a.id) && a.systemManaged)) throw Error("This attachment belongs to the built-in guide.");
   const usages = resourceUsages(data.notes, data.books).filter(ref => assetIds.has(ref.id));
   for (const note of data.notes) {
     if (!links(note.content).some(link => parseAnnotationLink(link.url)?.documentId === id)) continue;
-    usages.push({ id, noteId: note.id, title: note.title, location: "批注返回链接", line: 0 });
+    usages.push({ id, noteId: note.id, title: note.title, location: "Annotation link", line: 0 });
   }
   const annotationCount = data.annotations.filter(a => a.documentId === id || assetIds.has(a.documentId)).length;
   return { name: document?.title ?? asset!.name, assetIds, usages, annotationCount };
@@ -71,7 +71,7 @@ export function libraryRemoval(data: TabletData, id: string) {
 /** Metadata removal is committed atomically. Shared immutable blobs are retained for now. */
 export function removeLibraryItem(data: TabletData, id: string): TabletData {
   const plan = libraryRemoval(data, id);
-  if (plan.usages.length) throw Error("文件仍被引用，请先移除引用再删除。");
+  if (plan.usages.length) throw Error("This file is still in use. Remove its references before deleting it.");
   return { ...data, documents: data.documents.filter(d => d.id !== id), assets: data.assets.filter(a => !plan.assetIds.has(a.id)),
     annotations: data.annotations.filter(a => a.documentId !== id && !plan.assetIds.has(a.documentId)) };
 }

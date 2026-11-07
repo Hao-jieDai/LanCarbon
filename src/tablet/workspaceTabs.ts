@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { TabletData } from "./model";
 
+import { guidePages } from "./guide";
+
 export const noteTab = (id: string) => "note/" + id;
 export const fileTab = (id: string) => "file/" + id;
 export const readmeTab = "system/tablet-readme";
@@ -8,7 +10,8 @@ export const libraryWorkspace = "library";
 
 export function useWorkspaceTabs(data: TabletData) {
   const titles = useMemo(() => new Map<string, string>([
-    [readmeTab, "ReadMe · 鸿蒙"],
+    [readmeTab, "ReadMe · HarmonyOS"],
+    ...guidePages.map(page => [page.key, page.title] as const),
     ...data.notes.map(n => [noteTab(n.id), n.title || "Untitled Note"] as const),
     ...data.documents.map(d => [fileTab(d.id), d.title] as const),
     ...data.assets.filter(a => !a.documentId).map(a => [fileTab(a.id), a.name] as const),

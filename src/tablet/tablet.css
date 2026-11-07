@@ -99,3 +99,7 @@
 .tablet-readme{width:100%;max-width:900px;align-self:center}
 .tablet-readme h1{margin-top:0}.tablet-readme h2{margin:1.4em 0 .3em;border-bottom:1px solid var(--border);padding-bottom:.3em}
 .tablet-readme ul{padding-left:1.5em}
+
+.guide-contents summary{cursor:pointer;padding:5px 4px;color:var(--muted)}
+.guide-contents .book-page{text-align:left}
+.tablet-readme section + section{margin-top:3rem;border-top:1px solid var(--border);padding-top:2rem}

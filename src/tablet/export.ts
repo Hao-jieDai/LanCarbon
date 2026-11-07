@@ -10,7 +10,7 @@ export async function exportWriting(data: TabletData, id: string, kind: "note" |
   let files: Map<string, string>, title: string;
   if (kind === "book") {
     const book = data.books.find(b => b.id === id);
-    if (!book) throw Error("Book 不存在");
+    if (!book) throw Error("Book no longer exists.");
     title = book.settings.title;
     const issues = validateBookCitations(book, data.notes);
     if (issues.length) throw Error(issues.join("\n"));
@@ -19,11 +19,11 @@ export async function exportWriting(data: TabletData, id: string, kind: "note" |
     for (const source of book.settings.bibliography ?? []) required.add(source.assetId);
   } else {
     const note = data.notes.find(n => n.id === id);
-    if (!note) throw Error("Note 不存在");
+    if (!note) throw Error("Note no longer exists.");
     title = note.title; files = new Map([[safeName(title) + ".md", note.content]]);
   }
   for (const [path, text] of files) {
-    if (path.split("/").some(part => !part || part === "." || part === ".." || /[\\\x00-\x1f]/.test(part))) throw Error("导出路径无效");
+    if (path.split("/").some(part => !part || part === "." || part === ".." || /[\\\x00-\x1f]/.test(part))) throw Error("Invalid export path.");
     const content = path.endsWith(".md") ? mapAssetLinks(text, id => {
       required.add(id); return "../".repeat(path.split("/").length - 1) + "assets/" + id;
     }) : text;
@@ -33,7 +33,7 @@ export async function exportWriting(data: TabletData, id: string, kind: "note" |
     const asset = data.assets.find(a => a.id === id);
     const doc = asset?.documentId ? data.documents.find(d => d.id === asset.documentId) : undefined;
     const bytes = asset && await storage.blob(doc?.sha256 ?? (asset.file ?? id).split(".")[0]);
-    if (!bytes || output.has("assets/" + id)) throw Error("附件缺失或路径冲突 · " + (asset?.name ?? id));
+    if (!bytes || output.has("assets/" + id)) throw Error("Missing attachment or conflicting path · " + (asset?.name ?? id));
     output.set("assets/" + id, bytes);
   }
   return storage.exportFolder(title, output);

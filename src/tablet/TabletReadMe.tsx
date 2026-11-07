@@ -1,9 +1,24 @@
 import { useMemo } from "react";
 import { renderMystPreview } from "../preview/mystPreview";
-import content from "./ReadMe.md?raw";
+import readme from "./ReadMe.md?raw";
 import { readmeTab } from "./workspaceTabs";
+import type { GuidePage } from "./guide";
 
+function MarkdownSection({ id, title, content, language }: { id: string; title: string; content: string; language: string }) {
+  const html = useMemo(() => renderMystPreview({ id, title, content }).html, [id, title, content]);
+  return <section lang={language} dangerouslySetInnerHTML={{ __html: html }}/>;
+}
+
+const [english, chinese] = readme.split(/^---\s*$/m);
 export function TabletReadMe() {
-  const html = useMemo(() => renderMystPreview({ id: readmeTab, title: "ReadMe", content }).html, []);
-  return <article className="tablet-preview tablet-readme" aria-label="平板更新记录" dangerouslySetInnerHTML={{ __html: html }}/>;
+  return <article className="tablet-preview tablet-readme" aria-label="Tablet release notes">
+    <MarkdownSection id={readmeTab} title="ReadMe" content={english} language="en"/>
+    <MarkdownSection id={readmeTab + "/zh"} title="ReadMe" content={chinese} language="zh-CN"/>
+  </article>;
+}
+
+export function TabletGuide({ page }: { page: GuidePage }) {
+  return <article className="tablet-preview tablet-readme" aria-label="Guide chapter">
+    <MarkdownSection id={page.key} title={page.title} content={page.content} language={page.language}/>
+  </article>;
 }

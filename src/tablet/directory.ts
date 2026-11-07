@@ -14,14 +14,14 @@ export const safeName = (s: string) => (s.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
 const isManaged = (path: string) => /^Library\/(?:Imports|assets)\//.test(path) && path.split("/").every(p => !!p && p !== "." && p !== ".." && !/[\\\x00-\x1f]/.test(p));
 function parseSnapshot(bytes: Uint8Array): Snapshot {
   const snapshot: Snapshot = JSON.parse(new TextDecoder().decode(bytes));
-  if (snapshot.format !== 1 || !snapshot.files || !Array.isArray(snapshot.removed)) throw Error("无法识别工作目录索引");
+  if (snapshot.format !== 1 || !snapshot.files || !Array.isArray(snapshot.removed)) throw Error("Unrecognized workspace index.");
   validateData(snapshot.data);
   for (const { hash } of fileRefs(snapshot.data).values()) {
-    if (typeof snapshot.files[hash] !== "string" || !isManaged(snapshot.files[hash])) throw Error("无效的资料文件路径");
+    if (typeof snapshot.files[hash] !== "string" || !isManaged(snapshot.files[hash])) throw Error("Invalid workspace file path.");
   }
-  if (!snapshot.removed.every(item => isManaged(item.path) && /^[a-f0-9]{64}$/.test(item.digest))) throw Error("无效的清理记录");
-  if (snapshot.paths && Object.values(snapshot.paths).some(path => !isManaged(path))) throw Error("无效的文件位置");
-  if (snapshot.removedDirs?.some(path => !isManaged(path) || !path.startsWith("Library/Imports/"))) throw Error("无效的目录清理记录");
+  if (!snapshot.removed.every(item => isManaged(item.path) && /^[a-f0-9]{64}$/.test(item.digest))) throw Error("Invalid file cleanup record.");
+  if (snapshot.paths && Object.values(snapshot.paths).some(path => !isManaged(path))) throw Error("Invalid file location.");
+  if (snapshot.removedDirs?.some(path => !isManaged(path) || !path.startsWith("Library/Imports/"))) throw Error("Invalid folder cleanup record.");
   return snapshot;
 }
 export class DirectoryStorage implements TabletStorage {
@@ -37,18 +37,18 @@ export class DirectoryStorage implements TabletStorage {
   private async readFile(path: string): Promise<Uint8Array | undefined> {
     const size = Number(await this.call("ws.stat", { path }));
     if (size === -1) return;
-    if (!Number.isSafeInteger(size) || size < 0 || size > MAX_ASSET_BYTES) throw Error("文件超出支持范围");
+    if (!Number.isSafeInteger(size) || size < 0 || size > MAX_ASSET_BYTES) throw Error("File size exceeds the supported range.");
     const bytes = new Uint8Array(size);
     for (let offset = 0; offset < size; offset += block) {
       const length = Math.min(block, size - offset);
       const part = fromBase64(await this.call("ws.read", { path, offset, length }));
-      if (part.length !== length) throw Error("文件未完整读取");
+      if (part.length !== length) throw Error("Could not read the entire file.");
       bytes.set(part, offset);
     }
     return bytes;
   }
   async writeFile(path: string, bytes: Uint8Array, digest: string, previous = "") {
-    if (bytes.length > MAX_ASSET_BYTES) throw Error("文件超出支持范围");
+    if (bytes.length > MAX_ASSET_BYTES) throw Error("File size exceeds the supported range.");
     const token = await this.call("ws.begin", { path });
     try {
       for (let offset = 0; offset < bytes.length; offset += block)
@@ -64,7 +64,7 @@ export class DirectoryStorage implements TabletStorage {
       this.root = await this.call("ws.status");
       if (this.root) {
         const bytes = await this.readFile(manifest);
-        if (!bytes) throw Error("工作目录索引缺失，请重新选择原工作目录");
+        if (!bytes) throw Error("Workspace index missing. Select the original workspace folder again.");
         this.snapshot = parseSnapshot(bytes); this.previous = await sha256(bytes);
         await this.recoverCache(this.snapshot);
       }
@@ -77,7 +77,7 @@ export class DirectoryStorage implements TabletStorage {
       const path = snapshot.files[digest];
       if (!path) continue;
       const stored = await this.readFile(path);
-      if (!stored || await sha256(stored) !== digest) throw Error("文件迁移校验失败");
+      if (!stored || await sha256(stored) !== digest) throw Error("File migration verification failed.");
     }
   }
   private async recoverCache(snapshot: Snapshot) {
@@ -89,7 +89,7 @@ export class DirectoryStorage implements TabletStorage {
     try {
       await this.verifyFiles(snapshot, hasData ? Object.keys(snapshot.files) : hashes);
       await this.legacy.discardCopies();
-    } catch { this.warning = "旧缓存已保留，校验后将重试清理"; }
+    } catch { this.warning = "The old cache was kept. Cleanup will retry after verification."; }
   }
   async bind(): Promise<TabletData> {
     const old = await this.legacy.load();
@@ -100,18 +100,18 @@ export class DirectoryStorage implements TabletStorage {
         const disk = parseSnapshot(bytes);
         const populated = Object.values(old).some(items => items.length);
         if (populated && JSON.stringify(old) !== JSON.stringify(disk.data))
-          throw Error("所选目录和本机包含不同资料。请选择空目录以迁移本机资料。");
+          throw Error("This folder contains another workspace. Choose an empty folder to move your local files.");
         this.snapshot = disk; this.previous = await sha256(bytes);
       } else {
         this.snapshot = undefined; this.previous = "";
         await this.commit(old, {}, []);
       }
       const verified = await this.readFile(manifest);
-      if (!verified || await sha256(verified) !== this.previous) throw Error("工作区索引回读失败");
+      if (!verified || await sha256(verified) !== this.previous) throw Error("Could not verify the saved workspace index.");
       const result = parseSnapshot(verified);
       await this.verifyFiles(result, new Set([...fileRefs(result.data).values()].map(ref => ref.hash)));
       await this.call("ws.bind"); this.initialized = true;
-      await this.legacy.discardCopies().catch(() => { this.warning = "资料已迁移，旧缓存清理待重试"; });
+      await this.legacy.discardCopies().catch(() => { this.warning = "Migration complete. Old cache cleanup will retry."; });
       return structuredClone(result.data);
     } catch (error) {
       this.root = ""; this.snapshot = undefined; this.previous = ""; this.initialized = false;
@@ -122,7 +122,7 @@ export class DirectoryStorage implements TabletStorage {
     const path = this.snapshot?.files[hash];
     if (!path) return this.legacy.blob(hash);
     const bytes = await this.readFile(path);
-    if (bytes && await sha256(bytes) !== hash) throw Error("资料内容已变化，请刷新 Library");
+    if (bytes && await sha256(bytes) !== hash) throw Error("Files have changed. Refresh Library.");
     return bytes;
   }
   async putBlob(hash: string, bytes: Uint8Array) {
@@ -155,11 +155,11 @@ export class DirectoryStorage implements TabletStorage {
         if (!stored || stored.length !== size || await sha256(stored) !== hash) {
           if (stored || (claimed.has(path) && claimed.get(path) !== hash)) path = dir + "/" + hash + "-" + filename;
           const source = await this.legacy.blob(hash) ?? (existing ? await this.readFile(existing) : undefined);
-          if (!source || source.length !== size || await sha256(source) !== hash) throw Error("附件缺失或已变化，已保留原资料");
+          if (!source || source.length !== size || await sha256(source) !== hash) throw Error("An attachment is missing or has changed. The original files were kept.");
           await this.writeFile(path, source, hash);
         }
       }
-      if (!path) throw Error("缺少文件位置");
+      if (!path) throw Error("Missing file location.");
       files[hash] ??= path; paths[name] = path; claimed.set(path, hash);
     }
     const obsolete = new Map(pending.map(item => [item.path, item]));
@@ -185,18 +185,18 @@ export class DirectoryStorage implements TabletStorage {
       await this.writeFile(manifest, encoded, cleanHash, digest);
       this.snapshot = clean; this.previous = cleanHash;
     } catch {
-      this.warning = "删除已记录，文件清理将在下次刷新时重试";
+      this.warning = "Deletion recorded. File cleanup will retry on the next refresh.";
     }
     if (this.staged.size) {
       const consumed = [...this.staged].filter(hash => hash in files);
       if (consumed.length) try {
         await this.legacy.discardCopies(consumed); consumed.forEach(hash => this.staged.delete(hash));
-      } catch { this.warning ||= "资料已保存，临时缓存清理待重试"; }
+      } catch { this.warning ||= "Files saved. Temporary cache cleanup will retry."; }
     }
   }
   async save(data: TabletData) {
     if (!this.root) return this.legacy.save(data);
-    if (!this.snapshot) throw Error("工作目录尚未就绪");
+    if (!this.snapshot) throw Error("The workspace folder is not ready.");
     const live = new Set([...fileRefs(data).values()].map(item => item.hash));
     const removed = Object.entries(this.snapshot.files).filter(([hash]) => !live.has(hash))
       .map(([digest, path]) => ({ digest, path, size: 0 }));
@@ -218,7 +218,7 @@ export class DirectoryStorage implements TabletStorage {
       while (parent.startsWith(root + "/")) { diskDirs.add(parent); parent = parent.slice(0, parent.lastIndexOf("/")); }
     }
     for (const dir of [...diskDirs].sort((a,b) => a.length - b.length)) {
-      if (!isManaged(dir) || !dir.startsWith(root + "/")) throw Error("无效的导入目录");
+      if (!isManaged(dir) || !dir.startsWith(root + "/")) throw Error("Invalid import folder.");
       if (folderIds.has(dir) || pendingDirs.has(dir)) continue;
       const parent = dir.slice(0, dir.lastIndexOf("/"));
       const folder = createLibraryFolder(data.folders, folderIds.get(parent) ?? null, dir.slice(dir.lastIndexOf("/") + 1));
@@ -232,7 +232,7 @@ export class DirectoryStorage implements TabletStorage {
     const ids = new Set(data.documents.map(doc => doc.id));
     const now = new Date().toISOString();
     for (const item of entries) {
-      if (!isManaged(item.path) || !/^[a-f0-9]{64}$/.test(item.digest)) throw Error("文档扫描结果无效");
+      if (!isManaged(item.path) || !/^[a-f0-9]{64}$/.test(item.digest)) throw Error("Invalid document scan result.");
       const parent = item.path.slice(0, item.path.lastIndexOf("/")), folderId = folderIds.get(parent) ?? null;
       const old = docsByHash.get(item.digest);
       const title = item.path.split("/").pop()!, format = title.toLowerCase().endsWith(".epub") ? "epub" : "pdf";
