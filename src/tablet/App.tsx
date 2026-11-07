@@ -9,8 +9,9 @@ import { emptyData, sha256, toBase64, type TabletData } from "./model";
 import { LocalTabletStorage } from "./storage";
 import { TabletEditor } from "./Editor";
 import { BookNavigation } from "./BookNavigation";
-import { FolderDialog, type FolderAction, LibraryContents, LibraryDeleteDialog, LibraryFolderTools } from "./LibraryNavigation";
+import { FolderDialog, type FolderAction, LibraryDeleteDialog } from "./LibraryNavigation";
 import logo from "../../build/icon.png";
+import { TabletLibrary, LibrarySidebar, defaultFilters, type LibraryLocation } from "./TabletLibrary";
 import { folderLocation } from "../shared/library";
 import { createLibraryFolder, moveDocument } from "./folders";
 import { removeLibraryItem, syncReferenceNames } from "./library";
@@ -24,7 +25,7 @@ import { AnnotationDialog, type AnnotationAction } from "./AnnotationDialog";
 import { changeWriting, parentOf, type WritingAction } from "./writing";
 import { WritingDialog } from "./WritingDialog";
 import { WritingButton } from "./WritingButton";
-import { fileTab, libraryTab, noteTab, useWorkspaceTabs } from "./workspaceTabs";
+import { fileTab, libraryWorkspace, noteTab, useWorkspaceTabs } from "./workspaceTabs";
 
 const storage = new DirectoryStorage(new LocalTabletStorage());
 const reason = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -63,14 +64,16 @@ export function TabletApp() {
   const assetInput = useRef<HTMLInputElement>(null), libraryInput = useRef<HTMLInputElement>(null), invitationInput = useRef<HTMLInputElement>(null);
   const [removingFile, setRemovingFile] = useState("");
   const tabs = useWorkspaceTabs(data);
-  const browsingLibrary = tabs.activeKey === libraryTab;
-  const [libraryFolder, setLibraryFolder] = useState<string | null>(null);
-  const [readerFolder, setReaderFolder] = useState<string | null>(null);
+  const browsingLibrary = tabs.activeKey === libraryWorkspace;
+  const [location, setLocation] = useState<LibraryLocation>({ collection: "all", folderId: null });
+  const [filters, updateFilters] = useState(defaultFilters);
+  const libraryScroll = useRef(0);
+  function setFilters(next: typeof defaultFilters) {
+    libraryScroll.current = 0;
+    updateFilters(next);
+  }
   const [folderAction, setFolderAction] = useState<FolderAction>();
-  const [assetsOpen, setAssetsOpen] = useState(false);
-  const selectedFolder = browsingLibrary ? libraryFolder : readerFolder;
-  const setSelectedFolder = browsingLibrary ? setLibraryFolder : setReaderFolder;
-  const folder = data.folders.some(f => f.id === selectedFolder) ? selectedFolder : null;
+  const folder = location.collection === "imports" && data.folders.some(f => f.id === location.folderId) ? location.folderId : null;
   const lastWriting = useRef<Record<string, string>>({});
   const selectedTab = useRef<HTMLButtonElement>(null);
   useEffect(() => { selectedTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tabs.activeKey]);
@@ -176,12 +179,8 @@ export function TabletApp() {
   }, [active, preview, continuous]);
   function openTab(key: string) {
     if (!key) return;
-    if (key === libraryTab) setSection("library");
-    else if (key.startsWith("file/")) {
-      setSection("library");
-      const doc = dataRef.current.documents.find(d => d.id === key.slice(5));
-      if (doc) setReaderFolder(doc.folderId ?? null);
-    } else {
+    if (key === libraryWorkspace || key.startsWith("file/")) setSection("library");
+    else {
       const category = getBookForNote(dataRef.current.books, key.slice(5)) ? "books" : "notes";
       lastWriting.current[category] = key;
       setSection(category);
@@ -225,7 +224,7 @@ export function TabletApp() {
         const parentId = previous && writingAction.kind === "page" ? parentOf(previous, writingAction.pageId) : "";
         if (book) openNote(book.pages[parentId || book.homePageId].noteId);
         else {
-          const remaining = tabs.visible.filter(key => key === libraryTab || key.startsWith("file/") || next.notes.some(n => noteTab(n.id) === key));
+          const remaining = tabs.visible.filter(key => key.startsWith("file/") || next.notes.some(n => noteTab(n.id) === key));
           const last = remaining.at(-1);
           if (last) openTab(last);
           else if (next.notes.length) openNote(next.notes[0].id);
@@ -261,6 +260,11 @@ export function TabletApp() {
         next = { ...next, assets: next.assets.some(a => a.id === asset.id) ? next.assets : [...next.assets, asset], notes: next.notes.map(n => n.id === active ? { ...n, content: n.content + "\n\n" + assetMarkdown(asset) + "\n", updatedAt: now } : n) };
       }
       await storage.save(next); dataRef.current = next; setData(next); setSaved(true); setRevision(n => n + 1); setNotice("文件已保存到本机");
+      if (asDocument && browsingLibrary) {
+        const existing = next.documents.find(d => d.sha256 === hash);
+        setLocation({ collection: "imports", folderId: existing?.folderId ?? null });
+        setFilters(defaultFilters);
+      }
     } finally { freeze(false); }
   };
   async function applyFolder(value: string) {
@@ -276,7 +280,7 @@ export function TabletApp() {
       } else {
         target = value || null; next = moveDocument(current, folderAction.documentId, target);
       }
-      await storage.save(next); dataRef.current = next; setData(next); setSelectedFolder(target); setSaved(true);
+      await storage.save(next); dataRef.current = next; setData(next); setLocation({ collection: "imports", folderId: target }); setFilters(defaultFilters); setSaved(true);
       setNotice(storage.warning || (folderAction.kind === "create" ? "已创建 " : "已移动到 ") + folderLocation(next.folders, target));
     } finally { freeze(false); }
   }
@@ -390,16 +394,20 @@ export function TabletApp() {
   const run = (job: () => Promise<unknown>) => { void job().catch(e => setNotice(reason(e))); };
   const visibleNotes = data.notes.filter(n => !getBookForNote(data.books, n.id));
   function selectSection(category: string) {
-    if (category === "library") { openTab(libraryTab); return; }
+    if (category === "library") { openTab(libraryWorkspace); return; }
     setSection(category);
-    if (!browsingLibrary) return;
+    if (!browsingLibrary && !fileId) return;
     const remembered = lastWriting.current[category];
     const first = category === "books" ? data.books[0]?.pages[data.books[0].homePageId]?.noteId : visibleNotes[0]?.id;
     if (remembered && tabs.visible.includes(remembered)) openTab(remembered);
     else if (first) openNote(first);
+    else tabs.open("");
   }
-  const libraryContents = <LibraryContents data={data} activeId={fileId} folderId={folder} onSelect={setSelectedFolder}
-    onOpen={id => openTab(fileTab(id))} assetsOpen={assetsOpen} onAssetsOpen={setAssetsOpen}/>;
+  function browse(next: LibraryLocation) {
+    setLocation(next);
+    setFilters(defaultFilters);
+    openTab(libraryWorkspace);
+  }
   const currentAnnotations = document ? data.annotations.filter(a => a.documentId === document.id && a.fingerprint === document.sha256) : [];
   const html = note && preview ? renderMystPreview(note, data.notes, assets).html : "";
   return <div className="tablet-app">
@@ -413,20 +421,19 @@ export function TabletApp() {
         <div className="item-list">{visibleNotes.map(n => <div className="writing-row" key={n.id}>
           <button className={`note-open ${n.id === active && !document ? "selected" : ""}`} onClick={() => openNote(n.id)}>{n.title || "Untitled Note"}</button>
         </div>)}</div>
-      </> : <><button disabled={!loaded || locked} onClick={() => libraryInput.current?.click()}>导入 PDF / EPUB</button>{storage.root && <button onClick={() => run(() => directoryJob("refresh"))}>刷新 Library</button>}<LibraryFolderTools folders={data.folders} folderId={folder} onSelect={setSelectedFolder} onCreate={() => setFolderAction({kind:"create",parentId:folder})}/>{!browsingLibrary && libraryContents}</>}
+      </> : <LibrarySidebar folders={data.folders} location={{collection: location.collection, folderId: folder}} onBrowse={browse}/>}
       <footer><button title="Translate (Ctrl+Alt+T)" aria-keyshortcuts="Control+Alt+T" onClick={() => setPanel(panel === "translation" ? undefined : "translation")}>Translate</button><button onClick={() => setPanel(panel === "sync" ? undefined : "sync")}>Sync</button></footer>
-    </aside><main><div className="tablet-tabs">{tabs.visible.map(key => {
+    </aside><main><div className="tablet-tabs" hidden={!tabs.visible.length}>{tabs.visible.map(key => {
       const title = tabs.titles.get(key)!;
       return <div key={key} className={`tablet-tab ${key === tabs.activeKey ? "selected" : ""}`}>
-        <button className="tablet-tab-open" aria-label={key === libraryTab ? "Library 标签" : undefined} ref={key === tabs.activeKey ? selectedTab : undefined} aria-current={key === tabs.activeKey ? "page" : undefined} title={title} onClick={() => openTab(key)}>{title}</button>
+        <button className="tablet-tab-open" ref={key === tabs.activeKey ? selectedTab : undefined} aria-current={key === tabs.activeKey ? "page" : undefined} title={title} onClick={() => openTab(key)}>{title}</button>
         <button className="tablet-tab-close" aria-label={`关闭 ${title} 标签`} onClick={() => { const next = tabs.close(key); if (key === tabs.activeKey) openTab(next); }}>×</button>
       </div>;
     })}</div>
-      {browsingLibrary ? <section className="tablet-library-workspace" aria-label="Library 资料库">
-        <h1>Library</h1>
-        <p className="library-path">{folderLocation(data.folders, folder)}</p>
-        {libraryContents}
-      </section> : document ? <><div className="content-toolbar"><strong>{document.title}</strong>{(["highlight", "underline", "comment"] as const).map(kind =>
+      {browsingLibrary ? <TabletLibrary scroll={libraryScroll} data={data} location={{collection: location.collection, folderId: folder}} filters={filters} onFilter={setFilters}
+        onImport={() => libraryInput.current?.click()} onCreate={() => setFolderAction({kind: "create", parentId: folder})}
+        onRefresh={storage.root ? () => run(() => directoryJob("refresh")) : undefined}
+        onOpen={id => openTab(fileTab(id))} onMove={id => setFolderAction({kind: "move", documentId: id})} onDelete={setRemovingFile}/> : document ? <><div className="content-toolbar"><strong>{document.title}</strong>{(["highlight", "underline", "comment"] as const).map(kind =>
         <WritingButton icon={kind} key={kind} label={kind} disabled={!selection || locked} onClick={() => annotate(kind)}/>)}
         <WritingButton icon="delete" label={`删除 ${document.title}`} disabled={data.assets.some(a => a.documentId === fileId && a.systemManaged)} onClick={() => setRemovingFile(fileId)}/>
         <WritingButton icon="move" label="移动文档" onClick={() => setFolderAction({kind:"move", documentId:fileId})}/>

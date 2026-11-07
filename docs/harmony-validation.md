@@ -4,16 +4,16 @@
 
 ## 当前交付状态
 
-**Windows 2.5.6 与鸿蒙验证版 0.1.8（versionCode 9）支持在电脑热点上直接配对、双向同步及重启后自动重连。** MatePad Edge 与 Windows 打包程序已使用隔离工作区完成真机验收。平板继续使用上次授权的公开工作目录，既有桌面 Windows 配对独立保存。
+**Windows 2.5.6 与鸿蒙验证版 0.1.9（versionCode 10）支持在电脑热点上直接配对、双向同步及重启后自动重连。** MatePad Edge 与 Windows 打包程序已使用隔离工作区完成真机验收。平板继续使用上次授权的公开工作目录，既有桌面 Windows 配对独立保存。
 
-本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26，工程兼容目标为 API 12。编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`，本机签名验证包另存为 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.8.hap`。设备调试签名绑定获授权的设备。
+本机 DevEco Studio 位于 `D:\Softwares\DevEco Studio`，版本 26.0，内置 SDK 26.0.0.105 / API 26，工程兼容目标为 API 12。编译副本位于 `D:\Codex_Test\LanCarbon-Harmony-validation`，本机签名验证包另存为 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.9.hap`。设备调试签名绑定获授权的设备。
 
 签名登录最初报网络/HTTP 代理错误；日志显示本地回调 socket 创建失败，从开始菜单重开 IDE 后登录恢复，未修改网络设置，根因未确定。打开平板 USB 调试并允许授权后成功生成签名；另将默认 Product 关联到生成的 `default` signingConfig。初次启动白屏的根因是 ArkWeb 对 `resource:` 页面 ES module/CSS 的跨域限制。现按官方方式将固定 HTTPS 来源 `https://lancarbon.invalid/` 的资源请求映射到安装包内 `web/` 静态文件，并拒绝其他网络来源及路径穿越；没有关闭跨域或证书校验。
 
 - 独立入口：`tablet.html`、`src/tablet/`；鸿蒙外壳：`harmony/`。应用包名 `cn.lancarbon.tabletvalidation`，显示名“LanCarbon 验证版”，与虚拟机里的 Windows 程序独立。
 - Notes、Book 根级页面、写作标签、CodeMirror 中文输入、MyST 预览、图片/附件、PDF/EPUB 导入阅读、批注列表/导出 Note、选文与连续翻译的验证界面已实现。
 - 授权前保留原 IndexedDB 资料。授权后笔记、书籍、批注等记录写入 Data/workspace.json，文件按 SHA-256 校验后保存；已迁移的私有副本随校验清理。浏览器隔离场景继续使用 IndexedDB。
-- 在平板侧栏点 **Library** 会直接打开当前文件夹的独立标签。点文件开始阅读，再点顶部 **Library** 标签即可回到原目录。在 Imports 中选好父目录，点 **＋** 新建子文件夹。打开 PDF 或 EPUB，点工具栏的移动图标选择目标。点 **Sync now** 可与电脑双向同步目录，包括空文件夹。**Ctrl+E** 切换当前页编辑／预览，**Ctrl+Alt+T** 开关翻译。在翻译设置中填好接口、模型和密钥，点「保存翻译设置」。打开翻译后，选完文字会自动翻译；**Z** 切换连续翻译。
+- 在平板点 **Library** 后，可从左侧选择 **All files**、**Imports** 下的目录或 **Source materials**（写作附件）。主区支持按名称查找、按类型筛选及排序。点文件名打开阅读标签，再点侧栏 **Library** 回到刚才的列表。在 Imports 中选好父目录，点 **新建子文件夹**。打开 PDF 或 EPUB，点工具栏的移动图标选择目标。点 **Sync now** 可与电脑双向同步目录，包括空文件夹。**Ctrl+E** 切换当前页编辑／预览，**Ctrl+Alt+T** 开关翻译。在翻译设置中填好接口、模型和密钥，点「保存翻译设置」。打开翻译后，选完文字会自动翻译；**Z** 切换连续翻译。
 - 电脑的 Devices 在所选地址监听 TCP 45838，鸿蒙端验证邀请中的 TLS 证书并使用独立随机令牌认证。Windows 加密保存身份，平板将令牌保存到本机资产保险箱。两端共用已有的资料合并和附件校验协议。Windows 与 Windows 之间继续使用 TCP 45837。
 
 ## 可见工作目录与离线导出
@@ -160,3 +160,9 @@ MatePad 使用隔离工作目录和 Windows 同步模块在真实热点上验收
 从 Note 或 Book 点击侧栏 Library 直接打开资料库标签，重复点击复用当前标签。进入资料库使用当前索引；显式刷新、返回应用及同步前继续检查公开工作目录。打开阅读标签后可切回原目录和写作标签。
 
 MatePad Edge 已覆盖安装 0.1.8 / 9，真机实际从 Note、Book 分别进入资料库，打开 PDF 和子目录中的 EPUB，再返回原目录。升级前后的工作区记录已比对，38 份受管理原件逐一核对 SHA-256 和存放位置。类型检查、742 项离线测试、13 项 Edge 平板用例通过。签名 HAP 共 9,207,613 字节，逐一核对包内 266 个 Web 资源，SHA-256 为 `B0C08BC2F81C5766F1B1FB113AAC5D484C3DECCF7A9D719AF63DDE39E9F1F9B7`。
+
+### 0.1.9 资料库工作区
+
+从侧栏 Library 进入主工作区。左侧分类列出所有文件、Imports 及各级子目录、写作附件。主区可查找文件名、按类型筛选、按添加时间或名称排序，文件行提供移动文档、删除文件入口。打开文件后从侧栏 Library 回到原列表，保留筛选条件与浏览位置。顶部标签专用于写作页面和已打开的文件。
+
+签名包 `acceptance/harmony/LanCarbon-Harmony-validation-0.1.9.hap` 共 9,215,796 字节，SHA-256 为 `00C8B4BFBCADA7366F0808AFC69596E11260C8F5078C66C71B7933F2CC5E66EE`，包内 266 个 Web 资源逐个核对。已通过类型检查、742 项离线测试与 14 项 Edge 平板界面测试，覆盖目录、搜索、筛选、排序、移动、删除确认、阅读和窄屏操作。真机覆盖安装后核对了笔记、书籍、批注、目录及 38 份原件。 已在 MatePad Edge 从 Note 和 Book 进入资料库、打开真实 PDF 与 EPUB，再从侧栏回到原目录和写作附件分类。
