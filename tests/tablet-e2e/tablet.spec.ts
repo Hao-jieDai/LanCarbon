@@ -203,3 +203,51 @@ test('Library groups assets, follows reference names, protects used files and pe
   await expect(page.locator('.textLayer')).toContainText('Climate change'); await expect(page.getByText('Annotations (0)', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'acceptance/harmony/tablet-library-folders.png' });
 });
+
+for (const format of ['pdf', 'epub'] as const) {
+  test(format + ' comments, location, cancel and confirmed deletion persist across reopening', async ({ page }) => {
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    const title = 'Annotations.' + format, isPdf = format === 'pdf';
+    await page.goto('http://127.0.0.1:5178/tablet.html');
+    await button('Library').click();
+    await page.locator('input[type=file]').nth(1).setInputFiles({
+      name: title, mimeType: isPdf ? 'application/pdf' : 'application/epub+zip',
+      buffer: isPdf ? readerPdfFixture(2) : readerEpubFixture()
+    });
+    await button(title).click();
+    const text = isPdf ? '.textLayer span' : '.epub-prose p';
+    await expect(page.locator(text).first()).toContainText('Climate');
+    await selectText(page, text);
+    await button('comment').click();
+    await page.getByLabel('批注内容').fill('First thought');
+    await button('保存批注').click();
+    const summary = page.getByText('Annotations (1)', { exact: true });
+    await summary.click();
+    await expect(page.locator('.annotation-list')).toContainText('First thought');
+    await button('Edit').click();
+    await page.getByLabel('批注内容').fill('Revised');
+    await button('保存批注').click();
+    await button('下一页').click();
+    await expect(page.locator('.reader-nav')).toContainText('2 / 2');
+    await expect(page.locator('.tablet-mark')).toHaveCount(0);
+    await page.locator('.annotation-list').getByRole('button', { name: isPdf ? /PDF file page 1/ : /Chapter 1/ }).click();
+    await expect(page.locator('.reader-nav')).toContainText('1 / 2');
+    await expect(page.locator('.tablet-mark').first()).toBeVisible();
+    await button('Delete').click();
+    await button('取消').click();
+    await expect(page.locator('.annotation-list')).toContainText('Revised');
+    await page.reload();
+    await button('Library').click(); await button(title).click();
+    await summary.click();
+    await expect(page.locator('.annotation-list')).toContainText('Revised');
+    await button('Delete').click(); await button('确认删除').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Annotations (0)', { exact: true })).toBeVisible();
+    await expect(page.locator('.tablet-mark')).toHaveCount(0);
+    await page.reload();
+    await button('Library').click(); await button(title).click();
+    await expect(page.locator(text).first()).toContainText('Climate');
+    await expect(page.getByText('Annotations (0)', { exact: true })).toBeVisible();
+    await expect(page.locator('.tablet-mark')).toHaveCount(0);
+  });
+}

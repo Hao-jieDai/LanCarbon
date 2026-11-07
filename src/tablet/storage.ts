@@ -31,6 +31,17 @@ export class LocalTabletStorage implements TabletStorage {
     const db = await this.db, tx = db.transaction("blobs", "readwrite"), done = finished(tx);
     tx.objectStore("blobs").put(bytes.slice(), hash); await done; this.verified.set(hash, bytes.length);
   }
+  async pendingHashes() {
+    const db = await this.db;
+    return (await request(db.transaction("blobs").objectStore("blobs").getAllKeys())).map(String);
+  }
+  async discardCopies(hashes?: string[]) {
+    const db = await this.db, tx = db.transaction(["state", "blobs"], "readwrite"), done = finished(tx);
+    const blobs = tx.objectStore("blobs");
+    if (hashes) { for (const hash of hashes) blobs.delete(hash); }
+    else { tx.objectStore("state").delete("data"); blobs.clear(); }
+    await done; this.verified.clear();
+  }
   async identity() {
     const db = await this.db, tx = db.transaction("state", "readwrite"), done = finished(tx), store = tx.objectStore("state");
     const id = await request(store.get("identity")) as string | undefined;

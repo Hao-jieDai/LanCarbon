@@ -8,6 +8,9 @@
 
 ### 2026-11-07 · 原生鸿蒙验证工程接手补充
 
+**当前平板验收包为 0.1.3（versionCode 4）。** 授权真实文件夹后，工作区记录写入 Data/workspace.json，原件与附件在 Library/Imports 和 Library/assets。原私有资料校验回读后迁移。外部存入 Imports 的文件原位识别，最后一份无引用资料可从磁盘删除。Note、书页和整本 Book 支持离线导出到 Exports 并携带附件。EPUB 改用章节文字锚点绘制批注，PDF 和 EPUB 共用应用内编辑和删除确认框。Book 首页保留书名和层级。已在 MatePad Edge 选择桌面工作目录、重启验证授权和外部样本识别，导出实际 Note 和带图的 Book。两种格式的测试批注在真机确认删除、重启重开后计数均为零。详细安装包及验证记录见[鸿蒙验证说明](harmony-validation.md)。Windows 版本为 2.5.5。
+
+
 用户授权为华为 MatePad Edge 14.2 制作独立真机验证版，保留 Notes/Books、Library/附件、PDF/EPUB、同步和翻译，去掉其他 AI 功能及 Build/Publish。当前 Windows 源码及实际安装为 2.5.5（下文“日常安装仍为 2.5.4”是旧快照）。用户已完成 USB 调试授权并连接真机；实测型号 QXS-W00，系统接口报告 OpenHarmony-7.0.0.111 / API 26，不推断设置页面的营销版本名称。
 
 已添加 `harmony/` ArkTS/ArkWeb 工程、`src/tablet/` 独立前端、IndexedDB 原子元数据存储/附件指纹、翻译专用原生接口、Windows 现有同步协议的平板 guest，以及 `scripts/harmony-sync-bridge.cjs` 验证桥接。桥接以证书验证 TLS + 独立令牌接入，再转接现有 PSK TLS；不改变 Windows 同步或日常数据。前端构建、TypeScript 检查、2 项真实协议/数据检查、4 项 Windows Edge 隔离场景与 326 项离线 RAG 通过。翻译是模拟接口，真实调用 0。

@@ -17,7 +17,7 @@ export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 Use **Devices** on the computer to create a private invitation. Pair the second Windows device, keep both apps open on a reachable local network, and choose **Sync now** on either device. Personal Notes, Books, Library files, attachments and reading annotations are exchanged. Conflicting Note edits retain a copy. Other conflicting records are reported for review. Chats and service credentials stay on each device.
 
-A separate HarmonyOS validation project is under development for MatePad Edge, retaining writing, reading, sync and translation. Native SDK compilation, device signing, USB installation and basic startup have passed. The tablet Books sidebar now groups pages beneath their Book; editing a home-page title also updates the Book name, while ordinary page titles remain independent. Tablet PDF reading uses the ArkWeb-compatible PDF.js build. Library separates Imports and assets, follows edited reference labels when naming attachments, and provides file deletion with reference checks. Full device acceptance is still pending; no installable HarmonyOS package is included in this Windows build.
+A separate HarmonyOS validation project is under development for MatePad Edge, retaining writing, reading, sync and translation. Native SDK compilation, device signing, USB installation and basic startup have passed. The tablet Books sidebar now groups pages beneath their Book; editing a home-page title also updates the Book name, while ordinary page titles remain independent. Tablet PDF reading uses the ArkWeb-compatible PDF.js build. Library separates Imports and assets, follows edited reference labels when naming attachments, and provides file deletion with reference checks. On HarmonyOS, choose a LanCarbon folder in Files. Save PDFs and EPUBs directly into Library/Imports, keep writing attachments in Library/assets, and export a Note, page or whole Book with its linked files into Exports, even offline. PDF and EPUB annotations support editing, location jumps and confirmed deletion. Full device acceptance is still pending; no installable HarmonyOS package is included in this Windows build.
 
 ---
 
@@ -25,7 +25,7 @@ A separate HarmonyOS validation project is under development for MatePad Edge, r
 
 在电脑侧栏点击 **Devices** 创建配对邀请，在另一台 Windows 设备中输入。两端打开软件并连通后，任意一端点击 **Sync now** 即可双向同步个人笔记、书籍、资料库文件、附件与阅读批注。双方改动同一篇笔记时保留冲突副本；其他同一条记录的冲突会提示处理。聊天与服务账号凭据保存在各自设备。
 
-面向 MatePad Edge 的独立鸿蒙验证工程正在开发，保留写作、阅读、同步和翻译。已通过鸿蒙 SDK 编译、设备签名、USB 安装和基础启动检查，平板 Books 侧栏按书名分组显示首页与页面，修改首页标题同时更新书名，普通页面独立改名。平板 PDF 阅读改用 PDF.js 兼容构建；Library 分为 Imports 和 assets，附件显示名随引用文字修改，文件可在引用检查后删除。完整真机验收仍在进行；此 Windows 版本不包含可安装的鸿蒙程序。`;
+面向 MatePad Edge 的独立鸿蒙验证工程正在开发，保留写作、阅读、同步和翻译。已通过鸿蒙 SDK 编译、设备签名、USB 安装和基础启动检查，平板 Books 侧栏按书名分组显示首页与页面，修改首页标题同时更新书名，普通页面独立改名。平板 PDF 阅读改用 PDF.js 兼容构建；Library 分为 Imports 和 assets，附件显示名随引用文字修改，文件可在引用检查后删除。鸿蒙端可授权文件管理中的 LanCarbon 目录。PDF 和 EPUB 可直接保存到 Library/Imports，写作附件存于 Library/assets，Note、单页或整本 Book 可离线导出到 Exports 并随附引用文件。PDF、EPUB 批注支持编辑、定位和确认删除，Book 首页移除了改名提示。完整真机验收仍在进行；此 Windows 版本不包含可安装的鸿蒙程序。`;
 
 export function makeId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

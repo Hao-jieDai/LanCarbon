@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css";
+import { annotationGeometry, captureAnnotation } from "../annotation-geometry";
 import { TabletEpub } from "./epub";
 import type { AnnotationAnchor, ReadingAnnotation } from "../shared/annotations";
 import { annotationColors } from "../shared/annotations";
 GlobalWorkerOptions.workerSrc = workerUrl;
 export interface ReaderSelection { text: string; anchor: AnnotationAnchor }
-export function TabletReader({ bytes, format, annotations, onSelection, jump }: { bytes: Uint8Array; format: "pdf" | "epub"; annotations: ReadingAnnotation[]; onSelection(selection: ReaderSelection): void; jump?: ReadingAnnotation }) {
+export function TabletReader({ bytes, format, annotations, onSelection, onPageChange, jump }: { bytes: Uint8Array; format: "pdf" | "epub"; annotations: ReadingAnnotation[]; onSelection(selection: ReaderSelection): void; onPageChange(): void; jump?: ReadingAnnotation }) {
   const host = useRef<HTMLDivElement>(null), page = useRef<HTMLDivElement>(null), html = useRef<HTMLDivElement>(null);
-  const [pdf, setPdf] = useState<PDFDocumentProxy>(), [epub, setEpub] = useState<TabletEpub>(), [index, setIndex] = useState(0), [count, setCount] = useState(0), [error, setError] = useState(""), [htmlText, setHtmlText] = useState(""), [width, setWidth] = useState(800), [ready, setReady] = useState(false);
+  const [pdf, setPdf] = useState<PDFDocumentProxy>(), [epub, setEpub] = useState<TabletEpub>(), [index, setIndex] = useState(0), [count, setCount] = useState(0), [error, setError] = useState(""), [chapterPath, setChapterPath] = useState(""), [width, setWidth] = useState(800), [ready, setReady] = useState(false);
   useEffect(() => { const observer = new ResizeObserver(([e]) => setWidth(Math.max(200, e.contentRect.width - 40))); observer.observe(host.current!); return () => observer.disconnect(); }, []);
   useEffect(() => {
     let live = true, task: ReturnType<typeof getDocument> | undefined, book: TabletEpub | undefined;
@@ -37,28 +38,90 @@ export function TabletReader({ bytes, format, annotations, onSelection, jump }: 
     })().catch(e => { if (live) setError(String(e)); });
     return () => { live = false; render?.cancel(); text?.cancel(); };
   }, [pdf, index, width]);
-  useEffect(() => { if (!epub) return; let live = true; setReady(false); void epub.chapter(index).then(value => { if (live) { setHtmlText(value); setReady(true); } }).catch(e => { if (live) setError(String(e)); }); return () => { live = false; }; }, [epub, index]);
-  // Draw PDF marks outside the selectable text layer; positions are normalized to the page.
+  const lastSelection = useRef(""), lastJump = useRef<ReadingAnnotation>(undefined);
+  const reset = useRef(onPageChange); reset.current = onPageChange;
+  useEffect(() => { lastSelection.current = ""; reset.current(); }, [bytes, index]);
   useEffect(() => {
-    const container = page.current; if (!container || !ready || !pdf) return;
-    container.querySelectorAll(".tablet-mark").forEach(n => n.remove());
-    for (const a of annotations) if (a.anchor.kind === "pdf") for (const rect of a.anchor.rects.filter(r => r.page === index + 1)) {
-      const mark = document.createElement("span"); mark.className = "tablet-mark"; mark.title = a.comment || a.quote;
-      Object.assign(mark.style, { left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: rect.width * 100 + "%", height: rect.height * 100 + "%", background: a.kind === "underline" ? "transparent" : annotationColors[a.color], borderBottom: a.kind === "underline" ? "2px solid " + annotationColors[a.color] : "none" }); container.append(mark);
+    if (!epub) return;
+    let live = true;
+    setReady(false); setChapterPath("");
+    void epub.chapter(index).then(value => {
+      if (live && html.current) {
+        html.current.innerHTML = value;
+        setChapterPath(epub.chapters[index].file); setReady(true);
+      }
+    }).catch(e => { if (live) setError(String(e)); });
+    return () => { live = false; };
+  }, [epub, index]);
+  useEffect(() => {
+    const container = pdf ? page.current : html.current;
+    if (!container || !host.current || !ready) return;
+    const chapter = epub?.chapters[index];
+    if (epub && chapter?.file !== chapterPath) return;
+    const draw = () => {
+      container.querySelectorAll(".tablet-mark").forEach(node => node.remove());
+      for (const a of annotations) {
+        const rects = a.anchor.kind === "pdf" && pdf
+          ? a.anchor.rects.filter(r => r.page === index + 1).map(r => ({ x: r.x * container.clientWidth, y: r.y * container.clientHeight, width: r.width * container.clientWidth, height: r.height * container.clientHeight }))
+          : chapter && a.anchor.kind === "epub" ? annotationGeometry(host.current!, a, { path: chapter.file, title: chapter.title, index }) : [];
+        for (const rect of rects) {
+          const mark = document.createElement("span");
+          mark.className = "tablet-mark"; mark.dataset.annotation = a.id; mark.setAttribute("aria-hidden", "true");
+          Object.assign(mark.style, { left: rect.x + "px", top: rect.y + "px", width: rect.width + "px", height: rect.height + "px",
+            background: a.kind === "underline" ? "transparent" : annotationColors[a.color],
+            borderBottom: a.kind === "underline" ? "2px solid " + annotationColors[a.color] : "" });
+          container.append(mark);
+        }
+      }
+    };
+    draw();
+    if (jump && jump !== lastJump.current) {
+      const target = Array.from(container.querySelectorAll<HTMLElement>(".tablet-mark")).find(el => el.dataset.annotation === jump.id);
+      if (target) { target.scrollIntoView({ block: "center" }); lastJump.current = jump; }
     }
-  }, [annotations, ready, index, pdf]);
+    const observer = new ResizeObserver(draw); observer.observe(container); container.addEventListener("load", draw, true);
+    return () => { observer.disconnect(); container.removeEventListener("load", draw, true); };
+  }, [annotations, ready, index, pdf, epub, chapterPath, jump]);
+  const emit = (value: ReaderSelection) => {
+    const key = JSON.stringify(value.anchor);
+    if (key !== lastSelection.current) { lastSelection.current = key; onSelection(value); }
+  };
   const select = () => {
     const selection = window.getSelection(); if (!ready || !selection?.rangeCount || selection.isCollapsed) return;
     const range = selection.getRangeAt(0), text = selection.toString(); if (!text.trim() || text.length > 20000) return;
     if (pdf && page.current?.contains(range.commonAncestorContainer)) {
       const bounds = page.current.getBoundingClientRect();
       const rects = [...range.getClientRects()].filter(r => r.width > 0 && r.height > 0).map(r => ({ page: index + 1, x: Math.max(0, (r.left - bounds.left) / bounds.width), y: Math.max(0, (r.top - bounds.top) / bounds.height), width: Math.min(r.width / bounds.width, 1), height: Math.min(r.height / bounds.height, 1) })).filter(r => r.x + r.width <= 1.001 && r.y + r.height <= 1.001);
-      if (rects.length) onSelection({ text, anchor: { kind: "pdf", rects } });
+      if (rects.length) emit({ text, anchor: { kind: "pdf", rects } });
     } else if (epub && html.current?.contains(range.commonAncestorContainer)) {
-      const before = document.createRange(); before.selectNodeContents(html.current); before.setEnd(range.startContainer, range.startOffset);
-      const start = before.toString().length, full = html.current.textContent ?? "";
-      onSelection({ text, anchor: { kind: "epub", chapter: epub.chapters[index].file, chapterIndex: index, chapterTitle: epub.chapters[index].title, start, end: start + text.length, prefix: full.slice(Math.max(0, start - 60), start), suffix: full.slice(start + text.length, start + text.length + 60) } });
+      const chapter = epub.chapters[index];
+      const captured = captureAnnotation(host.current!, { path: chapter.file, index, title: chapter.title });
+      if (captured) emit({ text: captured.quote, anchor: captured.anchor });
     }
   };
-  return <div className="tablet-reader" ref={host}><div className="reader-nav"><button disabled={index <= 0} onClick={() => setIndex(n => n - 1)}>上一页</button><span>{index + 1} / {count || "…"}</span><button disabled={index + 1 >= count} onClick={() => setIndex(n => n + 1)}>下一页</button>{epub && <span>{epub.chapters[index]?.title}</span>}</div>{error && <p role="alert">{error}</p>}<div className="reader-scroll" onMouseUp={select} onTouchEnd={select} onKeyUp={select}>{format === "pdf" ? <div className="tablet-pdf-page" ref={page}/> : <article className="tablet-epub" ref={html} dangerouslySetInnerHTML={{ __html: htmlText }}/>}</div></div>;
+  const handleSelect = useRef(select); handleSelect.current = select;
+  useEffect(() => {
+    let timeout: ReturnType<typeof setTimeout>;
+    let touch = false;
+    const touchStarted = () => { touch = true; };
+    const pointerStarted = (event: PointerEvent) => { touch = event.pointerType === "touch"; };
+    const afterTouch = () => {
+      if (!touch) return;
+      clearTimeout(timeout); timeout = setTimeout(() => handleSelect.current(), 160);
+    };
+    const root = host.current!;
+    root.addEventListener("pointerdown", pointerStarted);
+    root.addEventListener("touchstart", touchStarted);
+    root.addEventListener("touchend", afterTouch);
+    // ArkWeb can change the selection from its native handles after touchend, or cancel the gesture entirely.
+    document.addEventListener("selectionchange", afterTouch);
+    return () => {
+      clearTimeout(timeout);
+      root.removeEventListener("pointerdown", pointerStarted);
+      root.removeEventListener("touchstart", touchStarted);
+      root.removeEventListener("touchend", afterTouch);
+      document.removeEventListener("selectionchange", afterTouch);
+    };
+  }, []);
+  return <div className="tablet-reader" ref={host}><div className="reader-nav"><button disabled={index <= 0} onClick={() => setIndex(n => n - 1)}>上一页</button><span>{index + 1} / {count || "…"}</span><button disabled={index + 1 >= count} onClick={() => setIndex(n => n + 1)}>下一页</button>{epub && <span>{epub.chapters[index]?.title}</span>}</div>{error && <p role="alert">{error}</p>}<div className="reader-scroll" onMouseUp={select} onTouchEnd={select} onKeyUp={select}>{format === "pdf" ? <div className="tablet-pdf-page" ref={page}/> : <article className="tablet-epub epub-prose" ref={html}/>}</div></div>;
 }

@@ -1,5 +1,7 @@
 import { webview } from '@kit.ArkWeb';
 import { socket, http } from '@kit.NetworkKit';
+import { WorkspaceFiles } from './WorkspaceFiles';
+import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 
 class Pairing {
@@ -45,13 +47,18 @@ export class NativeBridge {
   private channel?: socket.TLSSocket;
   private decoder: util.TextDecoder = util.TextDecoder.create('utf-8');
   private controller: webview.WebviewController;
-  constructor(controller: webview.WebviewController) { this.controller = controller; }
+  private files: WorkspaceFiles;
+  constructor(controller: webview.WebviewController, context: () => common.UIAbilityContext) {
+    this.controller = controller; this.files = new WorkspaceFiles(context);
+  }
+  hasWorkspace(): boolean { return true; }
   invoke(id: number, method: string, payload: string): void {
     if (!Number.isSafeInteger(id)) return;
     if (payload.length > 2 * 1024 * 1024) { this.reply(new Reply(id, false, '', 'Validation bridge metadata exceeds 2 MB. Use a smaller test workspace.')); return; }
     this.execute(method, payload).then((value: string) => {
       this.reply(new Reply(id, true, value, ''));
-    }).catch(() => {
+    }).catch((error: Error) => {
+      if (method.startsWith('ws.')) { this.reply(new Reply(id, false, '', '文件操作失败 · ' + (error.message || String(error)))); return; }
       // Never send request headers, credentials or server response bodies to logs.
       this.reply(new Reply(id, false, '', 'Operation failed. Check the address, network, certificate and translation settings.'));
     });
@@ -60,6 +67,7 @@ export class NativeBridge {
   private event(kind: string, text: string): void { this.controller.runJavaScript('window.lanCarbonNetwork?.(' + JSON.stringify(new NetworkEvent(kind, text)) + ')').catch(() => {}); }
   close(): void { const old = this.channel; this.channel = undefined; if (old) old.close().catch(() => {}); }
   private async execute(method: string, payload: string): Promise<string> {
+    if (method.startsWith('ws.')) return this.files.execute(method, payload);
     if (method === 'disconnect') { this.close(); return ''; }
     if (method === 'send') {
       const text = JSON.parse(payload) as string;

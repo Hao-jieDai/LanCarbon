@@ -6,7 +6,7 @@ import { NativeBridge } from '../platform/NativeBridge';
 @Component
 struct Index {
   private controller: webview.WebviewController = new webview.WebviewController();
-  private bridge: NativeBridge = new NativeBridge(this.controller);
+  private bridge: NativeBridge = new NativeBridge(this.controller, () => getContext(this) as common.UIAbilityContext);
   aboutToDisappear(): void { this.bridge.close(); }
   private localResource(url: string): WebResourceResponse {
     const response = new WebResourceResponse();
@@ -44,7 +44,7 @@ struct Index {
         .domStorageAccess(true)
         .databaseAccess(true)
         .fileAccess(true)
-        .javaScriptProxy({ object: this.bridge, name: 'LanCarbonNative', methodList: ['invoke'], controller: this.controller })
+        .javaScriptProxy({ object: this.bridge, name: 'LanCarbonNative', methodList: ['invoke', 'hasWorkspace'], controller: this.controller })
         .onInterceptRequest((event) => this.localResource(event ? event.request.getRequestUrl() : ''))
         .onOverrideUrlLoading((request: WebResourceRequest) => !request.getRequestUrl().startsWith('https://lancarbon.invalid/'))
         .onShowFileSelector((event) => {
