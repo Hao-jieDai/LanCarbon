@@ -1,8 +1,14 @@
 # MatePad Edge 鸿蒙验证工程与真机验收
 
-更新：2026-11-08。目标设备：华为 MatePad Edge 14.2，键盘操作。USB 调试已授权，HDC 已识别设备。实测型号 QXS-W00、设备系统接口报告 OpenHarmony-7.0.0.111 / API 26；该接口字符串不等同于设置页面的 HarmonyOS 营销版本名称。
+更新：2026-11-10。目标设备：华为 MatePad Edge 14.2，键盘操作。USB 调试已授权，HDC 已识别设备。实测型号 QXS-W00、设备系统接口报告 OpenHarmony-7.0.0.111 / API 26；该接口字符串不等同于设置页面的 HarmonyOS 营销版本名称。
 
-## 当前交付状态
+## PPTX 及写作界面
+
+Windows 2.5.7 和鸿蒙 0.1.17（versionCode 18）在 Library 中直接阅读本地 PPTX，可从系统文件管理器保存到 Imports 及子目录。两端更新后可同步原文件。课件显示静态幻灯片，可通过 Previous、Next 或方向键翻页。从 Library 的 Source materials 打开 PPTX 附件也使用内置阅读器。平板 Note 和 Book 的标题、编辑、预览统一使用随包宋体。
+
+2026-11-10 验证：已在 MatePad Edge QXS-W00 覆盖安装，设备报告 0.1.17 / versionCode 18。直接放入平板授权的 Imports 子目录 → Refresh → 打开双页 PPTX → Next，真机截图核对两页背景色和嵌入图片；验收文件和临时空文件夹已清理。签名包的 371 个 Web 资源与本次构建逐字节一致，含 100 份 Noto Serif SC 字体分片。本机 Windows 安装位于 D:/LanCarbon/Application，版本 2.5.7，app.asar 与打包目录摘要相同。已安装的桌面程序和独立平板浏览器检查均验证两页画面；隔离 TLS 协议检查验证原件字节、文件夹变更，未触发日常资料库同步。
+
+## 上一版交付记录
 
 **Windows 2.5.6 与鸿蒙验证版 0.1.16（versionCode 17）支持在电脑热点上直接配对、双向同步及重启后自动重连。** MatePad Edge 与 Windows 打包程序已使用隔离工作区完成真机验收。平板继续使用上次授权的公开工作目录，既有桌面 Windows 配对独立保存。
 

@@ -1,3 +1,4 @@
+import { checkPresentationSync } from "../src/shared/library";
 import tls from "node:tls";
 import net from "node:net";
 import os from "node:os";
@@ -261,7 +262,7 @@ export class DeviceSyncPeer {
   close() { this.pair = undefined; clearTimeout(this.retry); this.connecting?.destroy(); this.connecting = undefined; this.peer?.close(); this.peer = undefined; this.server?.close(); this.server = undefined; this.epoch++; }
   async forget() { if (this.active || this.preparing || this.session)
     throw Error("Sync is in progress."); this.close(); await fs.rm(path.join(this.config, "device-pair.bin"), { force: true }); this.last = ""; }
-  private async begin() {
+  private async begin(peerSupportsPptx: boolean) {
     if (this.preparing || this.session)
       throw Error("A sync is already in progress.");
     this.release = this.hooks.acquire?.();
@@ -272,6 +273,7 @@ export class DeviceSyncPeer {
       await this.hooks.settle();
       const { roots, store } = this.hooks.location();
       const before = await withAssetCatalog(roots.data, () => snapshot(roots, store));
+      checkPresentationSync(before.data.documents, peerSupportsPptx);
       const blobs = await inventory(roots, before.data);
       if (epoch !== this.epoch || !this.peer)
         throw Error("Device disconnected.");
@@ -281,7 +283,7 @@ export class DeviceSyncPeer {
       const directory = await fs.mkdtemp(path.join(root, "incoming-"));
       await fs.writeFile(path.join(directory, "owner.pid"), String(process.pid), { flag: "wx" });
       this.session = { roots, store, before, blobs, directory };
-      return { data: before.data, workspace };
+      return { data: before.data, workspace, pptx: true };
     }
     catch (e) {
       this.release?.(); this.release = undefined;
@@ -379,7 +381,7 @@ export class DeviceSyncPeer {
     if (this.pair?.role !== "guest")
       throw Error("Unsupported sync request.");
     if (action === "begin")
-      return this.begin();
+      return this.begin(value?.pptx === true);
     if (action === "stage")
       return this.stage(value);
     if (action === "commit")
@@ -404,8 +406,9 @@ export class DeviceSyncPeer {
     this.active = true;
     this.last = "Syncing…";
     try {
-      await this.begin();
-      const remote = await peer.request("begin");
+      await this.begin(true);
+      const remote = await peer.request("begin", { pptx: true });
+      checkPresentationSync(this.session!.before.data.documents, remote.pptx === true);
       const s = this.session!, root = await managedDirectory(s.roots.data, "DeviceSync");
       const key = "base-" + hashText(this.pair!.secret + remote.workspace) + ".json";
       let base: Record<string, string> = {};

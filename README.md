@@ -17,7 +17,11 @@
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
 
-### What's new in 2.5.6
+### What's new in 2.5.7
+
+Read PPTX course slides offline in a Library tab on Windows or HarmonyOS. Both updated devices sync the original file and folder. The desktop footer groups Sync and device pairing alongside Environment Setup and Data Location.
+
+### Earlier updates in 2.5.6
 
 Pair a HarmonyOS tablet in **Devices → HarmonyOS tablet**. Select the computer’s hotspot address and import the private JSON invitation once on the tablet. Click **Sync now** on either device to exchange Notes, Books, Library files, attachments and annotations. Both apps remember the pairing after restarting. When a Windows peer is also online, select **Sync tablet** for the MatePad.
 
@@ -76,7 +80,11 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
 
-### 2.5.6 的主要更新
+### 2.5.7 的主要更新
+
+Windows 和鸿蒙可在 Library 标签页离线翻阅 PPTX。两端更新后可同步课件原件与文件夹。电脑侧栏底部将同步和设备配对合并，与环境配置、数据位置排在同一行。
+
+### 2.5.6 的更新
 
 在电脑 **Devices → HarmonyOS tablet** 选择电脑热点地址，保存私有 JSON 邀请，在平板导入一次。任意一端点 **Sync now** 即可双向交换 Notes、Books、Library、附件与批注。两端重启后自动重连。若同时连着另一台 Windows 设备，可选择 **Sync tablet** 同步到平板。
 

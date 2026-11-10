@@ -47,7 +47,7 @@ test("PDF canvas, mouse selection and search agree at multiple zoom levels; cros
         (globalThis as any).translationSources.push(source);
         return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: "译文：" + source } }], usage: { prompt_tokens: 10, completion_tokens: 5 } })}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } }); };
     }, file);
-    await page.getByRole("button", { name: "Library", exact: true }).click(); await page.getByRole("button", { name: "Import PDF / EPUB", exact: true }).click(); await page.getByRole("button", { name: "Selections.pdf", exact: true }).dblclick();
+    await page.getByRole("button", { name: "Library", exact: true }).click(); await page.getByRole("button", { name: "Import documents", exact: true }).click(); await page.getByRole("button", { name: "Selections.pdf", exact: true }).dblclick();
     const first = page.locator('.page[data-page-number="1"]'); await expect(first.locator('.textLayer')).toContainText("Previous sentence.");
     // Courier has fixed 600/1000-em advances: coordinates come from the PDF,
     // not from the DOM text layer we are testing.

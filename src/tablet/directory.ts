@@ -1,3 +1,4 @@
+import { documentMime, isDocumentFormat } from "../shared/library";
 import { fileRefs, fromBase64, sha256, toBase64, validateData, type TabletData } from "./model";
 import { nativeCall } from "./native";
 import { type TabletStorage } from "./storage";
@@ -235,7 +236,8 @@ export class DirectoryStorage implements TabletStorage {
       if (!isManaged(item.path) || !/^[a-f0-9]{64}$/.test(item.digest)) throw Error("Invalid document scan result.");
       const parent = item.path.slice(0, item.path.lastIndexOf("/")), folderId = folderIds.get(parent) ?? null;
       const old = docsByHash.get(item.digest);
-      const title = item.path.split("/").pop()!, format = title.toLowerCase().endsWith(".epub") ? "epub" : "pdf";
+      const title = item.path.split("/").pop()!, format = title.split(".").pop()?.toLowerCase();
+      if (!format || !isDocumentFormat(format)) continue;
       if (old) {
         if (files[item.digest] !== item.path && byPath.get(files[item.digest]) !== item.digest) {
           files[item.digest] = item.path;
@@ -262,8 +264,8 @@ export class DirectoryStorage implements TabletStorage {
       const relativePath = folderLocation(data.folders, folderId) + "/" + filename;
       const versions = replacement?.versions?.filter(v => v.sha256 !== replacement.sha256);
       versions?.push({ version, file: relativePath, sha256: item.digest, size: item.size,
-        mime: format === "pdf" ? "application/pdf" : "application/epub+zip", createdAt: now });
-      const doc = { ...replacement, id, format: format as "pdf" | "epub", sha256: item.digest,
+        mime: documentMime[format], createdAt: now });
+      const doc = { ...replacement, id, format, sha256: item.digest,
         title, relativePath, folderId, source: "import" as const, size: item.size, versions,
         createdAt: replacement?.createdAt ?? now, updatedAt: now, version };
       if (replacement) data.documents = data.documents.filter(d => d.id !== replacement.id);

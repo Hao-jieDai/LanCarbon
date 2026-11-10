@@ -133,7 +133,7 @@ describe("App", () => {
     expect(within(document.querySelector(".sidebar")!).getByRole("button", { name: /旅行/ })).toBeInTheDocument(); expect(within(document.querySelector(".sidebar")!).queryByRole("button", { name: /第一篇/ })).not.toBeInTheDocument();
   });
 
-  it("支持置顶、删除和清空普通笔记", async () => {
+  it("支持置顶和逐条删除，不展示批量清空入口", async () => {
     const user = userEvent.setup(); render(<App />); await screen.findByDisplayValue("第一篇");
     await user.click(screen.getByRole("button", { name: "Pin note" }));
     await waitFor(() => expect(api.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({ notes: expect.arrayContaining([expect.objectContaining({ id: "one", pinned: true })]) })));
@@ -141,10 +141,7 @@ describe("App", () => {
     expect(window.confirm).not.toHaveBeenCalled();
     await user.clear(screen.getByLabelText("Note title")); await user.type(screen.getByLabelText("Note title"), "Editable after delete");
     expect(screen.getByLabelText("Note title")).toHaveValue("Editable after delete");
-    await user.click(screen.getAllByRole("button", { name: /New Note/ })[0]); await user.click(screen.getByRole("button", { name: "Clear Notes" }));
-    await waitFor(() => expect(api.saveWorkspace).toHaveBeenLastCalledWith(expect.objectContaining({ notes: [] })));
-    await user.click(screen.getAllByRole("button", { name: /New Note/ })[0]); await user.type(screen.getByLabelText("Note title"), " after clear");
-    expect(screen.getByLabelText("Note title")).toHaveValue("Untitled Note after clear");
+    expect(screen.queryByRole("button", { name: "Clear Notes" })).not.toBeInTheDocument();
   });
 
   it("删除 Book 时永久删除所有页面并可立即继续编辑", async () => {

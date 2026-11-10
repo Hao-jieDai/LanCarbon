@@ -7,7 +7,7 @@ export interface LibraryLocation { collection: LibraryCollection; folderId: stri
 interface Filters { query: string; format: string; sort: string }
 export const defaultFilters: Filters = { query: "", format: "all", sort: "created" };
 const collections = { all: "All files", imports: "Imports", materials: "Source materials" };
-const formats: Record<LibraryFormat, string> = { pdf: "PDF", epub: "EPUB", image: "Image", attachment: "Attachment" };
+const formats: Record<LibraryFormat, string> = { pdf: "PDF", epub: "EPUB", pptx: "PPTX", image: "Image", attachment: "Attachment" };
 
 export function LibrarySidebar({ folders, location, onBrowse }: {
   folders: LibraryFolder[]; location: LibraryLocation; onBrowse(next: LibraryLocation): void;
@@ -57,7 +57,7 @@ export function TabletLibrary({ data, location, filters, scroll, onFilter, onImp
   const path = collection === "imports" ? folderLocation(data.folders, folderId) : collection === "materials" ? "assets" : "";
   return <section className="tablet-library-workspace" aria-label="Library workspace">
     <div className="shelf-toolbar"><span>{path ? "Library / " + path : "Library"}</span>
-      <div><button onClick={onCreate}>New folder</button><button className="shelf-import" onClick={onImport}>Import PDF / EPUB</button></div>
+      <div><button onClick={onCreate}>New folder</button><button className="shelf-import" onClick={onImport}>Import documents</button></div>
     </div>
     <div className="shelf-content">
       <header className="shelf-heading"><h1>{title}</h1><span>{visible.length === scope.length ? scope.length : visible.length + " / " + scope.length} {scope.length === 1 ? "file" : "files"}</span>

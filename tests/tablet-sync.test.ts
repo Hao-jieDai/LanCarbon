@@ -142,6 +142,18 @@ it("syncs a tablet guest through verified TLS to the real Windows protocol, pres
   expect((await store.loadWorkspace()).workspace.books.some(b => b.id === tree.id)).toBe(false);
   expect(tablet.data.books.some(b => b.id === tree.id)).toBe(false);
   expect((await assets.read(second.id)).bytes.length).toBe(800000);
+
+  const deck = await fs.readFile("tests/fixtures/course-slides.pptx");
+  const incoming = path.join(root, "Seminar.pptx");
+  await fs.writeFile(incoming, deck);
+  const slides = (await library.importFiles([incoming])).items[0].entry;
+  await peer.sync();
+  expect(tablet.data.documents.find(d => d.id === slides.id)?.format).toBe("pptx");
+  expect(Buffer.from(tablet.blobs.get(slides.sha256!)!)).toEqual(deck);
+  tablet.data = moveDocument(tablet.data, slides.id, desktopFolder.id);
+  await peer.sync();
+  expect((await library.read(slides.id)).entry.folderId).toBe(desktopFolder.id);
+  expect((await library.read(slides.id)).bytes).toEqual(deck);
 }, 30000);
 
 it("rejects traversal, mismatched identities and missing Book pages before persisting", () => {

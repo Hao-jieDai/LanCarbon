@@ -28,8 +28,8 @@ test("Library imports originals, reuses attachments, handles drops and preserves
     await page.getByRole("button", { name: "Library", exact: true }).click();
     const collections = page.getByRole("navigation", { name: "Library collections" });
     await collections.getByRole("button", { name: "Imports", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Library files" })).toContainText("Import PDF or EPUB");
-    await choose([pdf, epub, fake]); await page.getByRole("button", { name: "Import PDF / EPUB", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Library files" })).toContainText("Import PDF, EPUB or PPTX");
+    await choose([pdf, epub, fake]); await page.getByRole("button", { name: "Import documents", exact: true }).click();
     await expect(page.getByText("2 imported.", { exact: true })).toBeVisible(); await expect(page.getByRole("alert")).toContainText("Fake.pdf"); await expect(page.locator(".library-resource")).toHaveCount(2);
     await page.getByRole("combobox", { name: "Library file type", exact: true }).click(); await page.getByRole("option", { name: "EPUB", exact: true }).click(); await expect(page.locator(".library-resource")).toHaveCount(1);
     await page.getByRole("combobox", { name: "Library file type", exact: true }).click(); await page.getByRole("option", { name: "All types", exact: true }).click();
@@ -45,8 +45,8 @@ test("Library imports originals, reuses attachments, handles drops and preserves
     await page.getByRole("button", { name: "Save a copy", exact: true }).click(); await expect(page.locator(".foundation-error")).toContainText("outside the managed Library"); expect(await fs.readFile(managed)).toEqual(pdfFixture());
     const savedCopy = path.join(root, "Saved.pdf"); await app.evaluate(({ dialog }, destination) => { dialog.showSaveDialog = (async () => ({ canceled: false, filePath: destination })) as typeof dialog.showSaveDialog; }, savedCopy);
     await page.getByRole("button", { name: "Save a copy", exact: true }).click(); await expect.poll(() => fs.readFile(savedCopy).then(bytes => bytes.equals(pdfFixture())).catch(() => false)).toBe(true);
-    await choose([duplicate]); await page.getByRole("button", { name: "Import PDF / EPUB", exact: true }).click(); await expect(page.getByText("1 already in Library.", { exact: true })).toBeVisible(); expect((await fs.readdir(path.join(root, "Library/Imports"))).length).toBe(2);
-    await choose([attached]); await page.getByRole("button", { name: "Import PDF / EPUB", exact: true }).click(); await expect(collections.getByRole("button", { name: "Source materials", exact: true })).toHaveAttribute("aria-current", "page"); await expect(page.getByRole("heading", { name: "Existing.pdf", exact: true })).toBeVisible();
+    await choose([duplicate]); await page.getByRole("button", { name: "Import documents", exact: true }).click(); await expect(page.getByText("1 already in Library.", { exact: true })).toBeVisible(); expect((await fs.readdir(path.join(root, "Library/Imports"))).length).toBe(2);
+    await choose([attached]); await page.getByRole("button", { name: "Import documents", exact: true }).click(); await expect(collections.getByRole("button", { name: "Source materials", exact: true })).toHaveAttribute("aria-current", "page"); await expect(page.getByRole("heading", { name: "Existing.pdf", exact: true })).toBeVisible();
     await page.getByRole("region", { name: "Selected resource" }).getByRole("button", { name: /Notes \/ Writing remains available/ }).click(); await expect(page.getByLabel("Note title")).toHaveValue(note.title);
     await page.getByRole("button", { name: "Library", exact: true }).click();
     await page.evaluate(() => { const input = document.createElement("input"); input.type = "file"; input.id = "drop-fixture"; document.body.append(input); });

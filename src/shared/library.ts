@@ -2,7 +2,21 @@ import type { Asset } from "./assets";
 import type { LibraryDocument } from "./research";
 
 export type LibraryCollection = "all" | "imports" | "materials";
-export type LibraryFormat = "pdf" | "epub" | "image" | "attachment";
+export const documentMime = {
+  pdf: "application/pdf",
+  epub: "application/epub+zip",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+} as const;
+export type DocumentFormat = keyof typeof documentMime;
+export function isDocumentFormat(value: string): value is DocumentFormat {
+  return Object.prototype.hasOwnProperty.call(documentMime, value);
+}
+export function checkPresentationSync(documents: { format: string }[], peerSupportsPptx: boolean) {
+  if (!peerSupportsPptx && documents.some(doc => doc.format === "pptx")) {
+    throw Error("Update LanCarbon on both devices before syncing PPTX presentations.");
+  }
+}
+export type LibraryFormat = DocumentFormat | "image" | "attachment";
 export interface ResourceVersion { version: number; file: string; sha256: string; size: number; mime: string; createdAt: string }
 export interface LibraryFolder { id: string; parentId: string | null; name: string; diskId?: string; missing?: boolean }
 export interface LibraryEntry extends Asset {
@@ -16,7 +30,7 @@ export interface LibraryEntry extends Asset {
 }
 export interface LibraryImportRecord extends LibraryDocument {
   diskId?: string;
-  format: "pdf" | "epub";
+  format: DocumentFormat;
   source: "import";
   size: number;
   updatedAt?: string;
@@ -49,14 +63,15 @@ export interface LibraryDesktopApi {
   remove(ids: string[]): Promise<{ ok: true; removed: boolean; ids: string[]; workspace?: import("./types").WorkspaceFile; warning?: string } | { ok: false; error: string }>;
   versions(id: string): Promise<{ ok: true; versions: ResourceVersion[] } | { ok: false; error: string }>;
   reveal(id: string): Promise<{ ok: boolean; error?: string }>;
+  readPresentation(id: string): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; error: string }>;
   open(id: string): Promise<{ ok: boolean; error?: string }>;
   saveCopy(id: string, version?: number): Promise<{ ok: boolean; error?: string }>;
   onChanged?(callback: () => void): () => void;
 }
 export function libraryFormat(asset: Pick<Asset, "name" | "mime">): LibraryFormat {
   if (asset.mime.startsWith("image/")) return "image";
-  if (/\.pdf$/i.test(asset.name)) return "pdf";
-  if (/\.epub$/i.test(asset.name)) return "epub";
+  const ext = asset.name.split(".").pop()?.toLowerCase();
+  if (ext && isDocumentFormat(ext)) return ext;
   return "attachment";
 }
 export function materialEntry(asset: Asset): LibraryEntry { return { ...asset, source: "existing-resource", format: libraryFormat(asset), location: "Source materials", version: asset.version ?? 1 }; }

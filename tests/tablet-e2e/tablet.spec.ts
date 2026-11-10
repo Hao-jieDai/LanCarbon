@@ -429,7 +429,7 @@ test('Library collections, filters and row actions work at tablet widths', async
   await button('Library').click();
   for (const [name,buffer] of [['Study.pdf',readerPdfFixture(2)],['Notes.epub',readerEpubFixture()]] as const) {
     const chosen = page.waitForEvent('filechooser');
-    await button('Import PDF / EPUB').click();
+    await button('Import documents').click();
     await (await chosen).setFiles({name,mimeType:'application/octet-stream',buffer});
     await expect(table.getByRole('button',{name,exact:true})).toBeVisible();
   }
@@ -843,4 +843,26 @@ test('restores only tabs still present in the loaded workspace after offline cha
   await page.goto('http://127.0.0.1:5178/tablet.html');
   await expect(page.locator('.tablet-tab-open')).toHaveText(['Keep']);
   await expect(page.getByRole('table',{name:'Library files'})).toBeVisible();
+});
+
+test("writing and preview use the same bundled serif for Chinese, English and digits", async ({ page }) => {
+  await page.goto("http://127.0.0.1:5178/tablet.html");
+  await page.getByRole("button", { name: "＋ New Note", exact: true }).click();
+  await page.locator(".cm-content").fill("课堂笔记 Lecture 123");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  async function paintedFamilies(selector: string) {
+    await page.locator(selector).first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot();
+    const { root } = await cdp.send("DOM.getDocument");
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+    const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+    expect(fonts.length).toBeGreaterThan(0);
+    expect(fonts.every(font => font.isCustomFont && /Noto Serif SC/i.test(font.familyName))).toBe(true);
+  }
+  await paintedFamilies(".tablet-editor .cm-line");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await paintedFamilies(".tablet-preview p");
 });

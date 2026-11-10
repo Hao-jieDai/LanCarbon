@@ -32,7 +32,7 @@ export interface LibraryDocument {
   relativePath: string;
   sha256: string;
   title: string;
-  format: "pdf" | "epub" | "other";
+  format: "pdf" | "epub" | "pptx" | "other";
   source: "import" | "research" | "existing-resource";
   doi?: string;
   createdAt: string;

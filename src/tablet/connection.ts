@@ -66,7 +66,7 @@ export class TabletConnection {
       }).catch(() => { if (epoch === this.epoch) void this.drop("Connected, but pairing could not be saved. Unlock the tablet and try again."); });
       else this.update({ connected: true, connecting: false, error: "" });
     };
-    this.timer = setTimeout(() => { if (epoch === this.epoch) void this.drop("Connection timed out. Check the hotspot and Devices on your computer."); }, 15000);
+    this.timer = setTimeout(() => { if (epoch === this.epoch) void this.drop("Connection timed out. Check the hotspot and the device settings beside Sync on your computer."); }, 15000);
     try { await nativeCall(pair ? "connect" : "reconnect", pair); }
     catch { if (epoch === this.epoch) await this.drop("Could not reach the computer. Check the network on both devices."); }
   }

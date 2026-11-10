@@ -1,3 +1,4 @@
+import { checkPresentationSync } from "../shared/library";
 import { CHUNK, fileRefs, fromBase64, sha256, toBase64, validateData, type TabletData } from "./model";
 import type { TabletStorage } from "./storage";
 export interface SyncWire {
@@ -55,7 +56,14 @@ export class TabletSync {
     if (action === "begin") {
       if (this.session) throw Error("Sync already running");
       this.hooks.locked(true);
-      try { await this.hooks.flush(); const data = await this.store.load(); this.session = { data, refs: new Map([...fileRefs(data).values()].map(v => [v.hash, v])) }; return { data, workspace: await this.store.identity() }; }
+      try {
+        await this.hooks.flush();
+        const data = await this.store.load();
+        checkPresentationSync(data.documents, (value as { pptx?: boolean } | undefined)?.pptx === true);
+        const workspace = await this.store.identity();
+        this.session = { data, refs: new Map([...fileRefs(data).values()].map(v => [v.hash, v])) };
+        return { data, workspace, pptx: true };
+      }
       catch (e) { this.hooks.locked(false); throw e; }
     }
     if (action === "end") { if (!this.session) return; this.session = undefined; this.hooks.locked(false); await this.hooks.finished(String(value ?? "Sync finished")); return; }

@@ -33,7 +33,7 @@ export class AssetStore {
   private async manifest(): Promise<Asset[]> {
     try {
       const data = JSON.parse(await fs.readFile(path.join(this.root, "assets.json"), "utf8"));
-      if (data.version !== 1 || !Array.isArray(data.assets) || !data.assets.every((a: Asset) => ASSET_ID.test(a.id) && (a.file === undefined || ASSET_ID.test(a.file)) && typeof a.name === "string" && typeof a.mime === "string" && (!a.documentId || /^import:[a-f0-9]{64}\.(pdf|epub)$/.test(a.documentId)) && (!a.versions || Array.isArray(a.versions) && a.versions.every(version => ASSET_ID.test(version.file) && version.sha256 === version.file.split(".")[0] && Number.isSafeInteger(version.version) && version.version > 0 && Number.isSafeInteger(version.size) && version.size >= 0)))) throw Error("Invalid asset catalog");
+      if (data.version !== 1 || !Array.isArray(data.assets) || !data.assets.every((a: Asset) => ASSET_ID.test(a.id) && (a.file === undefined || ASSET_ID.test(a.file)) && typeof a.name === "string" && typeof a.mime === "string" && (!a.documentId || /^import:[a-f0-9]{64}\.(pdf|epub|pptx)$/.test(a.documentId)) && (!a.versions || Array.isArray(a.versions) && a.versions.every(version => ASSET_ID.test(version.file) && version.sha256 === version.file.split(".")[0] && Number.isSafeInteger(version.version) && version.version > 0 && Number.isSafeInteger(version.size) && version.size >= 0)))) throw Error("Invalid asset catalog");
       return data.assets;
     } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
   }

@@ -70,6 +70,7 @@ const api: NotesDesktopApi = {
     rename: (id, name) => ipcRenderer.invoke("library:rename", id, name),
     reveal: id => ipcRenderer.invoke("library:reveal", id),
     open: id => ipcRenderer.invoke("library:open", id),
+    readPresentation: id => ipcRenderer.invoke("library:read-presentation", id),
     saveCopy: (id, version) => ipcRenderer.invoke("library:save-copy", id, version),
     createFolder: (name, parentId) => ipcRenderer.invoke("library:create-folder", name, parentId),
     renameFolder: (id, name) => ipcRenderer.invoke("library:rename-folder", id, name),

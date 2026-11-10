@@ -1,8 +1,9 @@
 @import "../editor/formatting.css";
+@import "@fontsource-variable/noto-serif-sc";
 
 /* Tablet appearance follows the local Light / Dark preference. PDF paper retains its source colors. */
 :root {
-  --sans:system-ui,sans-serif; --serif:Georgia,serif; --line:var(--border); --surface:var(--quiet);
+  --sans:system-ui,sans-serif; --serif:"Noto Serif SC Variable",serif; --line:var(--border); --surface:var(--quiet);
   --surface-hover:var(--rose); --accent-soft:var(--rose); --accent-light:var(--link); --shadow:#0003;
   --input-copy:var(--ink); --footer-copy:var(--muted); --placeholder:var(--muted);
   color-scheme: light;
@@ -120,3 +121,5 @@
 .insert-form .modal-help,.insert-form .insert-error{margin:0;font-size:12px;line-height:1.5;color:var(--muted)}
 .insert-form .insert-error{color:var(--link)}
 @media(max-width:650px){.formula-template-group{grid-template-columns:minmax(0,1fr);gap:4px}}
+
+.tablet-preview, .content-toolbar input[aria-label="Note title"], .content-toolbar input[aria-label="Book title"] { font-family:var(--serif); }

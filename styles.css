@@ -1200,3 +1200,11 @@ button.usage-heat-cell:hover, button.usage-heat-cell:focus-visible { outline: 2p
 .chat-view-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
 
 .device-sync-panel {width:min(34rem,92vw);max-height:85vh;overflow:auto;padding:1.4rem;background:var(--surface);border-radius:12px}.device-sync-panel label{display:grid;gap:.3rem;margin:.75rem 0}.device-sync-panel input{width:100%;min-width:0}.device-sync-panel button{margin:.25rem}.device-sync-panel footer{text-align:right}.sync-progress{padding:1.4rem;border-radius:.6rem}.sync-progress::backdrop{background:#0006}
+
+.sidebar-utilities { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.sidebar-utilities button { display:inline-flex; align-items:center; justify-content:center; min-height:28px; padding:3px 8px; border:0; border-radius:4px; background:transparent; color:var(--muted); font:12px var(--sans); cursor:pointer; }
+.sidebar-utilities button:hover { background:var(--surface-hover); color:var(--ink); }
+.sidebar-utilities svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.sync-control { display:inline-flex; align-items:center; }
+.sync-control button + button { padding-inline:3px; }
+.sync-control svg { width:12px; }

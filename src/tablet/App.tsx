@@ -1,3 +1,6 @@
+import { lazy, Suspense } from "react";
+import { validatePresentation } from "../shared/presentationArchive";
+import { isDocumentFormat, type DocumentFormat } from "../shared/library";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createNote } from "../shared/notes";
 import { createBook, addNoteToBook, getBookForNote } from "../shared/books";
@@ -35,6 +38,8 @@ import { rememberScroll, TabletResume } from "./resume";
 
 const storage = new DirectoryStorage(new LocalTabletStorage());
 const reason = (e: unknown) => e instanceof Error ? e.message : String(e);
+const PresentationReader = lazy(() => import("../components/PresentationReader"));
+
 export function TabletApp() {
   const [theme, setTheme] = useColorTheme("light");
   const [data, setData] = useState<TabletData>(emptyData()), dataRef = useRef(data);
@@ -91,7 +96,9 @@ export function TabletApp() {
   const attachment = data.assets.find(a => a.id === fileId && !a.documentId);
   const [readerFile, setReaderFile] = useState<{ hash: string; bytes?: Uint8Array; error?: string }>();
   const [resume, setResume] = useState<TabletResume>();
-  const readerKey = document ? fileTab(document.id) + "/" + document.sha256 : "";
+  const slideAttachment = attachment?.name.toLowerCase().endsWith(".pptx") ? attachment : undefined;
+  const readerHash = document?.sha256 ?? slideAttachment?.file?.split(".")[0] ?? slideAttachment?.id.split(".")[0];
+  const readerKey = readerHash ? fileTab(fileId) + "/" + readerHash : "";
   const preview = previewNotes.has(active);
   const note = data.notes.find(n => n.id === active), activeBook = getBookForNote(data.books, active);
   const isBookHome = !!activeBook && activeBook.pages[activeBook.homePageId].noteId === active;
@@ -230,14 +237,14 @@ export function TabletApp() {
   useEffect(() => { setSelection(undefined); setJump(undefined); }, [tabs.activeKey, readerKey]);
   useEffect(() => {
     let live = true;
-    const hash = document?.sha256;
+    const hash = readerHash;
     setReaderFile(undefined);
     if (hash) void storage.blob(hash).then(bytes => {
       if (!bytes) throw Error(storage.root ? "Original file missing. Restore it in Files or remove its Library entry." : "Attachment missing. Sync again to restore it.");
       if (live) setReaderFile({ hash, bytes });
     }).catch(e => { if (live) setReaderFile({ hash, error: reason(e) }); });
     return () => { live = false; };
-  }, [document?.sha256, revision]);
+  }, [readerHash, revision]);
   const addNote = (bookId?: string, parentPageId?: string) => {
     const current = dataRef.current, book = current.books.find(item => item.id === bookId);
     if (lockedRef.current || (bookId && !book) || (parentPageId && !book?.pages[parentPageId])) return;
@@ -290,10 +297,11 @@ export function TabletApp() {
       if (!file.size || file.size > MAX_ASSET_BYTES) throw Error("Each attachment must be between 1 byte and 100 MB.");
       const bytes = new Uint8Array(await file.arrayBuffer()), hash = await sha256(bytes), ext = file.name.split(".").pop()?.toLowerCase() ?? "bin", now = new Date().toISOString();
       if (!/^[a-z0-9]{1,12}$/.test(ext)) throw Error("Unsupported filename extension");
-      if (asDocument && !["pdf", "epub"].includes(ext)) throw Error("Select a PDF or EPUB file.");
+      if (asDocument && !isDocumentFormat(ext)) throw Error("Select a PDF, EPUB or PPTX file.");
+      if (asDocument && ext === "pptx") validatePresentation(bytes);
       await storage.putBlob(hash, bytes); let next = dataRef.current;
       if (asDocument) {
-        if (!next.documents.some(d => d.sha256 === hash)) next = { ...next, documents: [...next.documents, { id: "import:" + hash + "." + ext, folderId: folder, relativePath: folderLocation(next.folders, folder) + "/" + hash + "." + ext, sha256: hash, title: file.name.slice(0, 200), format: ext as "pdf" | "epub", source: "import", size: bytes.length, createdAt: now, version: 1 }] };
+        if (!next.documents.some(d => d.sha256 === hash)) next = { ...next, documents: [...next.documents, { id: "import:" + hash + "." + ext, folderId: folder, relativePath: folderLocation(next.folders, folder) + "/" + hash + "." + ext, sha256: hash, title: file.name.slice(0, 200), format: ext as DocumentFormat, source: "import", size: bytes.length, createdAt: now, version: 1 }] };
       } else {
         const asset: Asset = { id: hash + "." + ext, file: hash + "." + ext, name: file.name, size: bytes.length, mime: file.type || "application/octet-stream", createdAt: now, version: 1 };
         next = { ...next, assets: next.assets.some(a => a.id === asset.id) ? next.assets : [...next.assets, asset], notes: next.notes.map(n => n.id === active ? { ...n, content: n.content + "\n\n" + assetMarkdown(asset) + "\n", updatedAt: now } : n) };
@@ -451,6 +459,11 @@ export function TabletApp() {
   const previewMarkup = useMemo(() => ({
     __html: note && preview ? renderMystPreview(note, data.notes, assets).html : "",
   }), [note, preview, data.notes, assets]);
+  const slides = resume && readerFile?.hash === readerHash && readerFile?.bytes ?
+    <Suspense fallback={<p role="status">Opening presentation…</p>}><PresentationReader key={readerKey}
+      bytes={readerFile.bytes} name={document?.title ?? attachment?.name ?? "Presentation"}
+      initialSlide={resume.position(readerKey).index} onTurn={index => resume.update(readerKey, { index, fraction: 0 })}/></Suspense> :
+    <p role="status">{readerFile?.error ?? "Opening presentation…"}</p>;
   return <div className="tablet-app">
     <header><div className="tablet-brand"><img src={logo} alt=""/><strong>LanCarbon</strong></div>{storage.available && <button disabled={locked} title={storage.root || undefined} onClick={() => storage.root && loaded ? setNotice(storage.root) : run(() => directoryJob("choose"))}>{storage.root && loaded ? "Workspace folder" : "Choose workspace folder"}</button>}<span className="save-status" role="status">{saved ? "Saved" : "Pending changes"}</span></header>
     <div className="tablet-body" inert={locked}><aside className="tablet-sidebar"><nav>{["notes", "books", "library"].map(s => <button key={s} className={section === s ? "selected" : ""} disabled={!loaded} onClick={() => selectSection(s)}>{s === "notes" ? "Notes" : s === "books" ? "Books" : "Library"}</button>)}</nav>
@@ -475,18 +488,18 @@ export function TabletApp() {
       {guidePage ? <TabletGuide key={guidePage.key} page={guidePage} articleRef={previewArea}/> : tabs.activeKey === readmeTab ? <TabletReadMe articleRef={previewArea}/> : browsingLibrary ? <TabletLibrary scroll={libraryScroll} data={data} location={{collection: location.collection, folderId: folder}} filters={filters} onFilter={setFilters}
         onImport={() => libraryInput.current?.click()} onCreate={() => setFolderAction({kind: "create", parentId: folder})}
         onRefresh={storage.root ? () => run(() => directoryJob("refresh")) : undefined}
-        onOpen={id => openTab(fileTab(id))} onMove={id => setFolderAction({kind: "move", documentId: id})} onDelete={setRemovingFile}/> : document ? <><div className="content-toolbar"><strong>{document.title}</strong>{(["highlight", "underline", "comment"] as const).map(kind =>
+        onOpen={id => openTab(fileTab(id))} onMove={id => setFolderAction({kind: "move", documentId: id})} onDelete={setRemovingFile}/> : document ? <><div className="content-toolbar"><strong>{document.title}</strong>{document.format !== "pptx" && (["highlight", "underline", "comment"] as const).map(kind =>
         <WritingButton icon={kind} key={kind} label={kind} disabled={!selection || locked} onClick={() => annotate(kind)}/>)}
         <WritingButton icon="delete" label={`Delete ${document.title}`} disabled={data.assets.some(a => a.documentId === fileId && a.systemManaged)} onClick={() => setRemovingFile(fileId)}/>
         <WritingButton icon="move" label="Move document" onClick={() => setFolderAction({kind:"move", documentId:fileId})}/>
       </div>
-      {resume && readerFile?.hash === document.sha256 && readerFile.bytes ? <TabletReader key={JSON.stringify([resume?.root, readerKey])} resume={resume} positionKey={readerKey}
+      {resume && readerFile?.hash === document.sha256 && readerFile.bytes ? document.format === "pptx" ? slides : <TabletReader key={JSON.stringify([resume?.root, readerKey])} resume={resume} positionKey={readerKey}
         onPageChange={() => setSelection(undefined)}
         bytes={readerFile.bytes} format={document.format} annotations={currentAnnotations} jump={jump} onSelection={value => { setSelection(value); selected(value.text); }}/>
         : <p role="status">{readerFile?.hash === document.sha256 && readerFile.error || "Opening document…"}</p>}
-      <details className="annotation-list"><summary>Annotations ({currentAnnotations.length})</summary><button onClick={() => { const n = createNote({ title: document.title.slice(0, 90) + " · Annotations", content: annotationNoteContent(document.title, document.id, currentAnnotations, new Date().toISOString()) }); change({ ...dataRef.current, notes: [...dataRef.current.notes, n] }); openNote(n.id); }}>Export to Note</button>{currentAnnotations.map(a => <div key={a.id}><button onClick={() => setJump({ ...a })}>{annotationLocation(a)}</button><button onClick={() => setAction({ mode: "edit", annotation: a })}>Edit</button><button onClick={() => setAction({ mode: "delete", annotation: a })}>Delete</button><blockquote>{a.quote}</blockquote><p>{a.comment}</p></div>)}</details></> : attachment ? <>
+      {document.format !== "pptx" && <details className="annotation-list"><summary>Annotations ({currentAnnotations.length})</summary><button onClick={() => { const n = createNote({ title: document.title.slice(0, 90) + " · Annotations", content: annotationNoteContent(document.title, document.id, currentAnnotations, new Date().toISOString()) }); change({ ...dataRef.current, notes: [...dataRef.current.notes, n] }); openNote(n.id); }}>Export to Note</button>{currentAnnotations.map(a => <div key={a.id}><button onClick={() => setJump({ ...a })}>{annotationLocation(a)}</button><button onClick={() => setAction({ mode: "edit", annotation: a })}>Edit</button><button onClick={() => setAction({ mode: "delete", annotation: a })}>Delete</button><blockquote>{a.quote}</blockquote><p>{a.comment}</p></div>)}</details>}</> : attachment ? <>
         <div className="content-toolbar"><strong>{attachment.name}</strong><WritingButton icon="delete" label={`Delete ${attachment.name}`} disabled={attachment.systemManaged} onClick={() => setRemovingFile(fileId)}/></div>
-        <article className="tablet-preview">{assets[attachment.id]?.url && <img src={assets[attachment.id].url} alt={attachment.name}/>}<p>{attachment.mime} · {Math.ceil(attachment.size / 1024)} KB</p></article>
+        {slideAttachment ? slides : <article className="tablet-preview">{assets[attachment.id]?.url && <img src={assets[attachment.id].url} alt={attachment.name}/>}<p>{attachment.mime} · {Math.ceil(attachment.size / 1024)} KB</p></article>}
       </> : note ? <><div className="writing-location" aria-label="Current location">{activeBook ? <><span>Books</span><span aria-hidden="true">/</span><strong>{activeBook.settings.title || "Untitled Book"}</strong><span aria-hidden="true">/</span><span>{isBookHome ? "Home" : "Page"}</span></> : <span>Notes</span>}</div><div className="content-toolbar"><input aria-label={isBookHome ? "Book title" : "Note title"} maxLength={120} value={note.title} onChange={e => editNote({ title: e.target.value })}/>
         <WritingButton icon={preview ? "edit" : "preview"} label={preview ? "Edit" : "Preview"} hint={(preview ? "Edit" : "Preview") + " (Ctrl+E)"} onClick={togglePreview}/>
         <WritingButton icon="attachment" label="Attachment" onClick={() => assetInput.current?.click()}/>
@@ -499,7 +512,7 @@ export function TabletApp() {
           : <WritingButton icon="delete" label={`Delete Note ${note.title || "Untitled Note"}`} onClick={() => setWritingAction({ kind: "note", noteId: active })}/>}
       </div>{preview ? <article key={tabs.activeKey} ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={previewMarkup}/> : <div className="tablet-editor"><MarkdownEditor theme={theme} key={JSON.stringify([resume?.root, note.id, revision])} value={note.content}
           initialPosition={resume?.position(tabs.activeKey)} onPositionChange={change => resume?.update(tabs.activeKey, change)}
-          compactToolbar visible={!locked} onChange={content => editNote({ content })} onTextSelection={selected}/></div>}</> : <div className="empty-state"><h1>Start writing</h1><p>Create a Note or Book, or import a PDF or EPUB into Library.</p><p>Write and read offline. Connect to translate or sync.</p></div>}
+          compactToolbar visible={!locked} onChange={content => editNote({ content })} onTextSelection={selected}/></div>}</> : <div className="empty-state"><h1>Start writing</h1><p>Create a Note or Book, or import a PDF, EPUB or PPTX into Library.</p><p>Write and read offline. Connect to translate or sync.</p></div>}
     </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : "Sync"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="Select text or paste it here to translate" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>Clear selection</button><details><summary>Translation settings</summary><fieldset disabled={savingSettings} className="translation-fields">
       <label>HTTPS endpoint<input value={endpoint} onChange={e => { settingsChanged.current = true; setEndpoint(e.target.value); }}/></label>
       <label>Model ID<input value={model} onChange={e => { settingsChanged.current = true; setModel(e.target.value); }}/></label>
@@ -518,7 +531,7 @@ export function TabletApp() {
     {action && <AnnotationDialog action={action} apply={applyAnnotation} close={() => setAction(undefined)}/>}
     <div className="tablet-status" role="status">{notice}</div>
     <input hidden ref={assetInput} type="file" onChange={e => { const file = e.target.files?.[0]; if (file) run(() => imported(file, false)); e.target.value = ""; }}/>
-    <input hidden ref={libraryInput} type="file" accept=".pdf,.epub" onChange={e => { const file = e.target.files?.[0]; if (file) run(() => imported(file, true)); e.target.value = ""; }}/>
+    <input hidden ref={libraryInput} type="file" accept=".pdf,.epub,.pptx" onChange={e => { const file = e.target.files?.[0]; if (file) run(() => imported(file, true)); e.target.value = ""; }}/>
     <input hidden ref={invitationInput} type="file" accept=".json" onChange={e => { const file = e.target.files?.[0]; if (file) run(async () => { if (file.size > 20000) throw Error("Invalid invitation file"); const text = await file.text(); setInvitation(text); await sync.current?.connect(text); }); e.target.value = ""; }}/>
     {locked && <div className="tablet-lock" role="alertdialog" aria-modal="true" aria-label="File operation"><p>Working…</p></div>}
   </div>;

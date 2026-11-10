@@ -1,3 +1,4 @@
+import { documentMime, type DocumentFormat } from "../src/shared/library";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -9,13 +10,13 @@ interface DiskItem { relative: string; identity: string; size: number; signature
 const key = (value: string) => process.platform === "win32" ? value.toLocaleLowerCase() : value;
 const under = (value: string, directory: string) => key(value).startsWith(key(directory) + "/");
 export function importPath(value: string): boolean {
-  try { const parts = relativeParts(value); return parts[0] === "Imports" && parts.length >= 2 && parts.length <= 9 && parts.every((part,index) => index === parts.length - 1 ? !!validName(part) : !!validName(part,80)) && /\.(pdf|epub)$/i.test(parts.at(-1)!); } catch { return false; }
+  try { const parts = relativeParts(value); return parts[0] === "Imports" && parts.length >= 2 && parts.length <= 9 && parts.every((part,index) => index === parts.length - 1 ? !!validName(part) : !!validName(part,80)) && /\.(pdf|epub|pptx)$/i.test(parts.at(-1)!); } catch { return false; }
 }
 /** Examines only Imports. No read operation creates folders, moves bytes or deletes files. */
 export class LibraryDiskSync {
   private hashes = new Map<string, { signature: string; hash: string }>();
   constructor(private readonly root: string) {}
-  async scan(catalog: LibraryCatalog, validate: (bytes: Buffer, format: "pdf" | "epub") => void) {
+  async scan(catalog: LibraryCatalog, validate: (bytes: Buffer, format: DocumentFormat) => void) {
     const folders: DiskItem[] = [], files: DiskItem[] = [], issues: string[] = [], blocked: string[] = [];
     const oldPaths = new Map(catalog.folders.map(folder => [folder.id, folderLocation(catalog.folders,folder.id)]));
     const visit = async (relative: string) => {
@@ -84,7 +85,7 @@ export class LibraryDiskSync {
     const claimed=new Set<string>(), errors=new Map<string,string>(), documents:LibraryImportRecord[]=[];
     for(const record of catalog.documents){
       const versions=[];
-      for(const version of record.versions??[{version:1,file:record.relativePath,sha256:record.sha256,size:record.size,mime:record.format==="pdf"?"application/pdf":"application/epub+zip",createdAt:record.createdAt}]){
+      for(const version of record.versions??[{version:1,file:record.relativePath,sha256:record.sha256,size:record.size,mime:documentMime[record.format],createdAt:record.createdAt}]){
         const expected=remap(version.file);let found=fileByPath.get(key(expected));
         if(!found&&version.version===(record.version??1)&&record.diskId){const native=files.filter(file=>file.identity===record.diskId&&path.posix.extname(file.relative).toLowerCase()===`.${record.format}`);if(native.length===1)found=native[0];}
         if(!found){const candidates=await matching(version.sha256,version.size,record.format);if(candidates.length===1)found=candidates[0];}
@@ -92,7 +93,7 @@ export class LibraryDiskSync {
         versions.push({...version,file:found?.relative??expected});
       }
       const latest=versions.at(-1)!,current=fileByPath.get(key(latest.file));let folderId=record.folderId??null,title=record.title;
-      if(current){folderId=idsByPath.get(key(path.posix.dirname(current.relative)))||null;const newName=path.posix.basename(current.relative);if(key(path.posix.basename(record.relativePath))!==key(newName)&&!/^[a-f0-9]{64}\.(pdf|epub)$/i.test(newName)){try{title=validName(newName);}catch{/* Keep the last valid display name. */}}}
+      if(current){folderId=idsByPath.get(key(path.posix.dirname(current.relative)))||null;const newName=path.posix.basename(current.relative);if(key(path.posix.basename(record.relativePath))!==key(newName)&&!/^[a-f0-9]{64}\.(pdf|epub|pptx)$/i.test(newName)){try{title=validName(newName);}catch{/* Keep the last valid display name. */}}}
       if(!current)issues.push(`${record.title}: File is missing or moved outside Imports.`);
       if(folderId&&!nextFolders.some(folder=>folder.id===folderId))folderId=null;
       documents.push({...record,folderId,title,relativePath:latest.file,versions,...(current?{diskId:current.identity}:{})});
@@ -101,14 +102,14 @@ export class LibraryDiskSync {
     for(const record of documents.filter(record=>record.title===catalog.documents.find(old=>old.id===record.id)?.title)){const group=names.get(record.folderId??"")??[];group.push(record.title);names.set(record.folderId??"",group);}
     for(const record of documents.filter(record=>record.title!==catalog.documents.find(old=>old.id===record.id)?.title)){const group=names.get(record.folderId??"")??[];record.title=numberedName(record.title,group);group.push(record.title);names.set(record.folderId??"",group);}
     // New PDF/EPUB files copied into Imports become local entries, without moving or deleting the source.
-    for(const file of files.filter(file=>!claimed.has(key(file.relative))&&/\.(pdf|epub)$/i.test(file.relative))){
+    for(const file of files.filter(file=>!claimed.has(key(file.relative))&&/\.(pdf|epub|pptx)$/i.test(file.relative))){
       if(Date.now()-(file.modified??0)<700)continue;
       try{
-        const format=path.posix.extname(file.relative).slice(1).toLowerCase() as "pdf"|"epub",sha=await hash(file);
+        const format=path.posix.extname(file.relative).slice(1).toLowerCase() as DocumentFormat,sha=await hash(file);
         if(documents.some(record=>record.format===format&&record.versions?.some(version=>version.sha256===sha)))continue;
         const data=await bytes(file);validate(data,format);const folderId=idsByPath.get(key(path.posix.dirname(file.relative)))||null;
         const title=numberedName(validName(path.posix.basename(file.relative)),documents.filter(record=>(record.folderId??null)===folderId).map(record=>record.title)),now=new Date().toISOString();
-        documents.push({id:`import:${sha}.${format}`,title,format,source:"import",size:file.size,createdAt:now,folderId,relativePath:file.relative,sha256:sha,version:1,diskId:file.identity,versions:[{version:1,file:file.relative,sha256:sha,size:file.size,mime:format==="pdf"?"application/pdf":"application/epub+zip",createdAt:now}]});
+        documents.push({id:`import:${sha}.${format}`,title,format,source:"import",size:file.size,createdAt:now,folderId,relativePath:file.relative,sha256:sha,version:1,diskId:file.identity,versions:[{version:1,file:file.relative,sha256:sha,size:file.size,mime:documentMime[format],createdAt:now}]});
       }catch(error){issues.push(`${file.relative}: ${error instanceof Error?error.message:String(error)}`);}
     }
     for(const cached of this.hashes.keys())if(!fileByPath.has(key(cached)))this.hashes.delete(cached);

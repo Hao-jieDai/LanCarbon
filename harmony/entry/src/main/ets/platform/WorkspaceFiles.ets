@@ -86,7 +86,7 @@ export class WorkspaceFiles {
         if (result.length > 20000) throw new Error('Too many workspace folders.');
         await this.walk(child, result, depth + 1);
       }
-      else if (stat.isFile() && /\.(pdf|epub)$/i.test(name) && stat.size > 0 && stat.size <= 100 * 1024 * 1024) {
+      else if (stat.isFile() && /\.(pdf|epub|pptx)$/i.test(name) && stat.size > 0 && stat.size <= 100 * 1024 * 1024) {
         result.push(new Entry(child, stat.size, (await hash.hash(path, 'sha256')).toLowerCase()));
         if (result.length > 20000) throw new Error('Too many files to import.');
       }

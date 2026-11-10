@@ -490,7 +490,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("library:choose", async (_event, folderId: string | null = null) => {
     try {
       if (!mainWindow) throw Error("The Library window is closed.");
-      const choice = await dialog.showOpenDialog(mainWindow, { title: "Import PDF / EPUB", defaultPath: directories.library, properties: ["openFile", "multiSelections"], filters: [{ name: "PDF and EPUB documents", extensions: ["pdf", "epub"] }] });
+      const choice = await dialog.showOpenDialog(mainWindow, { title: "Import documents", defaultPath: directories.library, properties: ["openFile", "multiSelections"], filters: [{ name: "PDF, EPUB and PowerPoint documents", extensions: ["pdf", "epub", "pptx"] }] });
       if (choice.canceled || !choice.filePaths.length) return { ok: false, canceled: true, error: "Import canceled" };
       await syncEdits(); const batch = await libraryStore().importFiles(choice.filePaths, folderId); libraryChanged(); return { ok: true, batch };
     } catch (error) { return assetError(error); }
@@ -553,6 +553,12 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle("library:reveal", async (_event, id: string) => {
     try { await syncEdits(); shell.showItemInFolder(await libraryStore().filePath(id)); return { ok: true }; } catch (error) { return assetError(error); }
+  });
+  aiHandler("library:read-presentation", async (id: string) => {
+    await syncEdits();
+    const { entry, bytes } = await libraryStore().read(id);
+    if (entry.format !== "pptx") throw Error("Choose a PPTX presentation.");
+    return { bytes: new Uint8Array(bytes) };
   });
   ipcMain.handle("library:open", async (_event, id: string) => {
     try { await syncEdits(); const filename = await edits().prepare(id), error = await shell.openPath(filename); if (error) throw Error(error); return { ok: true }; } catch (error) { return assetError(error); }

@@ -12,7 +12,7 @@ test("recovers missing numeric signs from page images instead of indexing unsign
   try {
     const page = await app.firstWindow(); await page.getByRole("main").waitFor();
     await app.evaluate(({dialog, net}, file) => { dialog.showOpenDialog = (async () => ({canceled: false, filePaths: [file]})) as typeof dialog.showOpenDialog; net.fetch = async () => {throw Error("Glyph recovery must stay offline");}; }, file);
-    await page.getByRole("button", {name: "Library", exact: true}).click(); await page.getByRole("button", {name: "Import PDF / EPUB", exact: true}).click();
+    await page.getByRole("button", {name: "Library", exact: true}).click(); await page.getByRole("button", {name: "Import documents", exact: true}).click();
     await expect(page.getByRole("button", {name: "Measured changes.pdf", exact: true})).toBeVisible();
     const entries = await page.evaluate(() => window.notesDesktop.library!.list()); if (!entries.ok) throw Error(entries.error);
     const id = entries.entries.find(e => e.name === "Measured changes.pdf")!.id;
@@ -39,7 +39,7 @@ test("recognizes English/Chinese scanned pages locally, shares text with indexin
     const bytes = scannedPdfFixture(images.map(image => Buffer.from(image, "base64"))), file = path.join(root, "Scanned evidence.pdf"); await fs.writeFile(file, bytes);
     const external: string[] = []; page.on("request", request => { if (/^https?:/.test(request.url())) external.push(request.url()); });
     await app.evaluate(({ dialog, net }, file) => { dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog; net.fetch = async () => { throw Error("OCR must stay offline"); }; }, file);
-    await page.getByRole("button", { name: "Library", exact: true }).click(); await page.getByRole("button", { name: "Import PDF / EPUB", exact: true }).click(); await page.getByRole("button", { name: "Scanned evidence.pdf", exact: true }).dblclick();
+    await page.getByRole("button", { name: "Library", exact: true }).click(); await page.getByRole("button", { name: "Import documents", exact: true }).click(); await page.getByRole("button", { name: "Scanned evidence.pdf", exact: true }).dblclick();
     await expect(page.getByLabel("PDF page number")).toBeEnabled();
     await expect(page.locator('.pdfViewer .page[data-page-number="1"] .textLayer')).toContainText("339.03", { timeout: 120000 });
     await page.screenshot({ path: info.outputPath("scanned-english.png") });

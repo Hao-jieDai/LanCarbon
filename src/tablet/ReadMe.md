@@ -1,5 +1,9 @@
 # LanCarbon · HarmonyOS release notes
 
+## 0.1.17
+
+Read PPTX slides in a Library tab on the tablet, including presentations saved in Library/Imports. Use Previous or Next to turn slides. Both devices must have PPTX support to sync these files. Note and Book titles, editing and preview use an offline serif font for Chinese, English and numbers.
+
 ## 0.1.16
 
 Reopen LanCarbon to resume your tabs in order on the last active page. Each Note and Book page remembers its editing mode, cursor and scroll position. PDFs and EPUBs reopen on the last page or chapter at the saved reading position. Choose Next or Previous to start at the top. These preferences are saved on this tablet.
@@ -74,6 +78,10 @@ The first device build provided offline Notes, Books and attachments, PDF and EP
 ---
 
 # LanCarbon · 鸿蒙平板更新记录
+
+## 0.1.17
+
+在平板 Library 标签页里可以直接翻阅 PPTX，包括从微信保存到 Library/Imports 的课件。点 Previous 或 Next 翻页。同步课件需要两端都更新到支持 PPTX 的版本。Note 和 Book 的标题、编辑正文和预览统一使用离线宋体显示中英文与数字。
 
 ## 0.1.16
 

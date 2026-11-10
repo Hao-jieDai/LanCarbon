@@ -9,15 +9,17 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.5.6";
+export const RELEASE_VERSION = "2.5.7";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
 
-Open **Devices → HarmonyOS tablet**, choose the computer's reachable network address, and save the private invitation. Import it once in **Sync** on the tablet. Reopening both apps reconnects them on the paired network. Use **Sync now** on either device. The tablet and a second Windows computer have separate pairings.
+Open PPTX course slides in a Library tab and turn pages offline. Update both devices to sync the original presentation and its folder. The sidebar combines one-click **Sync** and the **Devices** arrow, alongside **Environment Setup** and **Data Location**. Individual Notes can still be deleted from their editor.
 
-Use **Devices** on the computer to create a private invitation. Pair the second Windows device, keep both apps open on a reachable local network, and choose **Sync now** on either device. Personal Notes, Books, Library files, attachments and reading annotations are exchanged. Conflicting Note edits retain a copy. Other conflicting records are reported for review. Chats and service credentials stay on each device.
+Open **Sync ▾ → Devices → HarmonyOS tablet**, choose the computer's reachable network address, and save the private invitation. Import it once in **Sync** on the tablet. Reopening both apps reconnects them on the paired network. Use **Sync now** on either device. The tablet and a second Windows computer have separate pairings.
+
+Use **Sync ▾ → Devices** on the computer to create a private invitation. Pair the second Windows device, keep both apps open on a reachable local network, and choose **Sync** on either computer. Personal Notes, Books, Library files, attachments and reading annotations are exchanged. Conflicting Note edits retain a copy. Other conflicting records are reported for review. Chats and service credentials stay on each device.
 
 On HarmonyOS, **Light / Dark** in the sidebar saves the appearance on this device. On the English tablet interface, open **Notes → ReadMe** for release notes or **Books → LanCarbon: From 0 to 1** for the guide. Both are available offline. Choose a topic in the guide to read its English and Chinese text on the same page. In **Edit**, Notes and Book pages share the desktop formatting shortcuts, toolbar and offline table and math editors. Turning a PDF page or EPUB chapter starts at the top. On the tablet, open **Library** and choose **All files**, an **Imports** folder or **Source materials** in the sidebar. Search by name, filter by type or sort the file list. Tap a file to open its tab. Select **Library** in the sidebar to return to the same list.
 
@@ -27,9 +29,11 @@ A separate HarmonyOS validation project is under development for MatePad Edge, r
 
 ## 主要更新
 
-打开 **Devices → HarmonyOS tablet**，选择平板能访问的电脑网络地址，保存邀请文件。在平板 **Sync** 导入一次后，两端再次打开会在配对网络上重连。任意一端点击 **Sync now** 可交换资料。鸿蒙平板和另一台 Windows 设备分别配对。
+在 Library 标签中打开 PPTX 课件即可离线翻页。两端更新后可同步原始演示文稿及其目录。侧栏底部并排显示 Sync（箭头打开设备管理）、环境配置和数据位置。单篇 Note 仍可在编辑器删除。
 
-在电脑侧栏点击 **Devices** 创建配对邀请，在另一台 Windows 设备中输入。两端打开软件并连通后，任意一端点击 **Sync now** 即可双向同步个人笔记、书籍、资料库文件、附件与阅读批注。双方改动同一篇笔记时保留冲突副本；其他同一条记录的冲突会提示处理。聊天与服务账号凭据保存在各自设备。
+打开 **Sync ▾ → Devices → HarmonyOS tablet**，选择平板能访问的电脑网络地址，保存邀请文件。在平板 **Sync** 导入一次后，两端再次打开会在配对网络上重连。任意一端点击 **Sync now** 可交换资料。鸿蒙平板和另一台 Windows 设备分别配对。
+
+在电脑侧栏点击 **Sync** 旁的箭头 创建配对邀请，在另一台 Windows 设备中输入。两端打开软件并连通后，任意一端点击 **Sync now** 即可双向同步个人笔记、书籍、资料库文件、附件与阅读批注。双方改动同一篇笔记时保留冲突副本；其他同一条记录的冲突会提示处理。聊天与服务账号凭据保存在各自设备。
 
 鸿蒙平板可在侧栏底部切换 **Light / Dark**，下次打开沿用本机选择。平板使用英文界面，在 **Notes → ReadMe** 查阅更新，在 **Books → LanCarbon: From 0 to 1** 阅读使用教程。两者均可离线打开。教程按主题分章，每一章同页先英文后中文。在 **Edit** 中，笔记和书页均可使用电脑版的格式快捷键、工具栏及离线表格和公式编辑器。PDF 翻页、EPUB 换章从顶部开始。在平板点 **Library** 后，可从左侧选择 **All files**、**Imports** 下的目录或 **Source materials**（写作附件）。主区支持按名称查找、按类型筛选及排序。点文件名打开阅读标签，再点侧栏 **Library** 回到刚才的列表。
 

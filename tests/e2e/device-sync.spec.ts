@@ -23,13 +23,13 @@ test("pair through the sidebar and sync from either packaged window",async()=>{
     await tablet.getByRole("button",{name:"Pair with computer"}).click();
     await expect(home.getByText("Connected",{exact:true})).toBeVisible();
     for(const page of [home,tablet])await page.getByRole("dialog",{name:"Device sync"}).getByRole("button",{name:"Close",exact:true}).click();
-    await tablet.getByRole("button",{name:"Sync now",exact:true}).click();
+    await tablet.getByRole("button",{name:"Sync",exact:true}).click();
     const read=async(label:string)=>JSON.parse(await fs.readFile(path.join(temp,label,"Data","notes.json"),"utf8"));
     for(const label of ["Laptop","Tablet"])await expect.poll(async()=>(await read(label)).notes.filter((n:{id:string})=>["Laptop","Tablet"].includes(n.id)).length).toBe(2);
     await tablet.getByRole("button",{name:/Laptop/}).first().click();
     const editor=tablet.locator(".cm-content[contenteditable=true]").first();
     await editor.click();await editor.press("Control+End");await editor.press("End");await editor.press("A");
-    await home.getByRole("button",{name:"Sync now",exact:true}).click();
+    await home.getByRole("button",{name:"Sync",exact:true}).click();
     await expect.poll(async()=>(await read("Laptop")).notes.find((n:{id:string})=>n.id==="Laptop").content).toMatch(/a$/i);
     await b.close();b=await launch("Tablet",false);const reopened=await b.firstWindow();
     await reopened.getByRole("button",{name:"Devices",exact:true}).click();

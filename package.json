@@ -1,6 +1,6 @@
 {
   "name": "lancarbon",
-  "version": "2.5.6",
+  "version": "2.5.7",
   "description": "A desktop app for writing, reading and building a personal knowledge library",
   "main": "dist-electron/electron/main.js",
   "author": "LanCarbon",
@@ -42,6 +42,7 @@
     "yaml": "^2.9.0"
   },
   "devDependencies": {
+    "@fontsource-variable/noto-serif-sc": "5.3.1",
     "@playwright/test": "^1.55.0",
     "@tesseract.js-data/chi_sim": "1.0.0",
     "@tesseract.js-data/eng": "1.0.0",
@@ -59,6 +60,7 @@
     "electron-builder": "^26.0.12",
     "jsdom": "^26.1.0",
     "pdfjs-dist": "6.4.299",
+    "pptx-browser": "4.1.5",
     "tesseract.js": "7.0.0",
     "typescript": "^5.9.2",
     "vite": "^7.1.3",

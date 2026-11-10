@@ -1,22 +1,24 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { validatePresentation } from "../src/shared/presentationArchive";
 import { AssetStore } from "./assets";
 import { ASSET_ID, MAX_ASSET_BYTES } from "../src/shared/assets";
-import { folderLocation, materialEntry, type LibraryBatchResult, type LibraryEntry, type LibraryFolder, type LibraryImportBatch, type LibraryImportItem, type LibraryImportRecord, type ResourceVersion } from "../src/shared/library";
+import { documentMime, isDocumentFormat, type DocumentFormat, folderLocation, materialEntry, type LibraryBatchResult, type LibraryEntry, type LibraryFolder, type LibraryImportBatch, type LibraryImportItem, type LibraryImportRecord, type ResourceVersion } from "../src/shared/library";
 import { digest, diskIdentity, existingDirectory, managedDirectory, managedFile, numberedName, validName, writeManaged } from "./resource-files";
 import { importPath, LibraryDiskSync, type LibraryCatalog as Catalog } from "./library-sync";
-const IMPORT_ID = /^import:([a-f0-9]{64})\.(pdf|epub)$/;
+const IMPORT_ID = /^import:([a-f0-9]{64})\.(pdf|epub|pptx)$/;
 export function librarySelection(ids: unknown): string[] {
   if (!Array.isArray(ids) || !ids.length || ids.length > 10000 || !ids.every(id => typeof id === "string" && (IMPORT_ID.test(id) || ASSET_ID.test(id)))) throw Error("Select valid Library files.");
   return [...new Set(ids)];
 }
-const mime = (format: "pdf" | "epub") => format === "pdf" ? "application/pdf" : "application/epub+zip";
-const history = (record: LibraryImportRecord): ResourceVersion[] => record.versions ?? [{ version: 1, file: record.relativePath, sha256: record.sha256, size: record.size, mime: mime(record.format), createdAt: record.updatedAt ?? record.createdAt }];
+
+const history = (record: LibraryImportRecord): ResourceVersion[] => record.versions ?? [{ version: 1, file: record.relativePath, sha256: record.sha256, size: record.size, mime: documentMime[record.format], createdAt: record.updatedAt ?? record.createdAt }];
 function entry(record: LibraryImportRecord, folders: LibraryFolder[], missing = false): LibraryEntry {
-  return { id: record.id, name: record.title, size: record.size, mime: mime(record.format), createdAt: record.createdAt, updatedAt: record.updatedAt, source: "import", format: record.format, folderId: record.folderId ?? null, location: folderLocation(folders, record.folderId), sha256: record.sha256, version: record.version ?? 1, versions: history(record), missing };
+  return { id: record.id, name: record.title, size: record.size, mime: documentMime[record.format], createdAt: record.createdAt, updatedAt: record.updatedAt, source: "import", format: record.format, folderId: record.folderId ?? null, location: folderLocation(folders, record.folderId), sha256: record.sha256, version: record.version ?? 1, versions: history(record), missing };
 }
-export function validateDocument(bytes: Buffer, format: "pdf" | "epub") {
+export function validateDocument(bytes: Buffer, format: DocumentFormat) {
+  if (format === "pptx") { validatePresentation(bytes); return; }
   if (format === "pdf") { if (!/%PDF-\d\.\d/.test(bytes.toString("latin1", 0, Math.min(1024, bytes.length)))) throw Error("This file does not have a PDF header. Choose an original PDF file."); return; }
   if (bytes.length < 58 || bytes.readUInt32LE(0) !== 0x04034b50 || bytes.readUInt16LE(8) !== 0 || bytes.readUInt16LE(26) !== 8) throw Error("This file is not a supported EPUB container.");
   const start = 30 + bytes.readUInt16LE(26) + bytes.readUInt16LE(28);
@@ -62,7 +64,7 @@ export class LibraryStore {
         if (!match || ids.has(record.id) || record.format !== match[2] || record.source !== "import" || typeof record.title !== "string" || path.extname(record.title).toLowerCase() !== `.${record.format}` || !Number.isFinite(Date.parse(record.createdAt))) throw Error("Invalid Library catalog. Your original files have been preserved.");
         const folderId = record.folderId ?? null; if (folderId && !folders.some(folder => folder.id === folderId)) throw Error("Unknown document folder.");
         const versions = history(record);
-        if (!Array.isArray(versions) || !versions.length || versions[0].sha256 !== match[1] || versions.some((version, index) => version.version !== index + 1 || !/^[a-f0-9]{64}$/.test(version.sha256) || !importPath(version.file) || path.posix.extname(version.file).toLowerCase() !== `.${record.format}` || !Number.isSafeInteger(version.size) || version.size <= 0 || version.size > MAX_ASSET_BYTES || version.mime !== mime(record.format) || !Number.isFinite(Date.parse(version.createdAt)))) throw Error("Invalid Library catalog: versions or paths.");
+        if (!Array.isArray(versions) || !versions.length || versions[0].sha256 !== match[1] || versions.some((version, index) => version.version !== index + 1 || !/^[a-f0-9]{64}$/.test(version.sha256) || !importPath(version.file) || path.posix.extname(version.file).toLowerCase() !== `.${record.format}` || !Number.isSafeInteger(version.size) || version.size <= 0 || version.size > MAX_ASSET_BYTES || version.mime !== documentMime[record.format] || !Number.isFinite(Date.parse(version.createdAt)))) throw Error("Invalid Library catalog: versions or paths.");
         const current = versions.at(-1)!;
         if (record.relativePath !== current.file || record.sha256 !== current.sha256 || record.size !== current.size || record.version !== undefined && record.version !== current.version) throw Error("Invalid Library catalog: current version.");
         ids.add(record.id); return { ...record, folderId, version: current.version, versions };
@@ -144,14 +146,14 @@ export class LibraryStore {
     return [...imported, ...assets.filter(asset => !asset.documentId).map(materialEntry)];
   }
   async importFiles(files: string[], folderId: string | null = null): Promise<LibraryImportBatch> {
-    if (!Array.isArray(files) || !files.length || files.length > 20 || !files.every(file => typeof file === "string" && path.isAbsolute(file))) throw Error("Choose up to 20 local PDF or EPUB files at a time.");
+    if (!Array.isArray(files) || !files.length || files.length > 20 || !files.every(file => typeof file === "string" && path.isAbsolute(file))) throw Error("Choose up to 20 local PDF, EPUB or PPTX files at a time.");
     const batch: LibraryImportBatch = { items: [], failures: [] };
     for (const file of files) { try { batch.items.push(await this.importFile(file, folderId)); } catch (error) { batch.failures.push({ name: path.basename(file), error: error instanceof Error ? error.message : "Import failed" }); } }
     return batch;
   }
   private importFile(filename: string, folderId: string | null): Promise<LibraryImportItem> {
     const action = this.queue.then(async (): Promise<LibraryImportItem> => {
-      const format = path.extname(filename).slice(1).toLowerCase(); if (format !== "pdf" && format !== "epub") throw Error("Choose a PDF or EPUB file.");
+      const format = path.extname(filename).slice(1).toLowerCase(); if (!isDocumentFormat(format)) throw Error("Choose a PDF, EPUB or PPTX file.");
       const handle = await fs.open(filename, "r"); let bytes: Buffer;
       try { const stat = await handle.stat(); if (!stat.isFile() || !stat.size || stat.size > MAX_ASSET_BYTES) throw Error("Original documents must be non-empty and 100 MB or smaller."); bytes = await handle.readFile(); if (!bytes.length || bytes.length > MAX_ASSET_BYTES) throw Error("Original documents must be non-empty and 100 MB or smaller."); } finally { await handle.close(); }
       validateDocument(bytes, format);
@@ -167,7 +169,7 @@ export class LibraryStore {
       if (identical && !identical.asset.missing) { await this.assets.readVersion(identical.asset.id, identical.version); return { entry: materialEntry(identical.asset), status: "existing", incomingName, targetFolderId: folderId, matchedVersion: identical.version }; }
       let name = incomingName.slice(0, incomingName.length - path.extname(incomingName).length).slice(0, 180) + `.${format}`;
       const originalName = name; name = numberedName(name, catalog.documents.filter(record => (record.folderId ?? null) === folderId).map(record => record.title));
-      const relativePath = `${directory}/${hash}.${format}`, now = new Date().toISOString(), version: ResourceVersion = { version: 1, file: relativePath, sha256: hash, size: bytes.length, mime: mime(format), createdAt: now };
+      const relativePath = `${directory}/${hash}.${format}`, now = new Date().toISOString(), version: ResourceVersion = { version: 1, file: relativePath, sha256: hash, size: bytes.length, mime: documentMime[format], createdAt: now };
       const record: LibraryImportRecord = { id: `import:${hash}.${format}`, relativePath, sha256: hash, title: name, format, source: "import", size: bytes.length, createdAt: now, folderId, version: 1, versions: [version] };
       await writeManaged(this.library, relativePath, bytes, true); await this.writeCatalog({ ...catalog, documents: [...catalog.documents, record] });
       return { entry: entry(record, catalog.folders), status: "imported", incomingName, targetFolderId: folderId, numbered: originalName !== name };
@@ -293,7 +295,7 @@ export class LibraryStore {
       await this.read(id);
       const directory = this.folderPath(catalog, previous.folderId ?? null), file = `${directory}/${hash}.${previous.format}`, now = new Date().toISOString(), number = (previous.version ?? 1) + 1;
       await writeManaged(this.library, file, bytes);
-      const version: ResourceVersion = { version: number, file, sha256: hash, size: bytes.length, mime: mime(previous.format), createdAt: now }, record = { ...previous, relativePath: file, sha256: hash, size: bytes.length, version: number, versions: [...history(previous), version], updatedAt: now };
+      const version: ResourceVersion = { version: number, file, sha256: hash, size: bytes.length, mime: documentMime[previous.format], createdAt: now }, record = { ...previous, relativePath: file, sha256: hash, size: bytes.length, version: number, versions: [...history(previous), version], updatedAt: now };
       await this.writeCatalog({ ...catalog, documents: catalog.documents.map(item => item.id === id ? record : item) }); return entry(record, catalog.folders);
     }); this.queue = action.catch(() => undefined); return action;
   }
