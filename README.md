@@ -17,6 +17,10 @@
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
 
+### What's new in 2.5.8
+
+The PPTX reader now preserves master and layout color bands, slide-number fields and table cell fills. Equations with a PowerPoint compatibility image or text are displayed. Mixed Chinese and English text wraps within its text box.
+
 ### What's new in 2.5.7
 
 Read PPTX course slides offline in a Library tab on Windows or HarmonyOS. Both updated devices sync the original file and folder. The desktop footer groups Sync and device pairing alongside Environment Setup and Data Location.
@@ -79,6 +83,10 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 ### LanCarbon 是什么？
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
+
+### 2.5.8 的主要更新
+
+PPTX 阅读器修复了母版和版式色带、动态页码及表格底色的显示。带有 PowerPoint 兼容图片或文本的公式可以正常显示，中英文混排按文本框宽度换行。
 
 ### 2.5.7 的主要更新
 

@@ -2,6 +2,12 @@
 
 更新：2026-11-10。目标设备：华为 MatePad Edge 14.2，键盘操作。USB 调试已授权，HDC 已识别设备。实测型号 QXS-W00、设备系统接口报告 OpenHarmony-7.0.0.111 / API 26；该接口字符串不等同于设置页面的 HarmonyOS 营销版本名称。
 
+## 2026-11-12 · PPTX 兼容性修复
+
+Windows 2.5.8 和鸿蒙 0.1.18（versionCode 19）已安装。修复母版与版式的色带、表格填充、动态页码，读取 Office Math 的兼容图片或文本，修正混排换行、段落样式继承、单元格边距与行距。两端仍通过共用离线渲染器显示原件。
+
+752 项单元/集成测试、类型检查通过。Windows 安装目录 D:/LanCarbon/Application 的 app.asar 与 release/win-unpacked 一致，安装版已逐页打开 25 页复杂课件，并与 PowerPoint 的只读导出画面对照。鸿蒙生产 Web 构建也逐页渲染同一课件，并通过离线导入、图片和翻页的浏览器端到端检查。设备包管理器确认 0.1.18 / versionCode 19；原件在鸿蒙真机的逐页验收待用户操作。字体替换和高级排版仍可能产生差异，Office Math 的支持范围为原件提供的兼容表示。个人课件及验收截图仅留在忽略目录 acceptance/pnas-reader。
+
 ## PPTX 及写作界面
 
 Windows 2.5.7 和鸿蒙 0.1.17（versionCode 18）在 Library 中直接阅读本地 PPTX，可从系统文件管理器保存到 Imports 及子目录。两端更新后可同步原文件。课件显示静态幻灯片，可通过 Previous、Next 或方向键翻页。从 Library 的 Source materials 打开 PPTX 附件也使用内置阅读器。平板 Note 和 Book 的标题、编辑、预览统一使用随包宋体。

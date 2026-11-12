@@ -1,5 +1,9 @@
 # LanCarbon · HarmonyOS release notes
 
+## 0.1.18
+
+The PPTX reader now preserves master and layout color bands, slide-number fields and table cell fills. Equations with a PowerPoint compatibility image or text are displayed. Mixed Chinese and English text wraps within its text box.
+
 ## 0.1.17
 
 Read PPTX slides in a Library tab on the tablet, including presentations saved in Library/Imports. Use Previous or Next to turn slides. Both devices must have PPTX support to sync these files. Note and Book titles, editing and preview use an offline serif font for Chinese, English and numbers.
@@ -78,6 +82,10 @@ The first device build provided offline Notes, Books and attachments, PDF and EP
 ---
 
 # LanCarbon · 鸿蒙平板更新记录
+
+## 0.1.18
+
+PPTX 阅读器修复了母版和版式色带、动态页码及表格底色的显示。带有 PowerPoint 兼容图片或文本的公式可以正常显示，中英文混排按文本框宽度换行。
 
 ## 0.1.17
 

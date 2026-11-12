@@ -9,11 +9,13 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.5.7";
+export const RELEASE_VERSION = "2.5.8";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
+
+The PPTX reader now preserves master and layout color bands, slide-number fields and table cell fills. Equations with a PowerPoint compatibility image or text are displayed. Mixed Chinese and English text wraps within its text box.
 
 Open PPTX course slides in a Library tab and turn pages offline. Update both devices to sync the original presentation and its folder. The sidebar combines one-click **Sync** and the **Devices** arrow, alongside **Environment Setup** and **Data Location**. Individual Notes can still be deleted from their editor.
 
@@ -28,6 +30,8 @@ A separate HarmonyOS validation project is under development for MatePad Edge, r
 ---
 
 ## 主要更新
+
+PPTX 阅读器修复了母版和版式色带、动态页码及表格底色的显示。带有 PowerPoint 兼容图片或文本的公式可以正常显示，中英文混排按文本框宽度换行。
 
 在 Library 标签中打开 PPTX 课件即可离线翻页。两端更新后可同步原始演示文稿及其目录。侧栏底部并排显示 Sync（箭头打开设备管理）、环境配置和数据位置。单篇 Note 仍可在编辑器删除。
 
