@@ -47,11 +47,41 @@ export function offlinePresentation(): Plugin {
       }
       if (file.endsWith("/pptx-browser/src/render.js")) {
         let result = replace(code, "ctx.fillStyle = c ? colorToCss(c) : '#000000';", "ctx.fillStyle = c || '#000000';");
+        result = replace(result, /export async function renderGroupShape\([\s\S]*?\n}\n/,
+          `export async function renderGroupShape(ctx, group, rels, images, colors, theme, scale, placeholders, files) {
+  ctx.save();
+  try {
+    if (applyDrawingGroupTransform(ctx, group, scale)) {
+      await renderSpTree(ctx, group, rels, images, colors, theme, scale, placeholders, files);
+    }
+  } finally { ctx.restore(); }
+}
+`);
+        result = replace(result, "renderGroupShape(ctx, child, rels, imageCache, themeColors, themeData, scale);",
+          "renderGroupShape(ctx, child, rels, imageCache, themeColors, themeData, scale, placeholderMap, files);");
+        result = replace(result, "  const lnEl = g1(spPr, 'ln');\n\n  ctx.save();",
+          "  const lnEl = drawingOutline(cxnSpEl);\n\n  ctx.save();");
+        // Chart styling uses CSS pixel sizes, unlike shape coordinates in EMUs.
+        result = replace(result, "renderChart(ctx, chartDoc, fx, fy, fw, fh, themeColors, scale);",
+          "renderChart(ctx, chartDoc, fx, fy, fw, fh, themeColors, scale * 9525);");
         result = replace(result, "parseBullet(pPr, defRPr, themeColors, themeData) : null",
           "parseBullet(pPr, g1(pPr, 'defRPr'), themeColors, themeData) : null");
         result = replace(result, "const el = g1(spPr, fn);", "const el = directChild(spPr, fn);");
         result = replace(result, ".map(n=>g1(tcPr,n))", ".map(n=>directChild(tcPr,n))");
         result = replace(result, "const bodyPr = g1(txBody, 'bodyPr');", "const bodyPr = tableTextProperties(txBody);");
+        result = replace(result, "const anchor = attr(bodyPr, 'anchor', 't');",
+          "clipDrawingText(ctx, bodyPr, bx, by, bw, bh);\n  const anchor = attr(bodyPr, 'anchor', 't');");
+        // Remove the unconditional clip at each text call site. Images and
+        // shape fills retain their own clips, including cropped pictures.
+        for (const indent of ["      ", "    "]) {
+          result = replace(result,
+            indent + "ctx.beginPath();\n" + indent + "ctx.rect(x, y, w, h);\n" + indent + "ctx.clip();\n" + indent + "const defSz",
+            indent + "const defSz");
+        }
+        result = replace(result, "// Clip to shape bounds", "// Text overflow is handled by renderTextBody.");
+        result = replace(result,
+          "        ctx.beginPath();\n        ctx.rect(curX, curY, cellW, rowH);\n        ctx.clip();\n        await renderTextBody",
+          "        await renderTextBody");
         result = replace(result, "const pPr = g1(para, 'pPr');\n    const algn",
           "const pPr = paragraphProperties(ctx, para, lstStyle);\n    const algn");
         result = replace(result, "let text = tEl ? tEl.textContent : '';",
@@ -75,12 +105,14 @@ export function offlinePresentation(): Plugin {
           "const baseline = curY + maxSzPx * 0.95 + Math.max(0, lineH - maxSzPx * 1.2);");
         result = replace(result, "drawBullet(ctx, bullet, bulletX, baseline, autoNumCounters);",
           "if (runs.length) { ctx.fillStyle = runs[0].color || '#000'; ctx.font = runs[0].fontInfo.fontStr; }\n        drawBullet(ctx, bullet, bulletX, baseline, autoNumCounters);");
-        return 'import { directChild, drawingText, paragraphProperties, tableTextProperties, wrapDrawingLine } from "lancarbon:presentation-layout";\n' + result;
+        return 'import { applyDrawingGroupTransform, clipDrawingText, directChild, drawingOutline, drawingText, paragraphProperties, tableTextProperties, wrapDrawingLine } from "lancarbon:presentation-layout";\n' + result;
       }
       if (!file.endsWith("/pptx-browser/src/index.js")) return;
       const onlineFonts = "await loadGoogleFontsFor(usedFonts, this.themeData);";
       if (!code.includes(onlineFonts)) this.error("Review the updated PPTX renderer's font loading before building.");
       let result = replace(code, "const usedFonts = collectUsedFonts([slideDoc, layoutDoc, this.masterDoc]);", "");
+      result = replace(result, "renderGroupShape(ctx, child, rels, images, this.themeColors, this.themeData, scale);",
+        "renderGroupShape(ctx, child, rels, images, this.themeColors, this.themeData, scale, null, this._files);");
       result = replace(result, onlineFonts, "");
       result = replace(result, "const sldSz = g1(presDoc, 'sldSz');",
         "this.firstSlideNum = attrInt(presDoc.documentElement, 'firstSlideNum', 1);\n    this.textDefaults = g1(presDoc, 'defaultTextStyle');\n    const sldSz = g1(presDoc, 'sldSz');");

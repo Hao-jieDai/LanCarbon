@@ -1,5 +1,9 @@
 # LanCarbon · HarmonyOS release notes
 
+## 0.1.19
+
+Fixed cropped PPTX text in automatically growing and overflowing text boxes. Multi-line titles and body paragraphs retain their full glyphs. Explicit horizontal and vertical clipping in the source presentation is respected separately. Grouped text, pictures and charts now share the correct position and scale, including nested groups. Chart label sizes and theme-colored connectors are also corrected.
+
 ## 0.1.18
 
 The PPTX reader now preserves master and layout color bands, slide-number fields and table cell fills. Equations with a PowerPoint compatibility image or text are displayed. Mixed Chinese and English text wraps within its text box.
@@ -82,6 +86,10 @@ The first device build provided offline Notes, Books and attachments, PDF and EP
 ---
 
 # LanCarbon · 鸿蒙平板更新记录
+
+## 0.1.19
+
+修复 PPTX 自动增高文本框及溢出文字被截断的问题，多行标题和正文可完整显示。原稿明确设置的水平、垂直裁切按各自方向处理。 同时修复组合及嵌套组合中文字、图片、图表的位置与缩放，并修正图表标签字号和连接线的主题颜色。
 
 ## 0.1.18
 

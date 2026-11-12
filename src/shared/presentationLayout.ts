@@ -5,6 +5,44 @@ export function directChild(parent: Element | null, name: string) {
   return parent && Array.from(parent.children).find(child => child.localName === name);
 }
 
+export function drawingOutline(shape: Element) {
+  const explicit = directChild(directChild(shape, "spPr") ?? null, "ln");
+  if (explicit && ["noFill", "solidFill", "gradFill", "pattFill"].some(name => directChild(explicit, name))) return explicit;
+  const reference = directChild(directChild(shape, "style") ?? null, "lnRef");
+  const color = reference?.firstElementChild;
+  if (!color || reference?.getAttribute("idx") === "0") return explicit;
+  const line = explicit?.cloneNode(true) as Element ?? shape.ownerDocument.createElementNS(drawing, "ln");
+  const fill = shape.ownerDocument.createElementNS(drawing, "solidFill");
+  fill.appendChild(color.cloneNode(true));
+  line.appendChild(fill);
+  return line;
+}
+
+// Child coordinates remain EMUs. Scale their canvas once, using a unitless
+// ratio, so text, pictures, charts and nested groups share the same transform.
+export function applyDrawingGroupTransform(ctx: CanvasRenderingContext2D, group: Element, scale: number) {
+  const transform = directChild(directChild(group, "grpSpPr") ?? null, "xfrm");
+  if (!transform) return false;
+  const value = (name: string, attr: string) => Number(directChild(transform, name)?.getAttribute(attr) ?? NaN);
+  const [x, y, width, height, childX, childY, childWidth, childHeight] = [
+    value("off", "x"), value("off", "y"), value("ext", "cx"), value("ext", "cy"),
+    value("chOff", "x"), value("chOff", "y"), value("chExt", "cx"), value("chExt", "cy")
+  ];
+  const rotation = Number(transform.getAttribute("rot") ?? 0) / 60000;
+  if (![x, y, width, height, childX, childY, childWidth, childHeight, rotation, scale].every(Number.isFinite)
+    || Math.min(width, height, childWidth, childHeight, scale) <= 0) return false;
+  const centerX = (x + width / 2) * scale, centerY = (y + height / 2) * scale;
+  ctx.translate(centerX, centerY);
+  ctx.rotate(rotation * Math.PI / 180);
+  ctx.scale(["1", "true"].includes(transform.getAttribute("flipH") ?? "") ? -1 : 1,
+    ["1", "true"].includes(transform.getAttribute("flipV") ?? "") ? -1 : 1);
+  ctx.translate(-centerX, -centerY);
+  ctx.translate(x * scale, y * scale);
+  ctx.scale(width / childWidth, height / childHeight);
+  ctx.translate(-childX * scale, -childY * scale);
+  return true;
+}
+
 // Static readers can render the DrawingML fallback PowerPoint stores for newer
 // objects (including Office Math). Keep its position in the slide's paint order.
 export function staticDrawing(doc: Document): Document {
@@ -57,6 +95,28 @@ export function tableTextProperties(body: Element): Element | null | undefined {
     if (cell.hasAttribute(from)) merged.setAttribute(to, cell.getAttribute(from)!);
   }
   return merged;
+}
+
+// DrawingML permits overflow unless a body property explicitly requests clipping.
+// Apply each axis separately in the current shape/group coordinate system.
+export function clipDrawingText(
+  ctx: CanvasRenderingContext2D, props: Element | null | undefined,
+  x: number, y: number, width: number, height: number
+) {
+  const horizontal = props?.getAttribute("horzOverflow") === "clip";
+  const vertical = ["clip", "ellipsis"].includes(props?.getAttribute("vertOverflow") ?? "");
+  if (!horizontal && !vertical) return;
+
+  const inverse = ctx.getTransform().inverse();
+  const corners = [[0, 0], [ctx.canvas.width, 0], [0, ctx.canvas.height], [ctx.canvas.width, ctx.canvas.height]]
+    .map(([px, py]) => inverse.transformPoint({ x: px, y: py }));
+  const left = horizontal ? x : Math.min(...corners.map(point => point.x));
+  const top = vertical ? y : Math.min(...corners.map(point => point.y));
+  const right = horizontal ? x + width : Math.max(...corners.map(point => point.x));
+  const bottom = vertical ? y + height : Math.max(...corners.map(point => point.y));
+  ctx.beginPath();
+  ctx.rect(left, top, right - left, bottom - top);
+  ctx.clip();
 }
 
 interface TextRun {
