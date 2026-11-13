@@ -9,11 +9,13 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.5.11";
+export const RELEASE_VERSION = "2.5.12";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
+
+The Windows sidebar now shows only **Synced at** and the most recent successful sync time across device pairings. Device names, connection messages and the never-synced placeholder are omitted. The Library sidebar description has been removed.
 
 The sidebar now keeps the last successful sync time after other operations and after restarting. Computer and tablet pairings keep separate receipts. A failed or interrupted sync does not replace the previous successful time. PPTX reading uses packaged fallback fonts when the original font is unavailable and waits for fonts before measuring text.
 
@@ -36,6 +38,8 @@ A separate HarmonyOS validation project is under development for MatePad Edge, r
 ---
 
 ## 主要更新
+
+电脑侧栏仅显示 **Synced at** 和各设备配对中最近一次成功同步的时间，移除设备名称、连接状态及未同步占位提示。移除 Library 侧栏的说明文字。
 
 侧栏常驻显示上次成功同步时间，后续操作和重启不会清除；电脑与平板配对分别记录。同步失败或中断不会覆盖上次成功时间。PPTX 在缺少原字体时使用随包替代字体，并在字体加载后测量文字。
 
