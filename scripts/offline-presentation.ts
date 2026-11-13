@@ -27,6 +27,9 @@ export function offlinePresentation(): Plugin {
       if (source === "lancarbon:presentation-layout") {
         return fileURLToPath(new URL("../src/shared/presentationLayout.ts", import.meta.url));
       }
+      if (source === "lancarbon:presentation-charts") {
+        return fileURLToPath(new URL("../src/shared/presentationCharts.ts", import.meta.url));
+      }
       if (source === "./zip.js" && importer?.replaceAll("\\", "/").endsWith("/pptx-browser/src/index.js")) {
         return fileURLToPath(new URL("../src/shared/presentationArchive.ts", import.meta.url));
       }
@@ -61,9 +64,17 @@ export function offlinePresentation(): Plugin {
           "renderGroupShape(ctx, child, rels, imageCache, themeColors, themeData, scale, placeholderMap, files);");
         result = replace(result, "  const lnEl = g1(spPr, 'ln');\n\n  ctx.save();",
           "  const lnEl = drawingOutline(cxnSpEl);\n\n  ctx.save();");
-        // Chart styling uses CSS pixel sizes, unlike shape coordinates in EMUs.
+        // Read source axes/labels for ordinary Cartesian charts. The legacy
+        // fallback uses CSS pixels for styling, unlike its EMU coordinates.
         result = replace(result, "renderChart(ctx, chartDoc, fx, fy, fw, fh, themeColors, scale);",
-          "renderChart(ctx, chartDoc, fx, fy, fw, fh, themeColors, scale * 9525);");
+          `if (!renderCartesianChart(ctx, chartDoc, { x: fx, y: fy, width: fw, height: fh }, scale, {
+            color: element => {
+              const color = resolveColorElement(findFirstColorChild(element), themeColors);
+              return color ? colorToCss(color) : undefined;
+            },
+            font: properties => buildFontInherited(properties, null, scale, themeData, 1200),
+            theme: themeColors
+          })) renderChart(ctx, chartDoc, fx, fy, fw, fh, themeColors, scale * 9525);`);
         result = replace(result, "parseBullet(pPr, defRPr, themeColors, themeData) : null",
           "parseBullet(pPr, g1(pPr, 'defRPr'), themeColors, themeData) : null");
         result = replace(result, "const el = g1(spPr, fn);", "const el = directChild(spPr, fn);");
@@ -105,7 +116,7 @@ export function offlinePresentation(): Plugin {
           "const baseline = curY + maxSzPx * 0.95 + Math.max(0, lineH - maxSzPx * 1.2);");
         result = replace(result, "drawBullet(ctx, bullet, bulletX, baseline, autoNumCounters);",
           "if (runs.length) { ctx.fillStyle = runs[0].color || '#000'; ctx.font = runs[0].fontInfo.fontStr; }\n        drawBullet(ctx, bullet, bulletX, baseline, autoNumCounters);");
-        return 'import { applyDrawingGroupTransform, clipDrawingText, directChild, drawingOutline, drawingText, paragraphProperties, tableTextProperties, wrapDrawingLine } from "lancarbon:presentation-layout";\n' + result;
+        return 'import { renderCartesianChart } from "lancarbon:presentation-charts";\nimport { applyDrawingGroupTransform, clipDrawingText, directChild, drawingOutline, drawingText, paragraphProperties, tableTextProperties, wrapDrawingLine } from "lancarbon:presentation-layout";\n' + result;
       }
       if (!file.endsWith("/pptx-browser/src/index.js")) return;
       const onlineFonts = "await loadGoogleFontsFor(usedFonts, this.themeData);";

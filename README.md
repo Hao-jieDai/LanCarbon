@@ -17,6 +17,10 @@
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
 
+### What's new in 2.5.10
+
+Fixed PPTX line and clustered column/bar charts on Windows. The reader now respects explicit axis bounds and intervals, decimal and percentage formats, data labels, local font choices and manual plot placement. Hidden legends stay hidden, and gaps in line-chart data remain gaps. Grouped charts retain their specified font sizes. Complex chart families still use the existing renderer and can differ from PowerPoint.
+
 ### What's new in 2.5.9
 
 Fixed cropped PPTX text in automatically growing and overflowing text boxes. Multi-line titles and body paragraphs retain their full glyphs. Explicit horizontal and vertical clipping in the source presentation is respected separately. Grouped text, pictures and charts now share the correct position and scale, including nested groups. Chart label sizes and theme-colored connectors are also corrected.
@@ -87,6 +91,10 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 ### LanCarbon 是什么？
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
+
+### 2.5.10 的主要更新
+
+修复 Windows 端 PPTX 折线图及簇状柱形／条形图的显示。阅读器按原件还原明确指定的坐标轴范围与间隔、小数和百分比格式、数据标签、本机可用字体以及手动绘图区位置；不再增加原稿隐藏的图例，折线中的缺失值保留断点。组合中的图表沿用指定字号。复杂图表类型仍使用现有阅读器，与 PowerPoint 可能存在差异。
 
 ### 2.5.9 的主要更新
 

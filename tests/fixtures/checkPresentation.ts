@@ -1,5 +1,47 @@
 import { expect, type Page } from "@playwright/test";
 
+type ChartText = { text: string; x: number; y: number; font: string };
+type ChartCanvas = HTMLCanvasElement & { chartText?: ChartText[] };
+export async function recordChartText(page: Page) {
+  await page.evaluate(() => {
+    const original = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function(text, x, y, maxWidth) {
+      const canvas = this.canvas as ChartCanvas;
+      (canvas.chartText ??= []).push({ text, x, y, font: this.font });
+      original.call(this, text, x, y, maxWidth);
+    };
+  });
+}
+
+export async function checkChartProperties(page: Page) {
+  for (const slide of [1, 2]) {
+    const canvas = page.getByRole("img", { name: new RegExp("Slide " + slide + "$") });
+    await expect(canvas).toBeVisible();
+    const result = await canvas.evaluate(element => {
+      const c = element as ChartCanvas, ctx = c.getContext("2d")!, scale = c.width / 10;
+      const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
+      let greenInk = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 80 && pixels[i+1] > 100 && pixels[i+1] < 190 && pixels[i+2] < 80) greenInk++;
+      return { calls: (c.chartText ?? []).map(t => ({ ...t, x: t.x / scale, y: t.y / scale })), greenInk };
+    });
+    const text = result.calls.map(t => t.text);
+    expect(result.greenInk).toBeGreaterThan(100); // painted glyphs, not just attempted draw calls
+    if (slide === 1) {
+      expect(text).toEqual(expect.arrayContaining(["90", "67.5", "22.5", "34.13", "19.75", "42.50"]));
+      expect(text).not.toContain("Survey");
+      const label = result.calls.find(t => t.text === "34.13")!;
+      expect(label.font).toContain('"Times New Roman"');
+      expect(label.x).toBeCloseTo(1 + 8 * .2 + 8 * .7 / 6, 2);
+      expect(label.y).toBeCloseTo(.5 + 5 * .1 + 5 * .7 * (1 - 34.125 / 90) - 16 / 72 * .35, 2);
+      await page.getByRole("button", { name: "Next slide" }).click();
+    } else {
+      expect(text).toEqual(expect.arrayContaining(["-50%", "0%", "50%", "100%", "-20.0%", "35.0%", "60.0%", "Rate"]));
+      const negative = result.calls.find(t => t.text === "-20.0%")!, positive = result.calls.find(t => t.text === "35.0%")!;
+      expect(negative.y).toBeGreaterThan(positive.y);
+    }
+  }
+}
+
 // The fixture contains embedded green/yellow images, white text and different backgrounds.
 export async function checkPresentation(page: Page) {
   async function colors(slide: number) {
