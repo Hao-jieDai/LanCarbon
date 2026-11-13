@@ -1,3 +1,4 @@
+import { DroppedFiles } from './DroppedFiles';
 import { webview } from '@kit.ArkWeb';
 import { socket, http } from '@kit.NetworkKit';
 import { WorkspaceFiles } from './WorkspaceFiles';
@@ -51,6 +52,18 @@ const writingModifiers: Set<number> = new Set<number>([
 ]);
 
 export class NativeBridge {
+  private drops: DroppedFiles = new DroppedFiles();
+  handleDrop(event: DragEvent): void {
+    try {
+      const files = this.drops.receive(event.getData());
+      if (!files.length) return;
+      event.setResult(DragResult.DRAG_SUCCESSFUL);
+      this.controller.runJavaScript("window.dispatchEvent(new CustomEvent('lancarbon-native-files',{detail:{files:" + JSON.stringify(files) + ",x:" + event.getX() + ",y:" + event.getY() + "}}))").catch(() => this.drops.close());
+    } catch (_) {
+      event.setResult(DragResult.DRAG_FAILED);
+      this.controller.runJavaScript("window.dispatchEvent(new CustomEvent('lancarbon-drop-error'))").catch(() => {});
+    }
+  }
   private heldModifiers: Set<number> = new Set<number>();
   private writingSession: number = 0;
   setWritingFocus(session: number): void {
@@ -102,6 +115,7 @@ export class NativeBridge {
   private event(kind: string, text: string): void { this.controller.runJavaScript('window.lanCarbonNetwork?.(' + JSON.stringify(new NetworkEvent(kind, text)) + ')').catch(() => {}); }
   close(): void { this.generation++; this.candidate = undefined; const old = this.channel; this.channel = undefined; if (old) old.close().catch(() => {}); }
   private async execute(method: string, payload: string): Promise<string> {
+    if (method.startsWith('drop.')) return this.drops.execute(method, payload);
     if (method.startsWith('ws.')) return this.files.execute(method, payload);
     if (method === 'paired') return this.pairing.address();
     if (method === 'remember') {

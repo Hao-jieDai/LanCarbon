@@ -54,6 +54,7 @@ struct Index {
           select.select({ maxSelectNumber: 1 }).then((uris: string[]) => event.result.handleFileList(uris)).catch(() => event.result.handleFileList([]));
           return true;
         })
+        .onDrop((event: DragEvent) => this.bridge.handleDrop(event))
         .width('100%').height('100%')
     }.width('100%').height('100%')
   }

@@ -68,9 +68,11 @@ export interface LibraryDesktopApi {
   saveCopy(id: string, version?: number): Promise<{ ok: boolean; error?: string }>;
   onChanged?(callback: () => void): () => void;
 }
-export function libraryFormat(asset: Pick<Asset, "name" | "mime">): LibraryFormat {
+export function libraryFormat(asset: Pick<Asset, "name" | "mime"> & Partial<Pick<Asset, "file" | "id">>): LibraryFormat {
   if (asset.mime.startsWith("image/")) return "image";
-  const ext = asset.name.split(".").pop()?.toLowerCase();
+  const ext = (asset.file ?? asset.id ?? asset.name).split(".").pop()?.toLowerCase();
+  if (asset.mime === "application/pdf") return "pdf";
+  if (asset.mime === "application/epub+zip") return "epub";
   if (ext && isDocumentFormat(ext)) return ext;
   return "attachment";
 }

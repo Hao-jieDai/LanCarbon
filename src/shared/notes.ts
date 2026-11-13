@@ -9,11 +9,13 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.5.10";
+export const RELEASE_VERSION = "2.5.11";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
+
+The sidebar now keeps the last successful sync time after other operations and after restarting. Computer and tablet pairings keep separate receipts. A failed or interrupted sync does not replace the previous successful time. PPTX reading uses packaged fallback fonts when the original font is unavailable and waits for fonts before measuring text.
 
 Fixed PPTX line and clustered column/bar charts on Windows. The reader now respects explicit axis bounds and intervals, decimal and percentage formats, data labels, local font choices and manual plot placement. Hidden legends stay hidden, and gaps in line-chart data remain gaps. Grouped charts retain their specified font sizes. Complex chart families still use the existing renderer and can differ from PowerPoint.
 
@@ -34,6 +36,8 @@ A separate HarmonyOS validation project is under development for MatePad Edge, r
 ---
 
 ## 主要更新
+
+侧栏常驻显示上次成功同步时间，后续操作和重启不会清除；电脑与平板配对分别记录。同步失败或中断不会覆盖上次成功时间。PPTX 在缺少原字体时使用随包替代字体，并在字体加载后测量文字。
 
 修复 Windows 端 PPTX 折线图及簇状柱形／条形图的显示。阅读器按原件还原明确指定的坐标轴范围与间隔、小数和百分比格式、数据标签、本机可用字体以及手动绘图区位置；不再增加原稿隐藏的图例，折线中的缺失值保留断点。组合中的图表沿用指定字号。复杂图表类型仍使用现有阅读器，与 PowerPoint 可能存在差异。
 

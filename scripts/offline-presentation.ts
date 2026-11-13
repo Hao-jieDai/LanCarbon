@@ -18,12 +18,13 @@ export function offlinePresentation(): Plugin {
     enforce: "pre",
     config: () => ({ optimizeDeps: { exclude: ["pptx-browser"] } }),
     generateBundle() {
-      for (const pkg of ["pptx-browser", "@fontsource-variable/noto-serif-sc"]) {
+      for (const pkg of ["pptx-browser", "@fontsource-variable/noto-serif-sc", "@fontsource/tinos"]) {
         this.emitFile({ type: "asset", fileName: "licenses/" + pkg.split("/").pop() + ".txt",
           source: readFileSync(new URL("../node_modules/" + pkg + "/LICENSE", import.meta.url), "utf8") });
       }
     },
     resolveId(source, importer) {
+      if (source === "lancarbon:presentation-fonts") return fileURLToPath(new URL("../src/shared/presentationFonts.ts", import.meta.url));
       if (source === "lancarbon:presentation-layout") {
         return fileURLToPath(new URL("../src/shared/presentationLayout.ts", import.meta.url));
       }
@@ -43,10 +44,9 @@ export function offlinePresentation(): Plugin {
       }
       if (file.endsWith("/pptx-browser/src/fonts.js")) {
         // Canvas chooses glyphs from the original Latin and East Asian fonts before system fallbacks.
-        return replace(code, 'const fontStr = `${style}${weight} ${szPx}px "${family}", ${generic}`;',
+        return 'import { presentationFontStack } from "lancarbon:presentation-fonts";\n' + replace(code, 'const fontStr = `${style}${weight} ${szPx}px "${family}", ${generic}`;',
           `const ea = [rPr, paraDefRPr, lstDefRPr].map(el => g1(el, 'ea')?.getAttribute('typeface')).find(Boolean);
-           const stack = [rawFamily, ea, family].filter(name => name && !name.startsWith('+')).map(name => JSON.stringify(name));
-           const fontStr = style + weight + ' ' + szPx + 'px ' + [...new Set(stack), generic].join(', ');`);
+           const fontStr = style + weight + ' ' + szPx + 'px ' + presentationFontStack(rawFamily, ea, family, generic);`);
       }
       if (file.endsWith("/pptx-browser/src/render.js")) {
         let result = replace(code, "ctx.fillStyle = c ? colorToCss(c) : '#000000';", "ctx.fillStyle = c || '#000000';");
@@ -124,12 +124,12 @@ export function offlinePresentation(): Plugin {
       let result = replace(code, "const usedFonts = collectUsedFonts([slideDoc, layoutDoc, this.masterDoc]);", "");
       result = replace(result, "renderGroupShape(ctx, child, rels, images, this.themeColors, this.themeData, scale);",
         "renderGroupShape(ctx, child, rels, images, this.themeColors, this.themeData, scale, null, this._files);");
-      result = replace(result, onlineFonts, "");
+      result = replace(result, onlineFonts, "await preparePresentationFonts([slideDoc, layoutDoc, this.masterDoc]);");
       result = replace(result, "const sldSz = g1(presDoc, 'sldSz');",
         "this.firstSlideNum = attrInt(presDoc.documentElement, 'firstSlideNum', 1);\n    this.textDefaults = g1(presDoc, 'defaultTextStyle');\n    const sldSz = g1(presDoc, 'sldSz');");
       result = replace(result, "const ctx = canvas.getContext('2d');",
         "const ctx = canvas.getContext('2d');\n    prepareCanvas(ctx, this.firstSlideNum + slideIndex, this.textDefaults);");
-      return 'import { prepareCanvas } from "lancarbon:presentation-layout";\n' + result;
+      return 'import { preparePresentationFonts } from "lancarbon:presentation-fonts";\nimport { prepareCanvas } from "lancarbon:presentation-layout";\n' + result;
     }
   };
 }

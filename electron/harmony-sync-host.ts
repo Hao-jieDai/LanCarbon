@@ -55,7 +55,7 @@ export class HarmonySyncHost {
   status() {
     const state = this.peer.status();
     return { enabled: !!this.identity, listening: !!this.server?.listening, address: this.identity?.host || "",
-      addresses: localAddresses(), connected: state.connected, busy: this.change || state.busy, message: this.error || state.message };
+      addresses: localAddresses(), connected: state.connected, busy: this.change || state.busy, message: this.error || state.message, lastSuccessAt: state.lastSuccessAt };
   }
   async restore() {
     try {
@@ -126,7 +126,7 @@ export class HarmonySyncHost {
   async forget() {
     if (this.status().busy) throw Error("Wait for sync to finish.");
     this.change = true;
-    try { await fs.rm(path.join(this.directory, filename), { force: true }); this.close(); this.error = ""; }
+    try { await fs.rm(path.join(this.directory, filename), { force: true }); this.close(); await this.peer.clearHistory(); this.error = ""; }
     finally { this.change = false; }
   }
 }

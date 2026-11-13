@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 // ArkWeb may lack recent JS built-ins. Both realms need PDF.js's compatibility build.
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -10,7 +11,7 @@ import type { AnnotationAnchor, ReadingAnnotation } from "../shared/annotations"
 import { annotationColors } from "../shared/annotations";
 GlobalWorkerOptions.workerSrc = workerUrl;
 export interface ReaderSelection { text: string; anchor: AnnotationAnchor }
-export function TabletReader({ bytes, format, annotations, onSelection, resume, positionKey, onPageChange, jump }: { bytes: Uint8Array; format: "pdf" | "epub"; annotations: ReadingAnnotation[]; onSelection(selection: ReaderSelection): void; resume: TabletResume; positionKey: string; onPageChange(): void; jump?: ReadingAnnotation }) {
+export function TabletReader({ bytes, format, annotations, onSelection, resume, positionKey, onPageChange, jump, toolbar }: { bytes: Uint8Array; format: "pdf" | "epub"; annotations: ReadingAnnotation[]; onSelection(selection: ReaderSelection): void; resume: TabletResume; positionKey: string; onPageChange(): void; jump?: ReadingAnnotation; toolbar?: HTMLElement | null }) {
   const host = useRef<HTMLDivElement>(null), page = useRef<HTMLDivElement>(null), html = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<PDFDocumentProxy>(), [epub, setEpub] = useState<TabletEpub>(), [requestedIndex, setIndex] = useState(() => resume.position(positionKey).index), [count, setCount] = useState(0), [error, setError] = useState(""), [chapterPath, setChapterPath] = useState(""), [width, setWidth] = useState(800), [renderedIndex, setRenderedIndex] = useState<number>();
@@ -142,5 +143,6 @@ export function TabletReader({ bytes, format, annotations, onSelection, resume, 
       document.removeEventListener("selectionchange", afterTouch);
     };
   }, []);
-  return <div className="tablet-reader" ref={host}><div className="reader-nav"><button disabled={index <= 0} onClick={() => turn(index - 1)}>Previous</button><span>{index + 1} / {count || "…"}</span><button disabled={index + 1 >= count} onClick={() => turn(index + 1)}>Next</button>{epub && <span>{epub.chapters[index]?.title}</span>}</div>{error && <p role="alert">{error}</p>}<div key={index} ref={scroller} className="reader-scroll" onMouseUp={select} onTouchEnd={select} onKeyUp={select}>{format === "pdf" ? <div className="tablet-pdf-page" ref={page}/> : <article className="tablet-epub epub-prose" ref={html}/>}</div></div>;
+  const navigation = <div className="reader-nav"><button aria-label="Previous" title="Previous" disabled={index <= 0} onClick={() => turn(index - 1)}>‹</button><span>{index + 1} / {count || "…"}</span><button aria-label="Next" title="Next" disabled={index + 1 >= count} onClick={() => turn(index + 1)}>›</button>{epub && <select aria-label="Chapter" value={index} title={epub.chapters[index]?.title} onChange={e => turn(Number(e.target.value))}>{epub.chapters.map((chapter, i) => <option key={i} value={i}>{chapter.title || `Chapter ${i + 1}`}</option>)}</select>}</div>;
+  return <div className="tablet-reader" ref={host}>{toolbar ? createPortal(navigation, toolbar) : toolbar === undefined ? navigation : null}{error && <p role="alert">{error}</p>}<div key={index} ref={scroller} className="reader-scroll" onMouseUp={select} onTouchEnd={select} onKeyUp={select}>{format === "pdf" ? <div className="tablet-pdf-page" ref={page}/> : <article className="tablet-epub epub-prose" ref={html}/>}</div></div>;
 }

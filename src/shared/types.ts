@@ -171,7 +171,7 @@ export interface WindowPreferences {
   maximized?: boolean;
 }
 
-export interface DeviceSyncStatus { role:string; connected:boolean; busy:boolean; invites:string[]; message:string; lastSyncMessage?:string; tablet?: { enabled:boolean; listening:boolean; address:string; addresses:string[]; connected:boolean; busy:boolean; message:string } }
+export interface DeviceSyncStatus { role:string; connected:boolean; busy:boolean; invites:string[]; message:string; lastSyncMessage?:string; lastSuccessAt?:string; tablet?: { enabled:boolean; listening:boolean; address:string; addresses:string[]; connected:boolean; busy:boolean; message:string; lastSuccessAt?:string } }
 export interface NotesDesktopApi {
   deviceSync?: {
     action(name:"status"|"host"|"join"|"forget"|"sync"|"tablet-invite"|"tablet-sync"|"tablet-forget", invite?:string): Promise<{ok:true;status:DeviceSyncStatus}|{ok:false;error:string}>;

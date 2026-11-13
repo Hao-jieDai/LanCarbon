@@ -1,3 +1,4 @@
+import { SyncStatus } from "./SyncStatus";
 import { ThemeSwitch } from "./ThemeSwitch";
 import type { RefObject } from "react";
 import { filterNotes } from "../shared/notes";
@@ -64,6 +65,6 @@ export function Sidebar(props: SidebarProps) {
       <span className="sync-control"><button title="Sync" onClick={props.onSync}>Sync</button><button title="Devices" aria-label="Devices" onClick={props.onDevices}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span>
       <button title="Environment Setup" aria-label="Environment Setup" onClick={props.onEnvironmentSetup}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6a5 5 0 0 0-6 6l-5 5a2 2 0 0 0 3 3l5-5a5 5 0 0 0 7-6l-3 3-3-3 3-3Z"/></svg></button>
       <button title="Data Location" aria-label="Data Location" onClick={props.onDataLocation}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h7l2 2h9v12H3Z"/></svg></button>
-    </div></footer>
+    </div><SyncStatus/></footer>
   </aside>;
 }

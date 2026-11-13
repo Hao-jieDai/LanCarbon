@@ -1,4 +1,5 @@
 const icons = {
+  addBook: "M4 3h12v18H4V3Zm3 0v18m11-14h6m-3-3v6",
   move: "M3 6h6l2 2h9v4M3 6v13h9m3-4h7m-3-3 3 3-3 3",
   delete: "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
   attachment: "m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9m-6 12 8-8",

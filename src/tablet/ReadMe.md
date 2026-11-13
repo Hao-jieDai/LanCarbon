@@ -1,5 +1,9 @@
 # LanCarbon · HarmonyOS release notes
 
+## 0.1.20
+
+Notes can join an existing Book with **Add to Book** beside Export. Drop local files into a Note or Book page; images appear inline and other files become links. PDF, EPUB and PPTX attachments open from Preview or Library using the same original, including attachments whose labels were renamed. Readers combine the title, navigation and actions in one row; EPUB chapters can be selected from that row. The bottom bar keeps the last successful sync time through other operations and restarts. PPTX chart axes and labels, Latin font substitution and font-loading order are corrected.
+
 ## 0.1.19
 
 Fixed cropped PPTX text in automatically growing and overflowing text boxes. Multi-line titles and body paragraphs retain their full glyphs. Explicit horizontal and vertical clipping in the source presentation is respected separately. Grouped text, pictures and charts now share the correct position and scale, including nested groups. Chart label sizes and theme-colored connectors are also corrected.
@@ -86,6 +90,10 @@ The first device build provided offline Notes, Books and attachments, PDF and EP
 ---
 
 # LanCarbon · 鸿蒙平板更新记录
+
+## 0.1.20
+
+在导出旁使用 **Add to Book** 将独立 Note 加入已有 Book。可将本地文件拖入 Note 或书页，图片内嵌，其他文件插为链接。PDF、EPUB 和 PPTX 附件可从 Preview 或 Library 打开同一份原件，已修改显示名的附件也能正确识别。阅读器将标题、翻页和操作合并为一行，EPUB 可在同一行选择章节。底栏保留上次成功同步时间，后续操作与重启不清除。修正 PPTX 图表坐标及标签、西文字体替代与字体加载顺序。
 
 ## 0.1.19
 

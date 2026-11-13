@@ -1,15 +1,22 @@
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import PptxRenderer from "pptx-browser";
 import "./presentation.css";
+import "@fontsource/tinos/latin-400.css";
+import "@fontsource/tinos/latin-700.css";
+import "@fontsource/tinos/latin-400-italic.css";
+import "@fontsource/tinos/latin-700-italic.css";
+import "@fontsource-variable/noto-serif-sc";
 
 interface Props {
+  toolbar?: HTMLElement | null;
   bytes: Uint8Array;
   name: string;
   initialSlide?: number;
   onTurn?(index: number): void;
 }
 
-export default function PresentationReader({ bytes, name, initialSlide = 0, onTurn }: Props) {
+export default function PresentationReader({ bytes, name, initialSlide = 0, onTurn, toolbar }: Props) {
   const [deck, setDeck] = useState<PptxRenderer>();
   const [requested, setRequested] = useState(initialSlide);
   const [error, setError] = useState("");
@@ -52,16 +59,17 @@ export default function PresentationReader({ bytes, name, initialSlide = 0, onTu
     setRequested(next);
     onTurn?.(next);
   }
+  const navigation = <div className="presentation-nav">{toolbar === undefined && <strong title={name}>{name}</strong>}
+      <button aria-label="Previous slide" disabled={!deck || !index} onClick={() => turn(index - 1)}>{toolbar === undefined ? "Previous" : "‹"}</button>
+      <span aria-live="polite">{deck ? `${index + 1} / ${deck.slideCount}` : "…"}</span>
+      <button aria-label="Next slide" disabled={!deck || index + 1 >= deck.slideCount} onClick={() => turn(index + 1)}>{toolbar === undefined ? "Next" : "›"}</button></div>;
   return <section className="presentation-reader" aria-label="Presentation reader" tabIndex={0}
     onKeyDown={event => {
       if (event.altKey || event.ctrlKey || event.metaKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault();
       turn(index + (event.key === "ArrowLeft" ? -1 : 1));
     }}>
-    <div className="presentation-nav"><strong title={name}>{name}</strong>
-      <button aria-label="Previous slide" disabled={!deck || !index} onClick={() => turn(index - 1)}>Previous</button>
-      <span aria-live="polite">{deck ? `${index + 1} / ${deck.slideCount}` : "…"}</span>
-      <button aria-label="Next slide" disabled={!deck || index + 1 >= deck.slideCount} onClick={() => turn(index + 1)}>Next</button></div>
+    {toolbar ? createPortal(navigation, toolbar) : toolbar === undefined ? navigation : null}
     {error && <p role="alert">{error}</p>}
     <div className="presentation-stage" ref={stage}/>
   </section>;

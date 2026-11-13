@@ -1,10 +1,15 @@
+import { prepareAttachments } from "./importAttachments";
+import { readDroppedFiles, type NativeFileDrop } from "./dropFiles";
+import { AddToBookDialog } from "./AddToBookDialog";
+import { readingDocument } from "./attachments";
+import { syncTimeLabel } from "../shared/syncReceipt";
 import { lazy, Suspense } from "react";
 import { validatePresentation } from "../shared/presentationArchive";
 import { isDocumentFormat, type DocumentFormat } from "../shared/library";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createNote } from "../shared/notes";
 import { createBook, addNoteToBook, getBookForNote } from "../shared/books";
-import { assetMarkdown, MAX_ASSET_BYTES, type Asset } from "../shared/assets";
+import { assetMarkdown, MAX_ASSET_BYTES } from "../shared/assets";
 import { annotationLocation, annotationNoteContent, type ReadingAnnotation, type AnnotationKind } from "../shared/annotations";
 import { renderMystPreview, type PreviewAssets } from "../preview/mystPreview";
 import type { Note } from "../shared/types";
@@ -69,6 +74,11 @@ export function TabletApp() {
       setSavedEndpoint(endpoint); setSavedModel(model); setKey(""); setNotice("Translation settings saved on this device");
     } finally { setSavingSettings(false); }
   }
+  const [joiningNote, setJoiningNote] = useState("");
+  const [lastSync, setLastSync] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const syncHistoryKey = () => "lancarbon-last-sync:" + storage.root;
+  const [readerToolbar, setReaderToolbar] = useState<HTMLDivElement | null>(null);
   const [writingAction, setWritingAction] = useState<WritingAction>();
   const [action, setAction] = useState<AnnotationAction>();
   const [invitation, setInvitation] = useState(""), [connection, setConnection] = useState(offline);
@@ -91,8 +101,9 @@ export function TabletApp() {
   const selectedTab = useRef<HTMLButtonElement>(null);
   useEffect(() => { selectedTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tabs.activeKey]);
   const active = tabs.activeKey.startsWith("note/") ? tabs.activeKey.slice(5) : "";
+  const activeRef = useRef(active); activeRef.current = active;
   const fileId = tabs.activeKey.startsWith("file/") ? tabs.activeKey.slice(5) : "";
-  const document = data.documents.find(d => d.id === fileId);
+  const document = readingDocument(data, fileId);
   const attachment = data.assets.find(a => a.id === fileId && !a.documentId);
   const [readerFile, setReaderFile] = useState<{ hash: string; bytes?: Uint8Array; error?: string }>();
   const [resume, setResume] = useState<TabletResume>();
@@ -130,6 +141,7 @@ export function TabletApp() {
     setSection(layout && selected === restored ? layout.section : restored === libraryWorkspace || restored.startsWith("file/") ? "library" : category(restored));
     setPreviewNotes(new Set(layout?.previews.filter(id => titles.has(noteTab(id)))));
     setResume(local);
+    try { setLastSync(localStorage.getItem(syncHistoryKey()) ?? ""); } catch { setLastSync(""); }
   }
   useLayoutEffect(() => {
     if (loaded && resume) resume.saveLayout({ tabs: tabs.visible, active: tabs.activeKey, section, previews: [...previewNotes] });
@@ -278,6 +290,17 @@ export function TabletApp() {
       }
     } finally { freeze(false); }
   };
+  async function joinBook(bookId: string) {
+    if (lockedRef.current) throw Error("Wait for the current operation to finish.");
+    freeze(true);
+    try {
+      await flush(); const current = dataRef.current;
+      const n = current.notes.find(n => n.id === joiningNote), book = current.books.find(b => b.id === bookId);
+      if (!n || !book || getBookForNote(current.books, n.id)) throw Error("The Note or Book has changed. Select it again.");
+      const next = { ...current, books: current.books.map(b => b.id === book.id ? addNoteToBook(b, n) : b) };
+      await storage.save(next); dataRef.current = next; setData(next); setSaved(true); setSection("books");
+    } finally { freeze(false); }
+  }
   const addBook = () => { if (lockedRef.current) return; const { book, homeNote } = createBook("Untitled Book"); const current = dataRef.current; change({ ...current, notes: [...current.notes, homeNote], books: [...current.books, book] }); openNote(homeNote.id); };
   const editNote = (patch: Partial<Note>) => {
     const previous = dataRef.current, updatedAt = new Date().toISOString();
@@ -289,6 +312,37 @@ export function TabletApp() {
         ? { ...book, settings: { ...book.settings, title: patch.title! }, updatedAt } : book)
     });
   };
+  const importAttachments = async (files: File[]) => {
+    if (lockedRef.current || !loaded) throw Error("Wait for the current operation to finish.");
+    freeze(true);
+    try {
+      await flush(); const result = await prepareAttachments(storage, dataRef.current, files);
+      await storage.save(result.data); dataRef.current = result.data; setData(result.data); setSaved(true);
+      return result.assets;
+    } finally { freeze(false); }
+  };
+  useEffect(() => {
+    const drop = async (event: Event) => {
+      const detail = (event as CustomEvent<NativeFileDrop>).detail, noteId = active;
+      try {
+        if (!noteId || lockedRef.current) {
+          await nativeCall("drop.release", { tokens: detail.files.map(f => f.token) });
+          throw Error("Open a Note or Book page to insert attachments.");
+        }
+        const files = await readDroppedFiles(detail);
+        if (activeRef.current !== noteId) throw Error("The page changed. Drop the files onto the intended page again.");
+        if (preview) {
+          const items = await importAttachments(files), current = dataRef.current;
+          change({ ...current, notes: current.notes.map(n => n.id === noteId ? { ...n, content: n.content + "\n\n" + items.map(assetMarkdown).join("\n\n"), updatedAt: new Date().toISOString() } : n) });
+        } else window.dispatchEvent(new CustomEvent("lancarbon-editor-files", { detail: { ...detail, files } }));
+      } catch (e) { setNotice(reason(e)); }
+    };
+    const listener = (event: Event) => { void drop(event); };
+    const failed = () => setNotice("Could not read the dropped files. Try Attachment to choose the files.");
+    window.addEventListener("lancarbon-drop-error", failed);
+    window.addEventListener("lancarbon-native-files", listener);
+    return () => { window.removeEventListener("lancarbon-native-files", listener); window.removeEventListener("lancarbon-drop-error", failed); };
+  });
   const imported = async (file: File, asDocument: boolean) => {
     if (lockedRef.current || !loaded) return;
     freeze(true);
@@ -303,8 +357,8 @@ export function TabletApp() {
       if (asDocument) {
         if (!next.documents.some(d => d.sha256 === hash)) next = { ...next, documents: [...next.documents, { id: "import:" + hash + "." + ext, folderId: folder, relativePath: folderLocation(next.folders, folder) + "/" + hash + "." + ext, sha256: hash, title: file.name.slice(0, 200), format: ext as DocumentFormat, source: "import", size: bytes.length, createdAt: now, version: 1 }] };
       } else {
-        const asset: Asset = { id: hash + "." + ext, file: hash + "." + ext, name: file.name, size: bytes.length, mime: file.type || "application/octet-stream", createdAt: now, version: 1 };
-        next = { ...next, assets: next.assets.some(a => a.id === asset.id) ? next.assets : [...next.assets, asset], notes: next.notes.map(n => n.id === active ? { ...n, content: n.content + "\n\n" + assetMarkdown(asset) + "\n", updatedAt: now } : n) };
+        const prepared = await prepareAttachments(storage, next, [file]);
+        next = { ...prepared.data, notes: next.notes.map(n => n.id === active ? { ...n, content: n.content + "\n\n" + assetMarkdown(prepared.assets[0]) + "\n", updatedAt: now } : n) };
       }
       await storage.save(next); dataRef.current = next; setData(next); setSaved(true); setRevision(n => n + 1); setNotice("File saved on this device");
       if (asDocument && browsingLibrary) {
@@ -353,7 +407,7 @@ export function TabletApp() {
   const applyAnnotation = async (comment: string) => {
     if (!action || lockedRef.current) throw Error("Wait for the current operation to finish.");
     const current = dataRef.current, annotation = action.annotation;
-    if (!current.documents.some(d => d.id === annotation.documentId && d.sha256 === annotation.fingerprint)) throw Error("The document has changed. Reopen it to continue.");
+    if (readingDocument(current, annotation.documentId)?.sha256 !== annotation.fingerprint) throw Error("The document has changed. Reopen it to continue.");
     const updated = { ...annotation, comment, updatedAt: new Date().toISOString() };
     const annotations = action.mode === "create" ? [...current.annotations, updated]
       : action.mode === "delete" ? current.annotations.filter(a => a.id !== annotation.id)
@@ -427,9 +481,10 @@ export function TabletApp() {
       }, locked: value => {
         if (value && lockedRef.current) throw Error("A file operation is in progress. Try syncing when it finishes.");
         if (value) { setWritingAction(undefined); setRemovingFile(""); setFolderAction(undefined); }
-        freeze(value);
+        freeze(value); setSyncing(value);
       },
-      finished: async message => {
+      finished: async (message, completedAt) => {
+        if (completedAt) { localStorage.setItem(syncHistoryKey(), completedAt); setLastSync(completedAt); }
         const value = await storage.load();
         dataRef.current = value; setData(value); setSaved(true); setRevision(n => n + 1);
         setSelection(undefined); setJump(undefined); setNotice(message);
@@ -461,7 +516,7 @@ export function TabletApp() {
   }), [note, preview, data.notes, assets]);
   const slides = resume && readerFile?.hash === readerHash && readerFile?.bytes ?
     <Suspense fallback={<p role="status">Opening presentation…</p>}><PresentationReader key={readerKey}
-      bytes={readerFile.bytes} name={document?.title ?? attachment?.name ?? "Presentation"}
+      bytes={readerFile.bytes} name={document?.title ?? attachment?.name ?? "Presentation"} toolbar={readerToolbar}
       initialSlide={resume.position(readerKey).index} onTurn={index => resume.update(readerKey, { index, fraction: 0 })}/></Suspense> :
     <p role="status">{readerFile?.error ?? "Opening presentation…"}</p>;
   return <div className="tablet-app">
@@ -488,13 +543,13 @@ export function TabletApp() {
       {guidePage ? <TabletGuide key={guidePage.key} page={guidePage} articleRef={previewArea}/> : tabs.activeKey === readmeTab ? <TabletReadMe articleRef={previewArea}/> : browsingLibrary ? <TabletLibrary scroll={libraryScroll} data={data} location={{collection: location.collection, folderId: folder}} filters={filters} onFilter={setFilters}
         onImport={() => libraryInput.current?.click()} onCreate={() => setFolderAction({kind: "create", parentId: folder})}
         onRefresh={storage.root ? () => run(() => directoryJob("refresh")) : undefined}
-        onOpen={id => openTab(fileTab(id))} onMove={id => setFolderAction({kind: "move", documentId: id})} onDelete={setRemovingFile}/> : document ? <><div className="content-toolbar"><strong>{document.title}</strong>{document.format !== "pptx" && (["highlight", "underline", "comment"] as const).map(kind =>
+        onOpen={id => openTab(fileTab(id))} onMove={id => setFolderAction({kind: "move", documentId: id})} onDelete={setRemovingFile}/> : document ? <><div className="content-toolbar reading-toolbar"><strong title={document.title}>{document.title}</strong><div className="reading-navigation" ref={setReaderToolbar}/><div className="reading-actions">{document.format !== "pptx" && (["highlight", "underline", "comment"] as const).map(kind =>
         <WritingButton icon={kind} key={kind} label={kind} disabled={!selection || locked} onClick={() => annotate(kind)}/>)}
-        <WritingButton icon="delete" label={`Delete ${document.title}`} disabled={data.assets.some(a => a.documentId === fileId && a.systemManaged)} onClick={() => setRemovingFile(fileId)}/>
-        <WritingButton icon="move" label="Move document" onClick={() => setFolderAction({kind:"move", documentId:fileId})}/>
-      </div>
+        <WritingButton icon="delete" label={`Delete ${document.title}`} disabled={!!attachment?.systemManaged || data.assets.some(a => a.documentId === fileId && a.systemManaged)} onClick={() => setRemovingFile(fileId)}/>
+        {!attachment && <WritingButton icon="move" label="Move document" onClick={() => setFolderAction({kind:"move", documentId:fileId})}/>}
+      </div></div>
       {resume && readerFile?.hash === document.sha256 && readerFile.bytes ? document.format === "pptx" ? slides : <TabletReader key={JSON.stringify([resume?.root, readerKey])} resume={resume} positionKey={readerKey}
-        onPageChange={() => setSelection(undefined)}
+        toolbar={readerToolbar} onPageChange={() => setSelection(undefined)}
         bytes={readerFile.bytes} format={document.format} annotations={currentAnnotations} jump={jump} onSelection={value => { setSelection(value); selected(value.text); }}/>
         : <p role="status">{readerFile?.hash === document.sha256 && readerFile.error || "Opening document…"}</p>}
       {document.format !== "pptx" && <details className="annotation-list"><summary>Annotations ({currentAnnotations.length})</summary><button onClick={() => { const n = createNote({ title: document.title.slice(0, 90) + " · Annotations", content: annotationNoteContent(document.title, document.id, currentAnnotations, new Date().toISOString()) }); change({ ...dataRef.current, notes: [...dataRef.current.notes, n] }); openNote(n.id); }}>Export to Note</button>{currentAnnotations.map(a => <div key={a.id}><button onClick={() => setJump({ ...a })}>{annotationLocation(a)}</button><button onClick={() => setAction({ mode: "edit", annotation: a })}>Edit</button><button onClick={() => setAction({ mode: "delete", annotation: a })}>Delete</button><blockquote>{a.quote}</blockquote><p>{a.comment}</p></div>)}</details>}</> : attachment ? <>
@@ -505,14 +560,15 @@ export function TabletApp() {
         <WritingButton icon="attachment" label="Attachment" onClick={() => assetInput.current?.click()}/>
         {storage.available && <WritingButton icon="exportPage" label={activeBook ? "Export page" : "Export Note"} onClick={() => run(() => directoryJob("note"))}/>}
         {activeBook && storage.available && <WritingButton icon="exportBook" label="Export Book" onClick={() => run(() => directoryJob("book"))}/>}
+        {!activeBook && <WritingButton icon="addBook" label="Add to Book" onClick={() => setJoiningNote(active)}/>}
         {activeBook && activePage && !isBookHome && <WritingButton icon="move" label={`Move ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "move", bookId: activeBook.id, pageId: activePage.id })}/>}
         {activeBook && activePage ? isBookHome
           ? <WritingButton icon="delete" label={`Delete Book ${activeBook.settings.title || "Untitled Book"}`} onClick={() => setWritingAction({ kind: "book", bookId: activeBook.id })}/>
           : <WritingButton icon="delete" label={`Delete page ${note.title || "Untitled Page"}`} onClick={() => setWritingAction({ kind: "page", bookId: activeBook.id, pageId: activePage.id })}/>
           : <WritingButton icon="delete" label={`Delete Note ${note.title || "Untitled Note"}`} onClick={() => setWritingAction({ kind: "note", noteId: active })}/>}
-      </div>{preview ? <article key={tabs.activeKey} ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) e.preventDefault(); }} dangerouslySetInnerHTML={previewMarkup}/> : <div className="tablet-editor"><MarkdownEditor theme={theme} key={JSON.stringify([resume?.root, note.id, revision])} value={note.content}
+      </div>{preview ? <article key={tabs.activeKey} ref={previewArea} className="tablet-preview" onClick={e => { const link = (e.target as HTMLElement).closest("a"); if (link) { e.preventDefault(); const asset = dataRef.current.assets.find(a => a.id === link.getAttribute("data-asset-id")); if (asset) openTab(fileTab(asset.documentId ?? asset.id)); } }} dangerouslySetInnerHTML={previewMarkup}/> : <div className="tablet-editor"><MarkdownEditor theme={theme} key={JSON.stringify([resume?.root, note.id, revision])} value={note.content}
           initialPosition={resume?.position(tabs.activeKey)} onPositionChange={change => resume?.update(tabs.activeKey, change)}
-          compactToolbar visible={!locked} onChange={content => editNote({ content })} onTextSelection={selected}/></div>}</> : <div className="empty-state"><h1>Start writing</h1><p>Create a Note or Book, or import a PDF, EPUB or PPTX into Library.</p><p>Write and read offline. Connect to translate or sync.</p></div>}
+          importAttachments={importAttachments} compactToolbar visible={true} onChange={content => editNote({ content })} onTextSelection={selected}/></div>}</> : <div className="empty-state"><h1>Start writing</h1><p>Create a Note or Book, or import a PDF, EPUB or PPTX into Library.</p><p>Write and read offline. Connect to translate or sync.</p></div>}
     </main>{panel && <aside className="tablet-panel"><div className="panel-heading"><strong>{panel === "translation" ? "Translation" : "Sync"}</strong><button onClick={() => setPanel(undefined)}>×</button></div>{panel === "translation" ? <><label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> Continuous translation (Z)</label><textarea aria-label="Translation source" placeholder="Select text or paste it here to translate" maxLength={20000} value={source} onChange={e => setSource(e.target.value)}/><button onClick={() => setSource("")}>Clear selection</button><details><summary>Translation settings</summary><fieldset disabled={savingSettings} className="translation-fields">
       <label>HTTPS endpoint<input value={endpoint} onChange={e => { settingsChanged.current = true; setEndpoint(e.target.value); }}/></label>
       <label>Model ID<input value={model} onChange={e => { settingsChanged.current = true; setModel(e.target.value); }}/></label>
@@ -523,13 +579,14 @@ export function TabletApp() {
       {!connection.connected && <button disabled={locked || connection.connecting || !loaded || (!connection.host && !invitation.trim())} onClick={() => run(async () => { await sync.current?.connect(invitation || undefined); })}>Connect</button>}
       <button disabled={!connection.connected || locked} onClick={() => run(async () => { await sync.current?.trigger(); })}>Sync now</button>
       {connection.connected && <button disabled={locked} onClick={() => run(async () => { await sync.current?.pause(); })}>Disconnect</button>}
-      {connection.host && <button disabled={locked || connection.connecting} onClick={() => run(async () => { await sync.current?.forget(); setInvitation(""); })}>Forget pairing</button>}</>}</aside>}</div>
+      {connection.host && <button disabled={locked || connection.connecting} onClick={() => run(async () => { await sync.current?.forget(); localStorage.removeItem(syncHistoryKey()); setLastSync(""); setInvitation(""); })}>Forget pairing</button>}</>}</aside>}</div>
+    {joiningNote && <AddToBookDialog books={data.books} apply={joinBook} close={() => setJoiningNote("")}/>}
     {folderAction && <FolderDialog data={data} action={folderAction} apply={applyFolder} close={() => setFolderAction(undefined)}/>}
     {removingFile && (data.documents.some(d => d.id === removingFile) || data.assets.some(a => a.id === removingFile)) &&
       <LibraryDeleteDialog data={data} id={removingFile} onNote={openNote} onRemove={removeFile} close={() => setRemovingFile("")}/>}
     {writingAction && <WritingDialog data={data} action={writingAction} apply={applyWriting} close={() => setWritingAction(undefined)}/>}
     {action && <AnnotationDialog action={action} apply={applyAnnotation} close={() => setAction(undefined)}/>}
-    <div className="tablet-status" role="status">{notice}</div>
+    <div className="tablet-status"><span className="tablet-notice" role="status">{notice}</span><span className="tablet-sync-status" title={lastSync ? new Date(lastSync).toLocaleString() : undefined}>{syncTimeLabel(lastSync)}{syncing ? " · Syncing…" : connection.host ? connection.connected ? " · Connected" : " · Disconnected" : ""}</span></div>
     <input hidden ref={assetInput} type="file" onChange={e => { const file = e.target.files?.[0]; if (file) run(() => imported(file, false)); e.target.value = ""; }}/>
     <input hidden ref={libraryInput} type="file" accept=".pdf,.epub,.pptx" onChange={e => { const file = e.target.files?.[0]; if (file) run(() => imported(file, true)); e.target.value = ""; }}/>
     <input hidden ref={invitationInput} type="file" accept=".json" onChange={e => { const file = e.target.files?.[0]; if (file) run(async () => { if (file.size > 20000) throw Error("Invalid invitation file"); const text = await file.text(); setInvitation(text); await sync.current?.connect(text); }); e.target.value = ""; }}/>

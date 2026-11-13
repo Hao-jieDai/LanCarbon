@@ -1,4 +1,6 @@
 import { checkPresentationSync } from "../src/shared/library";
+import { SyncHistory } from "./sync-history";
+import { syncReceipt, type SyncReceipt } from "../src/shared/syncReceipt";
 import tls from "node:tls";
 import net from "node:net";
 import os from "node:os";
@@ -108,6 +110,7 @@ type Session = {
   blobs: Awaited<ReturnType<typeof inventory>>;
   directory: string;
   target?: SyncData;
+  committed?: boolean;
 };
 export interface DeviceSyncHooks {
   acquire?(): () => void;
@@ -149,10 +152,12 @@ export class DeviceSyncPeer {
   private release?: () => void;
   private last = "";
   private networking = "";
-  constructor(private readonly config: string, private readonly hooks: DeviceSyncHooks, private readonly port = PORT) { }
+  constructor(private readonly config: string, private readonly hooks: DeviceSyncHooks, private readonly port = PORT, historyName = "windows") { this.history = new SyncHistory(config, "sync-history-" + historyName + ".json"); }
+  private history: SyncHistory;
+  async clearHistory() { await this.history.clear(); }
   status() {
     const addresses = Object.values(os.networkInterfaces()).flat().filter(a => a && !a.internal && a.family === "IPv4").map(a => a!.address);
-    return { role: this.pair?.role ?? "off", connected: !!this.peer, busy: this.active || this.preparing || !!this.session, message: this.last || this.networking,
+    return { role: this.pair?.role ?? "off", connected: !!this.peer, busy: this.active || this.preparing || !!this.session, message: this.last || this.networking, lastSuccessAt: this.history.get(this.hooks.location().roots.data),
       invites: this.pair?.role === "host" ? addresses.map(ip => "LC1:" + ip + ":" + this.port + ":" + this.pair!.secret) : [] };
   }
   async restore() {
@@ -206,6 +211,7 @@ export class DeviceSyncPeer {
       this.connect();
     if (persist)
       try {
+        await this.clearHistory();
         await writeManaged(this.config, "device-pair.bin", await this.hooks.encrypt(JSON.stringify(p)), true);
       }
       catch (e) {
@@ -261,7 +267,7 @@ export class DeviceSyncPeer {
   }
   close() { this.pair = undefined; clearTimeout(this.retry); this.connecting?.destroy(); this.connecting = undefined; this.peer?.close(); this.peer = undefined; this.server?.close(); this.server = undefined; this.epoch++; }
   async forget() { if (this.active || this.preparing || this.session)
-    throw Error("Sync is in progress."); this.close(); await fs.rm(path.join(this.config, "device-pair.bin"), { force: true }); this.last = ""; }
+    throw Error("Sync is in progress."); this.close(); await fs.rm(path.join(this.config, "device-pair.bin"), { force: true }); await this.clearHistory(); this.last = ""; }
   private async begin(peerSupportsPptx: boolean) {
     if (this.preparing || this.session)
       throw Error("A sync is already in progress.");
@@ -283,7 +289,7 @@ export class DeviceSyncPeer {
       const directory = await fs.mkdtemp(path.join(root, "incoming-"));
       await fs.writeFile(path.join(directory, "owner.pid"), String(process.pid), { flag: "wx" });
       this.session = { roots, store, before, blobs, directory };
-      return { data: before.data, workspace, pptx: true };
+      return { data: before.data, workspace, pptx: true, syncReceipt: true };
     }
     catch (e) {
       this.release?.(); this.release = undefined;
@@ -356,6 +362,7 @@ export class DeviceSyncPeer {
       await inventory(s.roots, fresh.data);
       if (signature(fresh.data) !== signature(s.target!))
         await applyData(s.roots, fresh, s.target!, s.blobs);
+      s.committed = true;
     });
   }
   private async handle(action: string, value: any) {
@@ -387,8 +394,9 @@ export class DeviceSyncPeer {
     if (action === "commit")
       return this.commit();
     if (action === "end") {
-      this.last = String(value ?? "");
-      await this.end();
+      const receipt = this.session?.committed ? syncReceipt(value) : undefined;
+      this.last = receipt?.message ?? (typeof value === "string" ? value : "Sync finished");
+      try { if (receipt) await this.history.set(this.session!.roots.data, receipt.completedAt); } finally { await this.end(); }
       return;
     }
     throw Error("Unknown sync request.");
@@ -405,6 +413,7 @@ export class DeviceSyncPeer {
       throw Error("Sync is already running.");
     this.active = true;
     this.last = "Syncing…";
+    let ended = false;
     try {
       await this.begin(true);
       const remote = await peer.request("begin", { pptx: true });
@@ -425,7 +434,12 @@ export class DeviceSyncPeer {
       await peer.request("commit");
       await this.commit();
       await writeManaged(root, key, Buffer.from(JSON.stringify(hashes(result))), true);
-      this.last = "Synced at " + new Date().toLocaleTimeString() + (conflicts.length ? " · Notes with conflicts: " + conflicts.join(", ") : "");
+      const completedAt = new Date().toISOString();
+      this.last = "Synced at " + new Date(completedAt).toLocaleTimeString() + (conflicts.length ? " · Notes with conflicts: " + conflicts.join(", ") : "");
+      const receipt: SyncReceipt = { message: this.last, completedAt };
+      await peer.request("end", remote.syncReceipt === true ? receipt : this.last);
+      ended = true;
+      await this.history.set(s.roots.data, completedAt);
     }
     catch (e) {
       this.last = "Sync failed: " + reason(e);
@@ -433,7 +447,7 @@ export class DeviceSyncPeer {
     }
     finally {
       try {
-        if (this.peer === peer)
+        if (!ended && this.peer === peer)
           await peer.request("end", this.last);
       }
       finally {

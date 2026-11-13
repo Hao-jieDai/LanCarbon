@@ -10,6 +10,8 @@ Use the arrows beside books and chapters to expand or collapse them. This tablet
 
 Use **Attachment** to insert an image or link to a file. To make a copy before syncing, choose **Export Note**, **Export page** or **Export Book**. Open **Exports** under your workspace folder in Files to find the Markdown and referenced attachments.
 
+To move a standalone Note into a Book, choose **Add to Book** beside Export and select the destination. Its content and attachments stay with the same Note. In Edit, drag local files from Files into the text: images appear inline and other files become links. In Preview, click a PDF, EPUB or PPTX attachment to open its reading tab.
+
 ---
 
 # 笔记与书籍
@@ -23,3 +25,6 @@ Use **Attachment** to insert an image or link to a file. To make a copy before s
 点书名或章节旁的箭头可展开或折叠目录。切换标签或重新打开软件时，平板会记住你的选择。
 
 点 **Attachment** 插入图片或文件链接。尚未同步时，也可以点 **Export Note**、**Export page** 或 **Export Book**，在系统文件管理的工作目录 **Exports** 下找到 Markdown 和引用的附件。
+
+
+独立 Note 可用导出旁的 **Add to Book** 选择目标书籍，正文和附件继续属于同一篇 Note。在 Edit 中可从文件管理拖入本地文件：图片内嵌，其他文件插为链接。在 Preview 中点击 PDF、EPUB 或 PPTX 附件即可打开阅读标签。

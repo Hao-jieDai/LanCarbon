@@ -808,7 +808,8 @@ test('resumes writing cursor, independent view scrolls and modes; explicitly clo
   await expect(page.locator('.save-status')).toHaveText('Saved'); await page.reload();
   await expect(page.locator('.tablet-tab-open')).toHaveText(['Lecture','Course']);
   await expect(tab('Course')).toHaveAttribute('aria-current','page');
-  await expect.poll(()=>article.evaluate(el=>el.scrollTop)).toBe(370);
+  // Fractional restoration can round by one CSS pixel after layout.
+  await expect.poll(()=>article.evaluate(el=>Math.abs(el.scrollTop-370))).toBeLessThanOrEqual(1);
   await tab('Lecture').click();
   await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBe(540);
   await editor.press('x'); await expect(page.locator('.cm-line').first()).toHaveText('abx 0');

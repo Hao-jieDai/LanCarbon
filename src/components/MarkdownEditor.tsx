@@ -34,6 +34,7 @@ interface MarkdownEditorProps {
   visible?: boolean;
   compactToolbar?: boolean;
   onTextSelection?(text: string): void;
+  importAttachments?(files: File[]): Promise<Asset[]>;
   onChange(value: string): void;
 }
 
@@ -70,7 +71,7 @@ function editorTheme(theme: Theme) {
   ];
 }
 
-export function MarkdownEditor({ session, initialPosition, onPositionChange, value, theme, visible = true, onChange, onTextSelection, compactToolbar = false, resourceNotes = [], resourceBooks = [], beforeResourceChange, onResourcesChanged,bibliographyBook,onBibliographyBookChange,navigation,onNavigated }: MarkdownEditorProps) {
+export function MarkdownEditor({ session, initialPosition, onPositionChange, value, theme, visible = true, onChange, onTextSelection, importAttachments, compactToolbar = false, resourceNotes = [], resourceBooks = [], beforeResourceChange, onResourcesChanged,bibliographyBook,onBibliographyBookChange,navigation,onNavigated }: MarkdownEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -103,6 +104,7 @@ export function MarkdownEditor({ session, initialPosition, onPositionChange, val
     const expected = viewRef.current;
     setImporting(true); setMessage("");
     try {
+      if (importAttachments) { insertAssets(await importAttachments(files), expected); return; }
       await beforeResourceChange?.();
       if (files.length > 20) throw new Error("Import up to 20 files at a time");
       const imported: Asset[] = [];
@@ -118,6 +120,19 @@ export function MarkdownEditor({ session, initialPosition, onPositionChange, val
       insertAssets(imported,expected);
     } catch (error) { setMessage(String(error)); } finally { setImporting(false); }
   };
+  useEffect(() => {
+    if (!visible || !importAttachments) return;
+    const receive = (event: Event) => {
+      const drop = event as CustomEvent<{ files: File[]; x: number; y: number }>;
+      const view = viewRef.current;
+      if (!view || importing) return;
+      const pos = view.posAtCoords({ x: drop.detail.x, y: drop.detail.y });
+      if (pos != null) view.dispatch({ selection: { anchor: pos } });
+      void importFiles(drop.detail.files, false);
+    };
+    window.addEventListener("lancarbon-editor-files", receive);
+    return () => window.removeEventListener("lancarbon-editor-files", receive);
+  });
   const command = (value: Command) => {
     if (viewRef.current) setMessage(runCommand(viewRef.current, value) ?? "");
   };
@@ -214,15 +229,18 @@ export function MarkdownEditor({ session, initialPosition, onPositionChange, val
   return <div className="markdown-workspace" hidden={!visible}
     data-text-selected={compactToolbar && editorView?.state.selection.ranges.some(range => !range.empty) || undefined}
     onPasteCapture={event => {
-      if (!window.notesDesktop?.assets || !event.clipboardData.files.length) return;
+      if ((!window.notesDesktop?.assets && !importAttachments) || !event.clipboardData.files.length) return;
       const files = Array.from(event.clipboardData.files).filter(file => file.type.startsWith("image/"));
       if (!files.length) return;
       event.preventDefault(); event.stopPropagation(); if (!importing) void importFiles(files,true);
     }}
-    onDragOver={event => { if (window.notesDesktop?.assets && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+    onDragOver={event => { if ((window.notesDesktop?.assets || importAttachments) && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
     onDropCapture={event => {
-      if (!window.notesDesktop?.assets || !event.dataTransfer.files.length) return;
-      event.preventDefault(); event.stopPropagation(); if (!importing) void importFiles(Array.from(event.dataTransfer.files),false);
+      if ((!window.notesDesktop?.assets && !importAttachments) || !event.dataTransfer.files.length) return;
+      event.preventDefault(); event.stopPropagation();
+      const view = viewRef.current, pos = view?.posAtCoords({ x: event.clientX, y: event.clientY });
+      if (view && pos != null) view.dispatch({ selection: { anchor: pos } });
+      if (!importing) void importFiles(Array.from(event.dataTransfer.files),false);
     }}>
     {visible && window.notesDesktop?.assets && <div className="asset-toolbar" aria-label="Attachments">
       <button disabled={importing} onClick={() => void chooseAssets(true)}>Insert image</button>

@@ -123,3 +123,16 @@
 @media(max-width:650px){.formula-template-group{grid-template-columns:minmax(0,1fr);gap:4px}}
 
 .tablet-preview, .content-toolbar input[aria-label="Note title"], .content-toolbar input[aria-label="Book title"] { font-family:var(--serif); }
+
+.tablet-status{display:flex;align-items:center;gap:16px;flex-shrink:0;color:var(--muted)}
+.tablet-notice{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tablet-sync-status{flex-shrink:0;font-variant-numeric:tabular-nums}
+.reading-toolbar{flex-wrap:nowrap;gap:10px;container-type:inline-size}
+.reading-toolbar>strong{min-width:50px;font-size:15px}
+.reading-navigation{min-width:0;flex:0 1 auto}
+.reading-actions{display:flex;flex-shrink:0;gap:4px}
+.reading-navigation .reader-nav,.reading-navigation .presentation-nav{padding:0;border:0;gap:6px;white-space:nowrap;min-width:0}
+.reading-navigation button{padding:4px;min-width:34px;min-height:34px;font-size:22px;line-height:1}
+.reading-navigation select{width:clamp(60px,15vw,220px);max-width:100%;text-overflow:ellipsis;min-width:0;padding:6px}
+.reading-navigation span{font-size:13px;font-variant-numeric:tabular-nums}
+@media(max-width:800px){.reading-toolbar{gap:4px;padding:6px}.reading-actions{gap:0}.reading-actions .writing-action{width:30px;height:34px;padding:5px}.reading-navigation select{width:80px}.tablet-notice{display:none}.tablet-status{justify-content:flex-end}}

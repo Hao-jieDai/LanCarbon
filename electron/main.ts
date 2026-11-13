@@ -370,7 +370,7 @@ app.whenReady().then(async () => {
   let lastPeer: "windows" | "tablet" = "windows";
   const makePeer = (name: typeof lastPeer) => new DeviceSyncPeer(configurationDirectory, {
     ...deviceHooks, finished: () => { lastPeer = name; deviceHooks.finished(); }
-  });
+  }, undefined, name);
   const devicePeer = makePeer("windows");
   const tabletHost = new HarmonySyncHost(configurationDirectory, makePeer("tablet"), secretCodec);
   ipcMain.handle("device-sync:action",async(event,name,invite)=>{

@@ -1208,3 +1208,6 @@ button.usage-heat-cell:hover, button.usage-heat-cell:focus-visible { outline: 2p
 .sync-control { display:inline-flex; align-items:center; }
 .sync-control button + button { padding-inline:3px; }
 .sync-control svg { width:12px; }
+
+.sync-status{font-size:11px;color:var(--footer-copy);line-height:1.6;padding:4px 8px 0;font-variant-numeric:tabular-nums}
+.sync-status>div{display:flex;flex-wrap:wrap;gap:0 8px}.sync-status small{font-size:inherit;opacity:.8}

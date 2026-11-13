@@ -1,3 +1,4 @@
+import { SyncHistory } from "../electron/sync-history";
 import { createLibraryFolder, moveDocument } from "../src/tablet/folders";
 // @vitest-environment node
 import { afterEach, expect, it } from "vitest";
@@ -61,10 +62,10 @@ it("syncs a tablet guest through verified TLS to the real Windows protocol, pres
     denied.once("secureConnect", () => denied.write(JSON.stringify({ token: "0".repeat(64) }) + "\n"));
   });
   expect(peer.status().connected).toBe(false);
-  const tablet = new MemoryStorage(); let locked = false, finished = "";
+  const tablet = new MemoryStorage(); let locked = false, finished = "", completedAt = "";
   const socket = tls.connect({ host: bridge.invitation.host, port: bridge.invitation.port, ca: bridge.invitation.ca, rejectUnauthorized: true });
   const wire: SyncWire = { send: text => socket.write(text), close: () => socket.destroy() };
-  const guest = new TabletSync(wire, tablet, { flush: async () => {}, locked: value => { locked = value; }, finished: async message => { finished = message; } }); cleanup.push(async () => { guest.disconnect(); await delay(70); });
+  const guest = new TabletSync(wire, tablet, { flush: async () => {}, locked: value => { locked = value; }, finished: async (message, at) => { finished = message; if (at) completedAt = at; } }); cleanup.push(async () => { guest.disconnect(); await delay(70); });
   let header = "", ready = false;
   socket.on("error", () => wire.onClose?.()); socket.on("close", () => wire.onClose?.()); socket.setEncoding("utf8");
   socket.on("data", (text: string) => { if (ready) wire.onData?.(text); else { header += text; const end = header.indexOf("\n"); if (end >= 0) { expect(JSON.parse(header.slice(0, end))).toEqual({ bridge: "ready" }); ready = true; wire.onData?.(header.slice(end + 1)); } } });
@@ -72,6 +73,9 @@ it("syncs a tablet guest through verified TLS to the real Windows protocol, pres
   await until(() => ready && peer.status().connected);
   await peer.sync(); expect(tablet.data.notes).toHaveLength(2); expect(tablet.data.books[0].id).toBe(book.id); expect(tablet.blobs.get(asset.id.split(".")[0])?.length).toBe(700000); expect(locked).toBe(false);
   expect([...fileRefs(tablet.data)]).toEqual([...files(tablet.data)]);
+  expect(completedAt).toBe(peer.status().lastSuccessAt);
+  expect(completedAt).toMatch(/^20/);
+  expect(new SyncHistory(root, "sync-history-windows.json").get(roots.data)).toBe(completedAt);
   expect(tablet.data.documents[0].id).toBe(document.id); expect(tablet.data.annotations[0].quote).toBe("Climate change");
   tablet.data.annotations[0].comment = "平板上的阅读记录";
   tablet.data.notes.find(n => n.id === note.id)!.content = "Tablet edit 中文";
@@ -81,7 +85,9 @@ it("syncs a tablet guest through verified TLS to the real Windows protocol, pres
   const w = (await store.loadWorkspace()).workspace; w.notes.find(n => n.id === note.id)!.content = "Desktop edit"; await store.saveWorkspace(w); tablet.data.notes.find(n => n.id === note.id)!.content = "Conflicting tablet edit";
   await peer.sync(); expect(tablet.data.notes.map(n => n.content)).toEqual(expect.arrayContaining(["Desktop edit", "Conflicting tablet edit"]));
   const second = await assets.importBytes("second.txt", Buffer.alloc(800000, 10), false); tablet.rejectHash = second.id.split(".")[0]; const before = structuredClone(tablet.data);
-  await expect(peer.sync()).rejects.toThrow(/storage full/); expect(tablet.data).toEqual(before); expect(locked).toBe(false);
+  const lastSuccess = completedAt;
+  await expect(peer.sync()).rejects.toThrow(/storage full/);
+  expect(completedAt).toBe(lastSuccess); expect(peer.status().lastSuccessAt).toBe(lastSuccess); expect(tablet.data).toEqual(before); expect(locked).toBe(false);
   tablet.rejectHash = ""; await peer.sync(); expect(tablet.data.assets).toHaveLength(2);
   const after = await snapshot(roots, store); expect(hashes(tablet.data)).toEqual(hashes(after.data));
   const courseFolder = createLibraryFolder(tablet.data.folders, null, "Courses");

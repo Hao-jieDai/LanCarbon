@@ -1,3 +1,4 @@
+import { syncReceipt } from "../shared/syncReceipt";
 import { checkPresentationSync } from "../shared/library";
 import { CHUNK, fileRefs, fromBase64, sha256, toBase64, validateData, type TabletData } from "./model";
 import type { TabletStorage } from "./storage";
@@ -12,8 +13,8 @@ export class TabletSync {
   private pending = new Map<number, { done: (v: unknown) => void; fail: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private queue: Promise<unknown> = Promise.resolve();
   private shutdown: Promise<void> = Promise.resolve();
-  private session?: { data: TabletData; staged?: TabletData; source?: { hash: string; bytes: Uint8Array }; refs: Map<string, { hash: string; size: number }> };
-  constructor(private wire: SyncWire, private store: TabletStorage, private hooks: { flush(): Promise<void>; locked(value: boolean): void; finished(message: string): Promise<void> }) {
+  private session?: { data: TabletData; staged?: TabletData; committed?: boolean; source?: { hash: string; bytes: Uint8Array }; refs: Map<string, { hash: string; size: number }> };
+  constructor(private wire: SyncWire, private store: TabletStorage, private hooks: { flush(): Promise<void>; locked(value: boolean): void; finished(message: string, completedAt?: string): Promise<void> }) {
     wire.onData = text => this.receive(text);
     wire.onClose = () => this.disconnect();
   }
@@ -62,11 +63,16 @@ export class TabletSync {
         checkPresentationSync(data.documents, (value as { pptx?: boolean } | undefined)?.pptx === true);
         const workspace = await this.store.identity();
         this.session = { data, refs: new Map([...fileRefs(data).values()].map(v => [v.hash, v])) };
-        return { data, workspace, pptx: true };
+        return { data, workspace, pptx: true, syncReceipt: true };
       }
       catch (e) { this.hooks.locked(false); throw e; }
     }
-    if (action === "end") { if (!this.session) return; this.session = undefined; this.hooks.locked(false); await this.hooks.finished(String(value ?? "Sync finished")); return; }
+    if (action === "end") {
+      if (!this.session) return;
+      const receipt = this.session.committed ? syncReceipt(value) : undefined;
+      this.session = undefined; this.hooks.locked(false);
+      await this.hooks.finished(receipt?.message ?? (typeof value === "string" ? value : "Sync finished"), receipt?.completedAt); return;
+    }
     const s = this.session; if (!s) throw Error("No active sync");
     if (action === "chunk") {
       const v = value as { hash: string; offset: number }, ref = s.refs.get(v.hash);
@@ -92,7 +98,7 @@ export class TabletSync {
     if (action === "commit") {
       if (!s.staged) throw Error("No staged workspace");
       if (JSON.stringify(await this.store.load()) !== JSON.stringify(s.data)) throw Error("Local content changed; retry sync");
-      await this.store.save(s.staged); return;
+      await this.store.save(s.staged); s.committed = true; return;
     }
     throw Error("Unsupported sync operation");
   }
