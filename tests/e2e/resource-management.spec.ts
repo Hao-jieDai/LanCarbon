@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -90,7 +91,7 @@ test("image settings, duplicate choices and cross-Book deletion filters",async({
     await page.getByLabel("Close resources").click();await expect(page.getByLabel("Note content")).not.toContainText(shared.id);
     const saved=JSON.parse(await fs.readFile(path.join(dir,"notes.json"),"utf8"));
     expect(saved.notes.every((n:{content:string})=>!n.content.includes(shared.id))).toBe(true);
-    await page.getByRole("button",{name:"☀ Light",exact:true}).click();
+    await selectTheme(page, "Light");
     await page.getByRole("button",{name:"Image settings",exact:true}).click();
     await page.screenshot({path:info.outputPath("image-settings-light.png")});
     await page.getByRole("button",{name:"Cancel",exact:true}).click();

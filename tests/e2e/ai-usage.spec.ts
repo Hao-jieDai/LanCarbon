@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -116,7 +117,7 @@ test("records native usage, snapshots prices, separates retries and survives off
     await page.getByRole("button", { name: "Today", exact: true }).click(); await page.getByRole("button", { name: "Hourly", exact: true }).click(); await expect(page.getByLabel('Heatmap day', { exact: true })).toHaveValue('2025-12-31'); await page.getByLabel('Heatmap day', { exact: true }).fill(today);
     await page.locator(".usage-prices summary").click();
     await page.locator(".usage-prices summary").click(); await page.locator(".ai-usage-content").evaluate(element => { element.scrollTop = 0; }); await page.screenshot({ path: info.outputPath("usage-dark.png") });
-    await page.locator(".theme-option").filter({ hasText: "Light" }).click(); await expect(page.locator(".toast")).not.toHaveClass(/show/); await page.screenshot({ path: info.outputPath("usage-light.png") });
+    await selectTheme(page, "Light"); await expect(page.locator(".toast")).not.toHaveClass(/show/); await page.screenshot({ path: info.outputPath("usage-light.png") });
     expect(await page.locator(".usage-activity-legend i").evaluateAll(cells => new Set(cells.map(cell => getComputedStyle(cell).backgroundColor)).size)).toBe(9);
     await page.getByRole("button", { name: "Open Heatmap day calendar", exact: true }).click(); await page.screenshot({ path: info.outputPath('calendar-light.png') }); await page.keyboard.press('Escape'); await expect(page.getByRole('dialog', { name: 'Heatmap day calendar' })).toHaveCount(0);
     await page.setViewportSize({ width: 900, height: 650 }); await page.screenshot({ path: info.outputPath("usage-small.png") }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -57,8 +58,8 @@ test("images, screenshot paste, file drop, reuse, restart and portable export", 
     await expect(page.locator(".markdown-preview img")).toHaveCount(3);
     await expect.poll(()=>page.locator(".markdown-preview img").first().evaluate((n:HTMLImageElement)=>n.naturalWidth)).toBeGreaterThan(0);
     await expect(page.locator(".preview-diagnostics")).toHaveCount(0);
-    for (const mode of ["Light","Dark"]) {
-      await page.locator(".theme-option").filter({hasText:mode}).click();
+    for (const mode of ["Light","Dark"] as const) {
+      await selectTheme(page, mode);
       await page.screenshot({path:info.outputPath(`assets-${mode}.png`)});
     }
     const copy=path.join(directory,"saved.txt");

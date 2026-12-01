@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -53,7 +54,7 @@ test("Library imports originals, reuses attachments, handles drops and preserves
     await page.locator("#drop-fixture").setInputFiles(dropped);
     await page.evaluate(() => { const input = document.querySelector<HTMLInputElement>("#drop-fixture")!; const transfer = new DataTransfer(); transfer.items.add(input.files![0]); document.querySelector(".library-workspace")!.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer })); input.remove(); });
     await expect(page.getByRole("button", { name: "Dropped.pdf", exact: true })).toBeVisible(); await expect(page.getByText("1 imported.", { exact: true })).toBeVisible();
-    for (const theme of ["Light", "Dark"]) { await page.locator(".theme-option").filter({ hasText: theme }).click(); await page.screenshot({ path: info.outputPath(`library-imports-${theme.toLowerCase()}.png`) }); }
+    for (const theme of ["Light", "Dark"] as const) { await selectTheme(page, theme); await page.screenshot({ path: info.outputPath(`library-imports-${theme.toLowerCase()}.png`) }); }
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 600));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await expect(page.getByRole("button", { name: "Dropped.pdf", exact: true })).toBeVisible(); await page.screenshot({ path: info.outputPath("library-imports-small.png") });
     await app.close(); app = await launch(); page = await app.firstWindow(); await expect(page.getByRole("heading", { name: "Dropped.pdf", exact: true })).toBeVisible(); await expect(page.getByRole("navigation", { name: "Library collections" }).getByRole("button", { name: "Imports", exact: true })).toHaveAttribute("aria-current", "page");

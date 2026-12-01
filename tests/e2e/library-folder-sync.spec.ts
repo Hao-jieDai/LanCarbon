@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -52,8 +53,8 @@ test("external folder changes and folder actions preserve documents, writing lin
     await fs.writeFile(path.join(library, "Imports/Research/keep.txt"), "Preserve this file");
     await expect(navigation.getByRole("button", { name: "Research", exact: true })).toHaveAttribute("aria-current", "page", { timeout: 10000 });
     expect((await getFolder()).entry).toMatchObject({ id: imported.id, location: "Imports/Research", version: 2 });
-    for (const theme of ["Light", "Dark"]) {
-      await page.locator(".theme-option").filter({ hasText: theme }).click();
+    for (const theme of ["Light", "Dark"] as const) {
+      await selectTheme(page, theme);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
       const overview = await page.locator(".library-overview").boundingBox(), actions = await page.locator(".library-folder-actions").boundingBox();
       expect(actions!.y).toBeGreaterThanOrEqual(overview!.y + overview!.height);

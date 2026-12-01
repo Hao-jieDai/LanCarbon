@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -39,7 +40,7 @@ test("Phase 2C offline mathematics, directives, references, source safety and re
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.fonts.check('16px "KaTeX_Main"'))).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("math-dark.png") });
-    await page.getByRole("button", { name: /Light/ }).click();
+    await selectTheme(page, "Light");
     await page.screenshot({ path: testInfo.outputPath("math-light.png") });
     await page.getByRole("button", { name: /Directives and Roles/ }).click();
     await expect(page.locator(".admonition.note .admonition.tip")).toBeVisible();

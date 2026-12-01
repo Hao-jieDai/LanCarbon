@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -16,7 +17,7 @@ test("shows per-Book Phase 5A checks and Phase 5B repository setup", async ({}, 
     await expect(page.getByRole("textbox", { name: "GitHub repository", exact: true })).toHaveValue("Online-Guide");
     await expect(page.getByLabel("GitHub Pages branch")).toHaveValue("gh-pages");
     await page.screenshot({ path: testInfo.outputPath("github-publishing-dark.png"), animations: "disabled" });
-    await page.getByRole("button", { name: "Close", exact: true }).click(); await page.getByRole("button", { name: "☀ Light", exact: true }).click(); await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await page.getByRole("button", { name: "Close", exact: true }).click(); await selectTheme(page, "Light"); await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.getByRole("heading", { name: "GitHub Publishing" })).toBeVisible();
     await expect(page.getByText("Git", { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("github-publishing-light.png"), animations: "disabled" });

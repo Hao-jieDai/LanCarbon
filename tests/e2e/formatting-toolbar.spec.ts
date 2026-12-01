@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -133,7 +134,7 @@ test("formatting toolbar: keyboard, dialogs, preview, responsive layout and pers
     await expect(page.getByLabel("Rendered preview").locator(".katex")).toHaveCount(1);
     await expect(page.locator(".preview-diagnostics")).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("preview-dark.png") });
-    await page.getByRole("button", { name: "☀ Light", exact: true }).click();
+    await selectTheme(page, "Light");
     await page.screenshot({ path: testInfo.outputPath("preview-light.png") });
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.screenshot({ path: testInfo.outputPath("toolbar-light.png") });

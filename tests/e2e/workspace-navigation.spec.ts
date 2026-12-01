@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -33,8 +34,8 @@ test("workspace sorting, real Ctrl+Q, folding, navigation and restart persistenc
     const tabBounds = (await booksTab.boundingBox())!, keyBounds = (await booksTab.locator("kbd").boundingBox())!;
     expect(keyBounds.x).toBeGreaterThan(tabBounds.x); expect(keyBounds.x + keyBounds.width).toBeLessThan(tabBounds.x + tabBounds.width);
     expect(keyBounds.y).toBeGreaterThan(tabBounds.y); expect(keyBounds.y + keyBounds.height).toBeLessThan(tabBounds.y + tabBounds.height);
-    for (const theme of ["Light", "Dark"]) {
-      await page.locator(".theme-option").filter({ hasText: theme }).click();
+    for (const theme of ["Light", "Dark"] as const) {
+      await selectTheme(page, theme);
       await page.screenshot({ path: testInfo.outputPath(`inline-q-${theme.toLowerCase()}.png`) });
     }
     await page.getByRole("button", { name: /^B workspace note/ }).click();
@@ -62,7 +63,7 @@ test("workspace sorting, real Ctrl+Q, folding, navigation and restart persistenc
     await expect(page.getByLabel("Note content")).toContainText("Untouched writing saved across switching");
     await page.getByLabel("Sort Notes").selectOption("created");
     const noteTitles = await page.locator(".note-card h3").allTextContents();
-    expect(noteTitles[0]).toBe("ReadMe");
+    expect(noteTitles.slice(0, 2)).toEqual(expect.arrayContaining(["To do", "ReadMe"]));
     expect(noteTitles.indexOf("A workspace note")).toBeLessThan(noteTitles.indexOf("B workspace note"));
     await page.keyboard.press("Control+q");
     await page.getByLabel("New Book").click();

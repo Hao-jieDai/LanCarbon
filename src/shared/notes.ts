@@ -9,11 +9,15 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.5.13";
+export const RELEASE_VERSION = "2.5.14";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
+
+In Windows **Notes**, use the **Import Markdown…** icon beside **New Note**. **All**, **Pinned** and the sort menu share a row. Each card shows the title and modification time above a one-line preview.
+
+The bottom toolbar groups **Translate**, the light/dark theme switch, **Sync**, **Environment Setup** and **Data Location**. Use the arrow beside **Sync** to open **Devices**. After a successful sync, **Synced at** shows the time on its own line.
 
 In **Notes**, choose **Import Markdown…** to import one or more .md or .markdown files. Each file becomes a Note named after the file, and the first opens in Preview. LanCarbon copies supported local images from the file’s folder or its subfolders into the Library so they remain available if you move the original files. The import report lists any files or images that need attention.
 
@@ -40,6 +44,10 @@ A separate HarmonyOS validation project is under development for MatePad Edge, r
 ---
 
 ## 主要更新
+
+在 Windows **Notes** 中，点击 **New Note** 旁的 **Import Markdown…** 图标即可导入笔记。**All**、**Pinned** 与排序菜单排在同一行。每张笔记卡片的首行显示标题和修改时间，第二行显示正文摘要。
+
+侧栏底部从左到右排列 **Translate**、明暗主题切换、**Sync**、**Environment Setup** 和 **Data Location**。点击 **Sync** 旁的箭头打开 **Devices**。成功同步后，**Synced at** 单独一行显示最近一次同步时间。
 
 在 **Notes** 中点击 **Import Markdown…**，可一次导入一个或多个 .md 或 .markdown 文件。每个文件生成一篇以文件名命名的笔记，第一篇自动打开预览。LanCarbon 将 Markdown 文件同目录或其子目录中引用的受支持图片复制到 Library，移动原文件后仍可查看。遇到无法导入的文件或图片时，结果窗口会列出具体原因。
 

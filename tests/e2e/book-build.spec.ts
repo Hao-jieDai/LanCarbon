@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -25,7 +26,7 @@ test("preflights and builds a persistent managed Book inside the app", async ({}
     const footerButtons = await page.locator(".build-panel > footer > button").evaluateAll(buttons => buttons.map(button => Math.round(button.getBoundingClientRect().top)));
     expect(new Set(footerButtons).size).toBe(1);
     await page.screenshot({ path: testInfo.outputPath("build-panel-dark.png"), animations: "disabled" });
-    await page.getByRole("button", { name: "Close", exact: true }).click(); await page.getByRole("button", { name: "☀ Light", exact: true }).click(); await page.getByRole("button", { name: "Build", exact: true }).click();
+    await page.getByRole("button", { name: "Close", exact: true }).click(); await selectTheme(page, "Light"); await page.getByRole("button", { name: "Build", exact: true }).click();
     await expect(page.locator(".build-primary")).toHaveCSS("border-radius", "10px");
     await page.screenshot({ path: testInfo.outputPath("build-panel-light.png"), animations: "disabled" });
     const websiteUrl = await page.getByRole("button", { name: /^http:\/\/127\.0\.0\.1:\d+\/$/ }).innerText();

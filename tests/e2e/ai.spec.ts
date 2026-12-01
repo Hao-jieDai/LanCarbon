@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -72,7 +73,7 @@ test("configures official providers and Others, streams, switches models, preser
     await page.getByLabel("Chat message").fill("stop-test"); await page.getByRole("button", { name: "Send", exact: true }).click(); await expect(page.getByText("Partial reply", { exact: true })).toBeVisible(); await page.getByRole("button", { name: "Stop generating", exact: true }).click(); await expect(page.getByRole("button", { name: "Retry reply", exact: true })).toBeVisible(); await page.getByRole("button", { name: "Retry reply", exact: true }).click(); await expect(page.getByRole("button", { name: "Stop generating", exact: true })).toBeHidden();
     await page.getByLabel("Chat message").fill("error-test"); await page.getByRole("button", { name: "Send", exact: true }).click(); await expect(page.getByRole("alert")).toContainText("API key rejected"); await expect(page.getByRole("alert")).not.toContainText("fixture-api-key-private");
     await page.getByRole("button", { name: "More chat actions", exact: true }).click(); await page.getByRole("menuitem", { name: "Rename chat", exact: true }).click(); await page.getByLabel("Chat name").fill("Model acceptance"); await page.getByRole("button", { name: "Save name", exact: true }).click(); await expect(page.locator(".ai-chat-heading h1")).toHaveText("Model acceptance"); await expect(page.locator(".ai-chat-heading p")).toHaveCount(0);
-    await page.locator(".theme-option").filter({ hasText: "Light" }).click(); await page.screenshot({ path: info.outputPath("ai-chat-light.png") }); await page.setViewportSize({ width: 900, height: 650 }); await page.screenshot({ path: info.outputPath("ai-chat-small.png") });
+    await selectTheme(page, "Light"); await page.screenshot({ path: info.outputPath("ai-chat-light.png") }); await page.setViewportSize({ width: 900, height: 650 }); await page.screenshot({ path: info.outputPath("ai-chat-small.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const providers = await page.evaluate(() => window.notesDesktop.ai!.providers()); expect(JSON.stringify(providers)).not.toContain("fixture-api-key-private"); expect(await fs.readFile(path.join(root, "Config", "ai-settings.json"), "utf8")).not.toContain("fixture-api-key-private");
     await app.close(); app = await launch(); page = await app.firstWindow(); await expect(page.locator(".ai-chat-heading h1")).toHaveText("Model acceptance"); await expect(page.getByText("The number was 42.", { exact: true })).toBeVisible();

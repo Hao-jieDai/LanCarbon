@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import { createHash } from "node:crypto";
@@ -45,8 +46,8 @@ test("four workspaces preserve writing, resources, selections and isolated direc
     await app.evaluate(({ dialog }, filename) => { dialog.showSaveDialog = (async () => ({ canceled: false, filePath: filename })) as typeof dialog.showSaveDialog; }, path.join(root, "saved-original.pdf"));
     await page.getByRole("button", { name: "Save a copy", exact: true }).click();
     await expect.poll(() => fs.readFile(path.join(root, "saved-original.pdf")).then(value => value.equals(bytes)).catch(() => false)).toBe(true);
-    for (const theme of ["Light", "Dark"]) {
-      await page.locator(".theme-option").filter({ hasText: theme }).click();
+    for (const theme of ["Light", "Dark"] as const) {
+      await selectTheme(page, theme);
       await page.screenshot({ path: info.outputPath(`library-${theme.toLowerCase()}.png`) });
     }
     await page.getByRole("button", { name: "Books", exact: true }).click();

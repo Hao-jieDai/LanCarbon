@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -33,7 +34,7 @@ test("long source and translation scroll independently in a compact movable wind
     await translated.evaluate(element => { element.scrollTop = 130; }); expect(await translated.evaluate(element => element.scrollTop)).toBeGreaterThan(100); expect(await selected.evaluate(element => element.scrollTop)).toBe(selectedScroll);
     // Fractional Windows display scaling may return 470.000015 CSS pixels.
     expect(await panel.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true); expect((await panel.boundingBox())!.height).toBeLessThanOrEqual(470.01); expect(await panel.evaluate(element => element.getBoundingClientRect().bottom <= innerHeight - 12)).toBe(true);
-    for (const theme of ["Light", "Dark"]) { await page.locator(".theme-option").filter({ hasText: theme }).click(); await page.screenshot({ path: info.outputPath(`translation-scroll-${theme.toLowerCase()}.png`) }); }
+    for (const theme of ["Light", "Dark"] as const) { await selectTheme(page, theme); await page.screenshot({ path: info.outputPath(`translation-scroll-${theme.toLowerCase()}.png`) }); }
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 600)); await expect(panel.getByRole("button", { name: "Settings", exact: true })).toBeVisible(); expect(await panel.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true); await page.screenshot({ path: info.outputPath("translation-scroll-small.png") });
     const saved = JSON.parse(await fs.readFile(path.join(root, "Data/notes.json"), "utf8")); expect(saved.notes.find((value: any) => value.id === note.id)).toEqual(note);
   } finally { await app.close().catch(() => undefined); const target = path.resolve(root); if (target.startsWith(path.resolve(os.tmpdir()) + path.sep) && path.basename(target).startsWith("lancarbon-scroll-")) await fs.rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }

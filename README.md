@@ -17,6 +17,12 @@
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
 
+### What's new in 2.5.14
+
+In Windows **Notes**, use the **Import Markdown…** icon beside **New Note**. **All**, **Pinned** and the sort menu share a row. Each card shows the title and modification time above a one-line preview.
+
+The bottom toolbar groups **Translate**, the light/dark theme switch, **Sync**, **Environment Setup** and **Data Location**. Use the arrow beside **Sync** to open **Devices**. After a successful sync, **Synced at** shows the time on its own line.
+
 ### What's new in 2.5.13
 
 In **Notes**, choose **Import Markdown…** to import one or more .md or .markdown files. Each file becomes a Note named after the file, and the first opens in Preview. LanCarbon copies supported local images from the file’s folder or its subfolders into the Library so they remain available if you move the original files. The import report lists any files or images that need attention.
@@ -103,6 +109,12 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 ### LanCarbon 是什么？
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
+
+### 2.5.14 的主要更新
+
+在 Windows **Notes** 中，点击 **New Note** 旁的 **Import Markdown…** 图标即可导入笔记。**All**、**Pinned** 与排序菜单排在同一行。每张笔记卡片的首行显示标题和修改时间，第二行显示正文摘要。
+
+侧栏底部从左到右排列 **Translate**、明暗主题切换、**Sync**、**Environment Setup** 和 **Data Location**。点击 **Sync** 旁的箭头打开 **Devices**。成功同步后，**Synced at** 单独一行显示最近一次同步时间。
 
 ### 2.5.13 的主要更新
 

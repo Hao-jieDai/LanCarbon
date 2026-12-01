@@ -1,5 +1,5 @@
 import { SyncStatus } from "./SyncStatus";
-import { ThemeSwitch } from "./ThemeSwitch";
+import { ThemeToggle } from "./ThemeSwitch";
 import type { ReactNode, RefObject } from "react";
 import { filterNotes } from "../shared/notes";
 import { getBookForNote } from "../shared/books";
@@ -31,7 +31,7 @@ function shortDate(iso: string): string {
 }
 
 function SortControl({ workspace, value, onChange }: { workspace: "Notes" | "Books"; value: WorkspaceSortOrder; onChange(value: WorkspaceSortOrder): void }) {
-  return <label className="workspace-sort"><span>Sort by</span><select aria-label={`Sort ${workspace}`} value={value} onChange={event => onChange(event.target.value as WorkspaceSortOrder)}>
+  return <label className="workspace-sort">{workspace === "Books" && <span>Sort by</span>}<select aria-label={`Sort ${workspace}`} value={value} onChange={event => onChange(event.target.value as WorkspaceSortOrder)}>
     <option value="updated">Last modified</option><option value="created">Date created</option><option value="title">Name (A–Z)</option>
   </select></label>;
 }
@@ -55,9 +55,25 @@ export function Sidebar(props: SidebarProps) {
         {props.markdownImport}
       </div>
       <label className="search-box"><SearchIcon /><input spellCheck={false} autoCorrect="off" autoCapitalize="off" ref={props.searchRef} type="search" aria-label="Search notes" placeholder="Search notes…" autoComplete="off" value={props.query} onChange={event => props.onQueryChange(event.target.value)} /><kbd>Ctrl K</kbd></label>
-      <nav className="filter-row" aria-label="Note filter"><button className={`filter ${props.filter === "all" ? "active" : ""}`} onClick={() => props.onFilterChange("all")}>All</button><button className={`filter ${props.filter === "pinned" ? "active" : ""}`} onClick={() => props.onFilterChange("pinned")}>Pinned</button></nav>
-      <SortControl workspace="Notes" value={props.notesSort} onChange={props.onNotesSortChange} />
-      <div className="note-list" aria-live="polite">{visibleNotes.length === 0 ? <div className="list-empty">{looseNotes.length ? "No matching notes" : <>No regular notes yet<br />Create your first note above</>}</div> : visibleNotes.map(note => <button key={note.id} className={`note-card ${note.id === props.activeId ? "active" : ""}`} onClick={() => props.onSelectNote(note.id)}><div className="note-card-top"><h3>{note.title.trim() || "Untitled Note"}</h3>{note.pinned && <span className="pin-dot">◆</span>}<time>{shortDate(note.updatedAt)}</time></div><p>{note.content.replace(/\s+/g, " ").trim() || "No content"}</p><div className="card-tags">{note.tags.slice(0, 3).map(tag => <span className="card-tag" key={tag}>#{tag}</span>)}</div></button>)}</div>
+      <div className="note-list-controls">
+        <nav className="filter-row" aria-label="Note filter">
+          <button className={`filter ${props.filter === "all" ? "active" : ""}`} aria-pressed={props.filter === "all"} onClick={() => props.onFilterChange("all")}>All</button>
+          <button className={`filter ${props.filter === "pinned" ? "active" : ""}`} aria-pressed={props.filter === "pinned"} onClick={() => props.onFilterChange("pinned")}>Pinned</button>
+        </nav>
+        <SortControl workspace="Notes" value={props.notesSort} onChange={props.onNotesSortChange} />
+      </div>
+      <div className="note-list" aria-live="polite">
+        {visibleNotes.length === 0 ? <div className="list-empty">{looseNotes.length ? "No matching notes" : <>No regular notes yet<br />Create your first note above</>}</div> : visibleNotes.map(note =>
+          <button key={note.id} className={`note-card ${note.id === props.activeId ? "active" : ""}`} aria-labelledby={`note-card-title-${note.id}`} onClick={() => props.onSelectNote(note.id)}>
+            <div className="note-card-top">
+              <h3 id={`note-card-title-${note.id}`} title={note.title}>{note.title.trim() || "Untitled Note"}</h3>
+              {note.pinned && <span className="pin-dot" aria-label="Pinned">◆</span>}
+              <time dateTime={note.updatedAt}>{shortDate(note.updatedAt)}</time>
+            </div>
+            <p>{note.content.trim().slice(0, 240).replace(/\s+/g, " ") || "No content"}</p>
+          </button>
+        )}
+      </div>
     </> : props.mode === "book" ? <>
       <SortControl workspace="Books" value={props.booksSort} onChange={props.onBooksSortChange} />
       <div className="book-picker-row"><select aria-label="Select Book" value={activeBook?.id ?? ""} onChange={event => props.onBookChange(event.target.value)}><option value="" disabled>Select Book</option>{visibleBooks.map(book => <option key={book.id} value={book.id}>{book.settings.title}</option>)}</select><button className="icon-button" aria-label="New Book" onClick={props.onNewBook}>＋</button></div>
@@ -65,7 +81,9 @@ export function Sidebar(props: SidebarProps) {
     </> : props.mode === "research" ? <nav className="research-navigation" aria-label="Workshop pages">
       {RESEARCH_PAGES.map(page => <button key={page.id} className={props.researchPage === page.id ? "active" : ""} aria-current={props.researchPage === page.id ? "page" : undefined} onClick={() => props.onResearchPageChange(page.id)}>{page.label}</button>)}
     </nav> : <div className="library-sidebar"><nav className="research-navigation library-navigation" aria-label="Library collections">{([{ id: "all", label: "All files" }, { id: "imports", label: "Imports" }, { id: "materials", label: "Source materials" }] as const).map(item => <div key={item.id}><button className={(props.libraryCollection ?? "all") === item.id && (item.id !== "imports" || !props.libraryFolderId) ? "active" : ""} aria-current={(props.libraryCollection ?? "all") === item.id && (item.id !== "imports" || !props.libraryFolderId) ? "page" : undefined} onClick={() => { props.onLibraryCollectionChange?.(item.id); if (item.id === "imports") props.onLibraryFolderChange?.(null); props.onClose(); }}>{item.label}</button>{item.id === "imports" && orderedFolders(props.libraryFolders ?? []).map(folder => <button key={folder.id} className={props.libraryCollection === "imports" && props.libraryFolderId === folder.id ? "active library-folder-nav" : "library-folder-nav"} style={{ paddingLeft: 25 + folder.depth * 14 }} aria-current={props.libraryCollection === "imports" && props.libraryFolderId === folder.id ? "page" : undefined} title={folder.name} onClick={() => { props.onLibraryCollectionChange?.("imports"); props.onLibraryFolderChange?.(folder.id); props.onClose(); }}><span aria-hidden="true">▱</span> {folder.name}</button>)}</div>)}</nav></div>}
-    <footer className="sidebar-footer"><div id="translation-toggle-slot"/><div className="theme-row"><span className="theme-label">Theme</span><ThemeSwitch theme={props.theme} onChange={props.onThemeChange}/></div><div className="sidebar-utilities">
+    <footer className="sidebar-footer"><div className="sidebar-utilities" role="group" aria-label="Workspace tools">
+      <span id="translation-toggle-slot"/>
+      <ThemeToggle theme={props.theme} onChange={props.onThemeChange}/>
       <span className="sync-control"><button title="Sync" onClick={props.onSync}>Sync</button><button title="Devices" aria-label="Devices" onClick={props.onDevices}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span>
       <button title="Environment Setup" aria-label="Environment Setup" onClick={props.onEnvironmentSetup}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6a5 5 0 0 0-6 6l-5 5a2 2 0 0 0 3 3l5-5a5 5 0 0 0 7-6l-3 3-3-3 3-3Z"/></svg></button>
       <button title="Data Location" aria-label="Data Location" onClick={props.onDataLocation}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h7l2 2h9v12H3Z"/></svg></button>

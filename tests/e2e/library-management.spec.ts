@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -28,7 +29,7 @@ test("folders, duplicate reports and rename/move conflicts retain document ident
     const moved = await page.evaluate(async id => { const value = await window.notesDesktop.library!.list(); return value.ok ? value.entries.find(entry => entry.id === id) : undefined; }, initial.id); expect(moved).toMatchObject({ id: initial.id, name: "b (2).pdf", location: "Imports/Finance" });
     await navigation.getByRole("button", { name: "Energy", exact: true }).click(); await folder(page, "Demand"); expect((await fs.stat(path.join(root, "Library/Imports/Energy/Demand"))).isDirectory()).toBe(true);
     await navigation.getByRole("button", { name: "All files", exact: true }).click(); await page.getByLabel("Find Library resource").fill(".pdf"); await expect(page.locator(".library-resource")).toHaveCount(3); await expect(page.locator(".library-resource-list")).toContainText("Imports/Finance"); await expect(page.locator(".library-resource-list")).toContainText("Imports/Energy");
-    for (const theme of ["Light", "Dark"]) { await page.locator(".theme-option").filter({ hasText: theme }).click(); await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase()); await page.screenshot({ path: info.outputPath(`library-folders-${theme.toLowerCase()}.png`) }); }
+    for (const theme of ["Light", "Dark"] as const) { await selectTheme(page, theme); await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase()); await page.screenshot({ path: info.outputPath(`library-folders-${theme.toLowerCase()}.png`) }); }
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 600)); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: info.outputPath("library-folders-small.png") });
     await navigation.getByRole("button", { name: "Finance", exact: true }).click(); await page.getByRole("button", { name: "b (2).pdf", exact: true }).click(); await app.close(); app = await launch(root); page = await app.firstWindow(); await expect(page.getByRole("heading", { name: "b (2).pdf", exact: true })).toBeVisible(); await expect(page.getByRole("navigation", { name: "Library collections" }).getByRole("button", { name: "Finance", exact: true })).toHaveAttribute("aria-current", "page");
   } finally { await app.close().catch(() => undefined); await cleanup(root); }

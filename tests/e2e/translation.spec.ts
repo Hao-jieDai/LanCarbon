@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test, type Locator } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -70,7 +71,7 @@ test("global selection translation protects writing, keys, cache and usage acros
     const panel = page.getByRole("region", { name: "Selection translation" }), before = (await panel.boundingBox())!;
     await page.mouse.move(before.x + 40, before.y + 20); await page.mouse.down(); await page.mouse.move(before.x - 90, before.y - 80, { steps: 5 }); await page.mouse.up();
     await expect.poll(async () => (await panel.boundingBox())!.x).toBeLessThan(before.x - 80);
-    await page.screenshot({ path: info.outputPath("translation-library-dark.png") }); await page.locator(".theme-option").filter({ hasText: "Light" }).click(); await page.screenshot({ path: info.outputPath("translation-library-light.png") });
+    await page.screenshot({ path: info.outputPath("translation-library-dark.png") }); await selectTheme(page, "Light"); await page.screenshot({ path: info.outputPath("translation-library-light.png") });
     await page.keyboard.press("Control+Alt+t"); await expect(panel).toHaveCount(0); await select(page.getByRole("heading", { name: "Your source materials", exact: true })); await page.waitForTimeout(550); expect(requests).toHaveLength(5);
     await page.getByRole("button", { name:"Workshop", exact: true }).click(); await page.getByRole("button", { name: "Translation Settings", exact: true }).click();
     await page.getByRole("combobox", { name: "Translation connection", exact: true }).click(); await page.getByRole("option", { name: "Separate translation connection", exact: true }).click();

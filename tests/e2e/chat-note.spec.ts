@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -54,14 +55,14 @@ test("copies LaTeX into Notes and exports independent chat snapshots with scoped
     await goChat(); const short = await exportNote(false, false);
     expect(short.content).not.toContain("RAW_THINKING"); expect(short.content).not.toContain("SOURCE_EXCERPT_3"); expect(short.content).toContain("Source page 3.pdf"); expect(short.content).toContain("Source page 9.pdf");
     const links = page.getByLabel("Rendered preview").getByRole("link", { name: "S1", exact: true }); expect(await links.count()).toBe(2); expect(await links.nth(0).getAttribute("href")).not.toBe(await links.nth(1).getAttribute("href")); await links.nth(1).click();
-    await page.locator(".theme-option").filter({ hasText: "Light" }).click(); await page.screenshot({ path: info.outputPath("chat-note-light.png") });
+    await selectTheme(page, "Light"); await page.screenshot({ path: info.outputPath("chat-note-light.png") });
     await goChat(); const full = await exportNote(true, true); expect(full.id).not.toBe(short.id); expect(full.content).toContain("RAW_THINKING"); expect(full.content).toContain("KEEP_ALL_REASONING"); expect(full.content).toContain("SOURCE_EXCERPT_9"); expect(full.content).toContain("stopped (partial)");
     const invalid = await page.evaluate(() => window.notesDesktop.ai!.exportNote("missing-chat", { includeThinking: false, includeEvidence: false })); expect(invalid.ok).toBe(false);
     // Concurrent IPC exports must append two Notes rather than overwrite one another.
     const parallel = await page.evaluate(id => Promise.all([window.notesDesktop.ai!.exportNote(id, { includeThinking: false, includeEvidence: false }), window.notesDesktop.ai!.exportNote(id, { includeThinking: false, includeEvidence: false })]), chat.id); expect(parallel.every(result => result.ok)).toBe(true);
     expect(await app.evaluate(() => (globalThis as any).noteApiCalls)).toBe(0);
     expect(await fs.readFile(path.join(data, "Research/Chats/conversations", chat.id + ".json"))).toEqual(before);
-    await page.locator(".theme-option").filter({ hasText: "Dark" }).click(); await page.screenshot({ path: info.outputPath("chat-note-dark.png") });
+    await selectTheme(page, "Dark"); await page.screenshot({ path: info.outputPath("chat-note-dark.png") });
     await app.close(); app = await launch(); page = await app.firstWindow(); await page.getByRole("main").waitFor();
     const reloaded = await page.evaluate(() => window.notesDesktop.loadWorkspace()); if (!reloaded.ok) throw Error(reloaded.error);
     expect(reloaded.workspace.notes.filter(note => note.title === "Research discussion")).toHaveLength(4);

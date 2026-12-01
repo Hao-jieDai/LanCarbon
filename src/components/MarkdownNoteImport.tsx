@@ -46,7 +46,9 @@ export function MarkdownNoteImport({ flush, onImported, notify }: Props) {
   }
 
   return <>
-    <button type="button" className="import-markdown" onClick={() => void chooseFiles()}>Import Markdown…</button>
+    <button type="button" className="import-markdown" title="Import Markdown…" aria-label="Import Markdown…" onClick={() => void chooseFiles()}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M4 15v5h16v-5" /></svg>
+    </button>
     <dialog ref={dialog} className="markdown-import-dialog" aria-label="Markdown import"
       onKeyDown={event => event.stopPropagation()} onCancel={event => { if (!report) event.preventDefault(); }}>
       <h2>Markdown import</h2>

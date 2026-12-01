@@ -283,7 +283,8 @@ describe("App", () => {
   it("支持主题和快捷键，并显示保存错误", async () => {
     vi.mocked(api.saveWorkspace).mockResolvedValue({ ok: false, error: "磁盘不可写" });
     const user = userEvent.setup(); render(<App />); await screen.findByDisplayValue("第一篇");
-    await user.click(screen.getByRole("button", { name: "☀ Light" })); expect(document.documentElement.dataset.theme).toBe("light");
+    await user.click(screen.getByRole("button", { name: "Switch to light theme" })); expect(document.documentElement.dataset.theme).toBe("light");
+    expect(screen.getByRole("button", { name: "Switch to dark theme" })).toBeEnabled();
     fireEvent.keyDown(document, { key: "k", ctrlKey: true }); expect(screen.getByLabelText("Search notes")).toHaveFocus();
     fireEvent.keyDown(document, { key: "n", ctrlKey: true }); await waitFor(() => expect(screen.getByLabelText("Note title")).toHaveValue("Untitled Note")); await waitFor(() => expect(screen.getByText(/Save failed/)).toBeInTheDocument());
   });

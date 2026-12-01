@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -35,7 +36,7 @@ test("local knowledge indexes real PDF/EPUB and shared writing, persists and upd
     await page.getByRole("button", { name: "Preview Research.pdf", exact: true }).click(); const preview = page.getByRole("region", { name: "Extracted text preview", exact: true }); await expect(preview).toContainText("Climate investment page 4."); await expect(preview).toContainText("Page 4");
     await page.getByRole("button", { name: "Preview Reading.epub", exact: true }).click(); await expect(preview).toContainText("Climate change affects investment."); for (let i = 0; i < 3; i++) await preview.getByRole("button", { name: "Next", exact: true }).click(); await expect(preview).toContainText("Energy transition evidence"); await expect(preview).toContainText("Paragraph");
     await page.getByLabel("Search extracted text", { exact: true }).fill("搁浅资产"); await page.getByRole("button", { name: "Search", exact: true }).click(); await expect(preview).toContainText("Energy memo"); await expect(preview).toContainText("Lines 3");
-    for (const theme of ["Light", "Dark"]) { await page.locator(".theme-option").filter({ hasText: theme }).click(); await page.screenshot({ path: info.outputPath(`knowledge-${theme.toLowerCase()}.png`) }); }
+    for (const theme of ["Light", "Dark"] as const) { await selectTheme(page, theme); await page.screenshot({ path: info.outputPath(`knowledge-${theme.toLowerCase()}.png`) }); }
     const originalIndexedAt = view.records.find(record => record.sourceId === `file:${paper.id}`)!.indexedAt;
     const renamed = await page.evaluate(id => window.notesDesktop.library!.rename(id, "Evidence.pdf"), paper.id); expect(renamed.ok).toBe(true); view = await inspect(page); expect(view.records.find(record => record.sourceId === `file:${paper.id}`)!.indexedAt).toBe(originalIndexedAt); await page.getByRole("button", { name: "Refresh", exact: true }).click(); await expect(page.getByRole("button", { name: "Preview Evidence.pdf", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Notes", exact: true }).click(); await expect(page.getByLabel("Note title")).toHaveValue(note.title); await page.getByLabel("Note content").fill("# Updated\n\nReplacementPolicySignal and 中文证据。"); await openKnowledge(page); view = await settled(page);

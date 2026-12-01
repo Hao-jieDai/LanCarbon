@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -109,9 +110,9 @@ test("Edit layout, keyboard, composition, mode navigation and restart recovery",
     await expectEditorLayout(page);
     await page.getByRole("button", { name: "Editable section", exact: true }).click();
     await expect(page.locator(".cm-line")).toHaveText(["Book text", "章节正文"]);
-    await page.getByRole("button", { name: /Dark/, exact: false }).click();
+    await selectTheme(page, "Dark");
     await expectEditorLayout(page);
-    await page.getByRole("button", { name: /Light/, exact: false }).click();
+    await selectTheme(page, "Light");
     await expectEditorLayout(page);
     await page.getByRole("button", { name: "Notes", exact: true }).click();
     await page.getByRole("button", { name: /Keyboard regression/ }).click();

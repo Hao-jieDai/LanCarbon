@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -69,7 +70,7 @@ test("Chat automatically prepares selected PDF/EPUB/Note/Book evidence, navigate
     await fs.writeFile(info.outputPath("retrieved-evidence.json"), JSON.stringify({ grounding: reply.grounding, queries: calls.filter((call: any) => call.endpoint.endsWith("/rerank")).map((call: any) => call.request) }, null, 2));
     const usage = await page.evaluate(() => window.notesDesktop.ai!.usage()); expect(usage.ok && new Set(usage.usage.records.map(record => record.purpose))).toEqual(new Set(["chat", "embedding", "rerank"]));
     await page.locator(".chat-evidence summary").last().click();
-    for (const theme of ["Light", "Dark"]) { await page.locator(".theme-option").filter({ hasText: theme }).click(); await page.screenshot({ path: info.outputPath(`grounded-chat-${theme.toLowerCase()}.png`) }); }
+    for (const theme of ["Light", "Dark"] as const) { await selectTheme(page, theme); await page.screenshot({ path: info.outputPath(`grounded-chat-${theme.toLowerCase()}.png`) }); }
     const pdfHit = reply.grounding!.evidence.find(hit => hit.chunk.anchor.kind === "pdf" && hit.chunk.anchor.page! > 1)!; expect(pdfHit).toBeTruthy(); await page.getByRole("article", { name: `Evidence ${pdfHit.label}`, exact: true }).getByRole("button", { name: "Open source", exact: true }).click(); await expect(page.getByRole("region", { name: "PDF reader", exact: true })).toBeVisible(); await expect(page.getByLabel("PDF page number")).toHaveValue(String(pdfHit.chunk.anchor.page), { timeout: 30000 });
     await page.getByRole("tab", { name: "Workspace", exact: true }).click();
     const epubHit = reply.grounding!.evidence.find(hit => hit.chunk.anchor.kind === "epub" && hit.chunk.anchor.chapterIndex === 1)!; await page.getByRole("article", { name: `Evidence ${epubHit.label}`, exact: true }).getByRole("button", { name: "Open source", exact: true }).click(); await expect(page.getByRole("region", { name: "EPUB reader", exact: true })).toBeVisible(); await page.locator(".epub-prose").waitFor(); await expect(page.locator(".epub-prose .cited-passage")).toBeVisible();

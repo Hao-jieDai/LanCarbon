@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -59,8 +60,8 @@ test("Library migrates resources, pins references, renames safely and navigates 
     await expect.poll(() => fs.readFile(path.join(root, "Copy.pdf")).then(value => value.equals(bytes)).catch(() => false)).toBe(true);
     expect(path.basename((await app.evaluate(() => (globalThis as unknown as { copyDefault: string }).copyDefault)))).toBe("Renamed.pdf");
     await page.getByLabel("Find Library resource").fill("");
-    for (const theme of ["Light", "Dark"]) {
-      await page.locator(".theme-option").filter({ hasText: theme }).click();
+    for (const theme of ["Light", "Dark"] as const) {
+      await selectTheme(page, theme);
       await page.screenshot({ path: info.outputPath(`library-${theme.toLowerCase()}.png`) });
     }
     await details.getByRole("button", { name: /Notes \/ Personal writing · line 91/ }).click();

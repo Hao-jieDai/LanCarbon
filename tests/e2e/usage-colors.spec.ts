@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -19,8 +20,8 @@ test("hourly and yearly activity show eight distinguishable bands in both themes
     await app.evaluate(({ net }) => { net.fetch = async () => { throw Error("No network calls in color verification"); }; });
     const page = await app.firstWindow(); await page.getByRole("main").waitFor(); await page.setViewportSize({ width: 1800, height: 1000 });
     await page.getByRole("button", { name: "Workshop", exact: true }).click(); await page.getByRole("button", { name: "Usage", exact: true }).click();
-    for (const theme of ["Dark", "Light"]) {
-      await page.locator(".theme-option").filter({ hasText: theme }).click();
+    for (const theme of ["Dark", "Light"] as const) {
+      await selectTheme(page, theme);
       for (const mode of ["Hourly", "Daily"]) {
         await page.getByRole("button", { name: mode, exact: true }).click();
         await expect(page.getByRole("region", { name: "Token activity" })).toHaveAttribute("aria-busy", "false");

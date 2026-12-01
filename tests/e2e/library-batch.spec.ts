@@ -1,3 +1,4 @@
+import { selectTheme } from "./theme";
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -39,7 +40,7 @@ test("selection, batch export and move retain identities, versions and reference
     await page.getByLabel("Find Library resource").fill("batch-"); await expect(page.getByRole("group", { name: "Library selection" })).toContainText("0 selected");
     await page.getByRole("checkbox", { name: "Select all visible Library files", exact: true }).check(); await expect(page.getByRole("group", { name: "Library selection" })).toContainText("4 selected"); await expect(page.getByRole("button", { name: "Move selected", exact: true })).toBeDisabled();
     await page.getByRole("button", { name: "Clear selection", exact: true }).click(); await row(f.a.id).getByRole("checkbox").check(); await row(f.c.id).getByRole("checkbox").check();
-    for (const theme of ["Light", "Dark"]) { await page.locator(".theme-option").filter({ hasText: theme }).click(); await expect(page.locator("html")).toHaveAttribute("data-theme",theme.toLowerCase()); await page.screenshot({ path: info.outputPath(`library-batch-${theme.toLowerCase()}.png`) }); }
+    for (const theme of ["Light", "Dark"] as const) { await selectTheme(page, theme); await expect(page.locator("html")).toHaveAttribute("data-theme",theme.toLowerCase()); await page.screenshot({ path: info.outputPath(`library-batch-${theme.toLowerCase()}.png`) }); }
     const exported = path.join(f.root, "Batch export"); await fs.mkdir(exported); await fs.writeFile(path.join(exported, "batch-report.pdf"), "Existing file");
     await destination(app, exported, true); await page.getByRole("button", { name: "Export selected", exact: true }).click(); expect(await fs.readdir(exported)).toEqual(["batch-report.pdf"]);
     await destination(app, exported); await page.getByRole("button", { name: "Export selected", exact: true }).click(); await expect(page.locator(".library-import-notice")).toContainText("2 exported");
