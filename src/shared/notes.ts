@@ -9,11 +9,13 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.5.12";
+export const RELEASE_VERSION = "2.5.13";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
+
+In **Notes**, choose **Import Markdown…** to import one or more .md or .markdown files. Each file becomes a Note named after the file, and the first opens in Preview. LanCarbon copies supported local images from the file’s folder or its subfolders into the Library so they remain available if you move the original files. The import report lists any files or images that need attention.
 
 The Windows sidebar now shows only **Synced at** and the most recent successful sync time across device pairings. Device names, connection messages and the never-synced placeholder are omitted. The Library sidebar description has been removed.
 
@@ -38,6 +40,8 @@ A separate HarmonyOS validation project is under development for MatePad Edge, r
 ---
 
 ## 主要更新
+
+在 **Notes** 中点击 **Import Markdown…**，可一次导入一个或多个 .md 或 .markdown 文件。每个文件生成一篇以文件名命名的笔记，第一篇自动打开预览。LanCarbon 将 Markdown 文件同目录或其子目录中引用的受支持图片复制到 Library，移动原文件后仍可查看。遇到无法导入的文件或图片时，结果窗口会列出具体原因。
 
 电脑侧栏仅显示 **Synced at** 和各设备配对中最近一次成功同步的时间，移除设备名称、连接状态及未同步占位提示。移除 Library 侧栏的说明文字。
 

@@ -33,6 +33,7 @@ import { prepareOfflineBookTheme } from "./offline-theme";
 import { DataLocationManager } from "./data-location";
 import { ExportLocation } from "./export-location";
 import { NotesStore } from "./storage";
+import { importMarkdownBatch } from "./markdown-import-batch";
 import { WebsiteServerManager } from "./website-server";
 import { GitHubPublishingService } from "./github-publishing";
 import { startGitHubSignIn } from "./github-sign-in";
@@ -350,8 +351,10 @@ app.whenReady().then(async () => {
     if(event.sender===mainWindow?.webContents && pendingFlush?.id===id) pendingFlush?.done(error);
   });
   let syncing = false;
+  let importingMarkdown = false;
   const deviceHooks: DeviceSyncHooks = {
     acquire: () => {
+      if (importingMarkdown) throw Error("Wait for the Markdown import to finish before syncing.");
       if (syncing) throw Error("Another device is syncing. Retry when it finishes.");
       syncing = true; return () => { syncing = false; };
     },
@@ -669,6 +672,26 @@ app.whenReady().then(async () => {
   ipcMain.handle("assets:rename", async (_event, id: string, name: string) => {
     try { const asset = await assetStore().rename(id, name); libraryChanged(); return { ok: true, asset }; }
     catch (error) { return assetError(error); }
+  });
+  ipcMain.handle("workspace:import-markdown", async (event): Promise<import("../src/shared/types").MarkdownImportResult> => {
+    const win = mainWindow;
+    if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame)
+      return { ok: false, error: "The Notes window is unavailable." };
+    if (syncing || importingMarkdown) return { ok: false, error: "Wait for the current operation to finish." };
+    importingMarkdown = true;
+    try {
+      const selection = await dialog.showOpenDialog(win, {
+        title: "Import Markdown", buttonLabel: "Import", properties: ["openFile", "multiSelections"],
+        filters: [{ name: "Markdown notes", extensions: ["md", "markdown"] }]
+      });
+      if (selection.canceled || !selection.filePaths.length)
+        return { ok: true, canceled: true, importedNoteIds: [], issues: [] };
+      const result = await importMarkdownBatch(selection.filePaths, dataDirectory, store, assetStore());
+      if (result.importedNoteIds.length) libraryChanged();
+      return result;
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "Could not import Markdown notes." };
+    } finally { importingMarkdown = false; }
   });
   ipcMain.handle("workspace:load", async () => {
     try {

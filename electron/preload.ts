@@ -145,6 +145,7 @@ const api: NotesDesktopApi = {
     ,chooseBibliography: () => ipcRenderer.invoke("assets:choose-bibliography")
   },
   loadWorkspace: () => ipcRenderer.invoke("workspace:load"),
+  importMarkdownNotes: () => ipcRenderer.invoke("workspace:import-markdown"),
   saveWorkspace: workspace => ipcRenderer.invoke("workspace:save", workspace),
   exportBook: bookId => ipcRenderer.invoke("book:export", bookId),
   exportPdf: noteId => ipcRenderer.invoke("page:export-pdf", noteId),

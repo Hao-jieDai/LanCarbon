@@ -280,6 +280,17 @@ button:disabled { cursor: default; opacity: .45; }
 .new-note span { margin-right: 7px; font-size: 21px; font-weight: 400; }
 .new-note kbd { margin-left: auto; color: var(--button-kbd); background: transparent; font-size: 11px; }
 .new-note.compact { width: auto; padding: 0 20px; }
+.note-create-actions { display: flex; gap: 6px; }
+.note-create-actions .new-note { flex: 1; }
+.import-markdown { padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--surface); font-size: 12px; white-space: nowrap; }
+.import-markdown:hover { background: var(--surface-hover); }
+.markdown-import-dialog { width: min(440px, 90vw); max-height: 70vh; overflow: auto; padding: 20px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--paper); overflow-wrap: anywhere; }
+.markdown-import-dialog::backdrop { background: #0006; }
+.markdown-import-dialog h2 { margin: 0; font: 20px var(--serif); }
+.markdown-import-dialog ul { padding-left: 20px; }
+.markdown-import-dialog li + li { margin-top: 6px; }
+.markdown-import-dialog button { display: block; margin-left: auto; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--surface); }
+.markdown-import-dialog button:hover { background: var(--surface-hover); }
 
 .workspace-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin: -10px 0 13px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
 .workspace-tabs button { position: relative; height: 31px; padding: 0 25px; color: var(--muted); border: 0; border-radius: 6px; background: transparent; font-size: 11px; }

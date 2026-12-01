@@ -1,6 +1,6 @@
 import { SyncStatus } from "./SyncStatus";
 import { ThemeSwitch } from "./ThemeSwitch";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { filterNotes } from "../shared/notes";
 import { getBookForNote } from "../shared/books";
 import { sortBooks } from "../shared/workspaceSorting";
@@ -11,6 +11,7 @@ import { RESEARCH_PAGES, type ResearchPage, type WorkspaceMode } from "../shared
 import { orderedFolders, type LibraryCollection, type LibraryFolder } from "../shared/library";
 
 interface SidebarProps {
+  markdownImport: ReactNode;
   libraryFolders?: LibraryFolder[]; libraryFolderId?: string | null; onLibraryFolderChange?(id: string | null): void;
   libraryCollection?: LibraryCollection; onLibraryCollectionChange?(value: LibraryCollection): void;
   notes: Note[]; books: Book[]; mode: WorkspaceMode; activeBookId: string | null; activePageId: string | null; activeId: string | null;
@@ -49,7 +50,10 @@ export function Sidebar(props: SidebarProps) {
       <button className={props.mode === "library" ? "active" : ""} aria-pressed={props.mode === "library"} onClick={() => props.onModeChange("library")}>Library</button>
     </nav>
     {props.mode === "notes" ? <>
-      <button className="new-note" onClick={props.onNewNote}><span aria-hidden="true">＋</span> New Note <kbd>N</kbd></button>
+      <div className="note-create-actions">
+        <button className="new-note" onClick={props.onNewNote}><span aria-hidden="true">＋</span> New Note <kbd>N</kbd></button>
+        {props.markdownImport}
+      </div>
       <label className="search-box"><SearchIcon /><input spellCheck={false} autoCorrect="off" autoCapitalize="off" ref={props.searchRef} type="search" aria-label="Search notes" placeholder="Search notes…" autoComplete="off" value={props.query} onChange={event => props.onQueryChange(event.target.value)} /><kbd>Ctrl K</kbd></label>
       <nav className="filter-row" aria-label="Note filter"><button className={`filter ${props.filter === "all" ? "active" : ""}`} onClick={() => props.onFilterChange("all")}>All</button><button className={`filter ${props.filter === "pinned" ? "active" : ""}`} onClick={() => props.onFilterChange("pinned")}>Pinned</button></nav>
       <SortControl workspace="Notes" value={props.notesSort} onChange={props.onNotesSortChange} />

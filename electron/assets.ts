@@ -96,7 +96,7 @@ export class AssetStore {
     if (!stat.isFile() || stat.size > (imageOnly ? MAX_IMAGE_BYTES : MAX_ASSET_BYTES)) throw Error("File too large (images: 20 MB; attachments: 100 MB)");
     return this.importBytes(path.basename(file), await fs.readFile(file), imageOnly, resolve);
   }
-  importBytes(name: string, bytes: Buffer, imageOnly: boolean, resolve?: ResolveConflict): Promise<Asset> {
+  importBytes(name: string, bytes: Buffer, imageOnly: boolean, resolve?: ResolveConflict, match: "any-version" | "current-version" = "any-version"): Promise<Asset> {
     const action = withAssetCatalog(this.root, async () => {
       if (!bytes.length || bytes.length > MAX_ASSET_BYTES) throw Error("Empty file or file exceeds 100 MB");
       const mime = imageMime(bytes);
@@ -104,7 +104,9 @@ export class AssetStore {
       if (mime && bytes.length > MAX_IMAGE_BYTES) throw Error("Images must be 20 MB or smaller");
       const extension = mime ? ({ "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" }[mime])! : path.extname(name).slice(1).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12) || "bin";
       const file = `${digest(bytes)}.${extension}`, assets = await this.manifest();
-      const identical = assets.find(asset => !asset.documentId && assetVersions(asset).some(version => version.file === file));
+      const identical = assets.find(asset => !asset.documentId && (match === "current-version"
+        ? (asset.file ?? asset.id) === file
+        : assetVersions(asset).some(version => version.file === file)));
       if (identical) {
         await writeManaged(this.filesDirectory, file, bytes, true);
         return this.resolved(identical);
