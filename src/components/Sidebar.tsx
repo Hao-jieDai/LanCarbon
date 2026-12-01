@@ -12,6 +12,7 @@ import { orderedFolders, type LibraryCollection, type LibraryFolder } from "../s
 
 interface SidebarProps {
   markdownImport: ReactNode;
+  batchBookAction: ReactNode;
   libraryFolders?: LibraryFolder[]; libraryFolderId?: string | null; onLibraryFolderChange?(id: string | null): void;
   libraryCollection?: LibraryCollection; onLibraryCollectionChange?(value: LibraryCollection): void;
   notes: Note[]; books: Book[]; mode: WorkspaceMode; activeBookId: string | null; activePageId: string | null; activeId: string | null;
@@ -53,6 +54,7 @@ export function Sidebar(props: SidebarProps) {
       <div className="note-create-actions">
         <button className="new-note" onClick={props.onNewNote}><span aria-hidden="true">＋</span> New Note <kbd>N</kbd></button>
         {props.markdownImport}
+        {props.batchBookAction}
       </div>
       <label className="search-box"><SearchIcon /><input spellCheck={false} autoCorrect="off" autoCapitalize="off" ref={props.searchRef} type="search" aria-label="Search notes" placeholder="Search notes…" autoComplete="off" value={props.query} onChange={event => props.onQueryChange(event.target.value)} /><kbd>Ctrl K</kbd></label>
       <div className="note-list-controls">

@@ -1,0 +1,107 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import type { Book, Note, OperationResult } from "../shared/types";
+
+interface Choices {
+  notes: Note[];
+  books: Book[];
+}
+
+interface Props {
+  getChoices(): Choices;
+  onAdd(bookId: string, noteIds: string[]): Promise<OperationResult>;
+  onAdded(count: number): void;
+}
+
+export function BatchAddNotesToBook(props: Props) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" className="batch-add-notes" title="Add Notes to Book" aria-label="Add Notes to Book"
+      aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14v6H6a2 2 0 0 1 0-4h13M4 18V5a2 2 0 0 1 2-2h8m4 1v7m-3.5-3.5h7" /></svg>
+    </button>
+    {open && <BatchBookDialog {...props.getChoices()} onAdd={props.onAdd} onAdded={props.onAdded} onClose={() => setOpen(false)} />}
+  </>;
+}
+
+function BatchBookDialog({ notes, books, onAdd, onAdded, onClose }: Choices & Pick<Props, "onAdd" | "onAdded"> & { onClose(): void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [bookId, setBookId] = useState(books.length === 1 ? books[0].id : "");
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const needle = query.trim().toLocaleLowerCase();
+  const shown = needle ? notes.filter(note =>
+    [note.title, ...note.tags, note.content].some(field => field.toLocaleLowerCase().includes(needle))) : notes;
+  const selectedIds = notes.filter(note => selected.has(note.id)).map(note => note.id);
+
+  useLayoutEffect(() => {
+    const panel = dialog.current!;
+    const trigger = document.activeElement;
+    panel.showModal();
+    return () => {
+      panel.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+    };
+  }, []);
+
+  async function add() {
+    if (saving || !selectedIds.length || !books.some(book => book.id === bookId)) return;
+    setSaving(true);
+    setError("");
+    try {
+      const result = await onAdd(bookId, selectedIds);
+      if (!result.ok) {
+        setError(result.error);
+        setSaving(false);
+        return;
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not add the selected Notes.");
+      setSaving(false);
+      return;
+    }
+    onClose();
+    onAdded(selectedIds.length);
+  }
+
+  return createPortal(<dialog ref={dialog} className="settings-modal batch-book-dialog" aria-labelledby="batch-book-title"
+    onKeyDown={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
+    <h2 id="batch-book-title">Add Notes to Book</h2>
+    {!books.length || !notes.length ? <p className="modal-help" role="status">
+      {!books.length ? "Create a personal Book to add Notes to it." : "No personal Notes are available to add."}
+    </p> : <>
+      <label>Target Book
+        <select value={bookId} onChange={event => setBookId(event.target.value)} disabled={saving}>
+          <option value="" disabled>Choose a Book</option>
+          {books.map(book => <option key={book.id} value={book.id}>{book.settings.title}</option>)}
+        </select>
+      </label>
+      <input type="search" aria-label="Search Notes" placeholder="Search Notes…" value={query} disabled={saving} onChange={event => setQuery(event.target.value)} />
+      <div className="batch-book-selection">
+        <button type="button" disabled={saving || !shown.some(note => !selected.has(note.id))}
+          onClick={() => setSelected(new Set([...selected, ...shown.map(note => note.id)]))}>Select all shown</button>
+        <button type="button" disabled={saving || !selectedIds.length} onClick={() => setSelected(new Set())}>Clear selection</button>
+        <span role="status">{selectedIds.length} selected</span>
+      </div>
+      <div className="batch-book-notes" role="group" aria-label="Notes">
+        {shown.length ? shown.map(note => <label className="checkbox-label" key={note.id}>
+          <input type="checkbox" checked={selected.has(note.id)} disabled={saving} onChange={event => {
+            const next = new Set(selected);
+            if (event.target.checked) next.add(note.id); else next.delete(note.id);
+            setSelected(next);
+          }} />
+          <span title={note.title}>{note.title.trim() || "Untitled Note"}</span>
+        </label>) : <p className="modal-help">No matching Notes.</p>}
+      </div>
+    </>}
+    {error && <p className="batch-book-error" role="alert">{error}</p>}
+    <footer>
+      <button type="button" className="text-button modal-button" disabled={saving} onClick={onClose}>Cancel</button>
+      <button type="button" className="new-note compact" disabled={saving || !bookId || !selectedIds.length} onClick={() => void add()}>
+        {saving ? "Adding…" : "Add to Book"}
+      </button>
+    </footer>
+  </dialog>, document.body);
+}

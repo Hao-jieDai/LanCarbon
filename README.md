@@ -17,6 +17,10 @@
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
 
+### What's new in 2.5.15
+
+In Windows **Notes**, the **Add Notes to Book** icon sits to the right of **Import Markdown…**. Select several personal Notes, choose one **Target Book**, then click **Add to Book**. Each Note moves from the Notes list to its own page in the selected Book, with its text and attachments. Open a page and choose **Remove from Book** to return it to Notes.
+
 ### What's new in 2.5.14
 
 In Windows **Notes**, use the **Import Markdown…** icon beside **New Note**. **All**, **Pinned** and the sort menu share a row. Each card shows the title and modification time above a one-line preview.
@@ -109,6 +113,10 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 ### LanCarbon 是什么？
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
+
+### 2.5.15 的主要更新
+
+在 Windows **Notes** 中，点击 **Import Markdown…** 右侧的 **Add Notes to Book** 图标，勾选多篇个人笔记，在 **Target Book** 中选定一本书，再点 **Add to Book**。每篇笔记会从 Notes 列表移入所选 Book，分别成为独立页面，正文和附件一并保留。在书中打开页面，点击 **Remove from Book** 即可将该页移回 Notes。
 
 ### 2.5.14 的主要更新
 

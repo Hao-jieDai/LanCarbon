@@ -9,11 +9,13 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.5.14";
+export const RELEASE_VERSION = "2.5.15";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
+
+In Windows **Notes**, the **Add Notes to Book** icon sits to the right of **Import Markdown…**. Select several personal Notes, choose one **Target Book**, then click **Add to Book**. Each Note moves from the Notes list to its own page in the selected Book, with its text and attachments. Open a page and choose **Remove from Book** to return it to Notes.
 
 In Windows **Notes**, use the **Import Markdown…** icon beside **New Note**. **All**, **Pinned** and the sort menu share a row. Each card shows the title and modification time above a one-line preview.
 
@@ -44,6 +46,8 @@ A separate HarmonyOS validation project is under development for MatePad Edge, r
 ---
 
 ## 主要更新
+
+在 Windows **Notes** 中，点击 **Import Markdown…** 右侧的 **Add Notes to Book** 图标，勾选多篇个人笔记，在 **Target Book** 中选定一本书，再点 **Add to Book**。每篇笔记会从 Notes 列表移入所选 Book，分别成为独立页面，正文和附件一并保留。在书中打开页面，点击 **Remove from Book** 即可将该页移回 Notes。
 
 在 Windows **Notes** 中，点击 **New Note** 旁的 **Import Markdown…** 图标即可导入笔记。**All**、**Pinned** 与排序菜单排在同一行。每张笔记卡片的首行显示标题和修改时间，第二行显示正文摘要。
 

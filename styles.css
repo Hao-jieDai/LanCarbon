@@ -282,9 +282,9 @@ button:disabled { cursor: default; opacity: .45; }
 .new-note.compact { width: auto; padding: 0 20px; }
 .note-create-actions { display: flex; align-items: center; gap: 6px; }
 .note-create-actions .new-note { width: 144px; height: 36px; padding: 0 12px; }
-.import-markdown { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); }
-.import-markdown svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.import-markdown:hover { background: var(--surface-hover); }
+.import-markdown, .batch-add-notes { display: grid; flex: none; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); }
+.note-create-actions svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.import-markdown:hover, .batch-add-notes:hover { background: var(--surface-hover); }
 .markdown-import-dialog { width: min(440px, 90vw); max-height: 70vh; overflow: auto; padding: 20px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--paper); overflow-wrap: anywhere; }
 .markdown-import-dialog::backdrop { background: #0006; }
 .markdown-import-dialog h2 { margin: 0; font: 20px var(--serif); }
@@ -551,6 +551,20 @@ body.book-dragging, body.book-dragging * { cursor: grabbing !important; }
 .modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; padding: 24px; place-items: center; background: rgba(0, 0, 0, .65); }
 .settings-modal { display: grid; width: min(560px, 100%); max-height: calc(100vh - 48px); gap: 12px; padding: 22px; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--sidebar); box-shadow: 0 18px 60px var(--shadow); }
 .settings-modal.compact-modal { width: min(440px, 100%); }
+.settings-modal.batch-book-dialog { width: min(420px, calc(100vw - 28px)); gap: 9px; padding: 18px; color: var(--ink); }
+.batch-book-dialog::backdrop { background: rgba(0, 0, 0, .58); }
+.batch-book-selection { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 12px; }
+.batch-book-selection button { padding: 3px 0; border: 0; color: var(--ink); background: transparent; font: inherit; }
+.batch-book-selection button:hover:not(:disabled) { text-decoration: underline; }
+.batch-book-selection span { margin-left: auto; }
+.batch-book-dialog button:disabled { opacity: .48; }
+.batch-book-notes { max-height: min(34vh, 240px); overflow: auto; padding: 3px; border: 1px solid var(--line); border-radius: 7px; }
+.batch-book-notes .checkbox-label, .batch-book-notes .modal-help { padding: 5px 7px; }
+.batch-book-notes .checkbox-label:hover { background: var(--surface-hover); }
+.batch-book-notes .checkbox-label span { overflow: hidden; color: var(--ink); font-size: 12px; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+.batch-book-notes input { flex: none; accent-color: var(--accent); }
+.batch-book-error { margin: 0; color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
+.batch-book-dialog footer button { height: 34px; }
 .settings-modal header, .settings-modal footer { display: flex; align-items: center; justify-content: space-between; }
 .settings-modal h2 { margin: 0; font-family: var(--serif); font-size: 19px; }
 .settings-modal label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 600; }

@@ -180,29 +180,55 @@ export function collectPageIds(book: Book, roots = book.rootPageIds): string[] {
   return result;
 }
 
-function uniquePath(book: Book, requested: string, pageId: string): string {
-  const existing = new Set(Object.values(book.pages).map(page => page.exportPath.toLocaleLowerCase("en-US")));
-  if (!existing.has(requested.toLocaleLowerCase("en-US"))) return requested;
-  const extension = requested.endsWith("/index.md") ? "/index.md" : ".md";
-  const base = requested.slice(0, -extension.length);
-  let suffix = 2;
-  while (existing.has(`${base}-${suffix}${extension}`.toLocaleLowerCase("en-US"))) suffix += 1;
-  return `${base}-${suffix}${extension}` || `page-${pageId.slice(0, 8)}.md`;
+function newMarkdownPages(book: Book) {
+  const pages = { ...book.pages };
+  const paths = new Set(Object.values(pages).map(page => effectiveExportPath(book, page).toLocaleLowerCase("en-US")));
+  const nextSuffix = new Map<string, number>();
+
+  function append(note: Note, section = false): string {
+    let id = makeId();
+    while (Object.prototype.hasOwnProperty.call(pages, id)) id = makeId();
+    const requested = normalizeExportPath(note.title, id, section);
+    let exportPath = requested;
+    if (paths.has(requested)) {
+      const extension = requested.endsWith("/index.md") ? "/index.md" : ".md";
+      const base = requested.slice(0, -extension.length);
+      let suffix = nextSuffix.get(requested) ?? 2;
+      do { exportPath = `${base}-${suffix++}${extension}`; } while (paths.has(exportPath));
+      nextSuffix.set(requested, suffix);
+    }
+    paths.add(exportPath);
+    pages[id] = {
+      id, noteId: note.id, sourceType: "markdown", exportPath,
+      showInToc: true, metadata: { authors: [], keywords: [] }, children: []
+    };
+    return id;
+  }
+  return { pages, append };
 }
 
 export function addNoteToBook(book: Book, note: Note, options: { parentPageId?: string; section?: boolean } = {}): Book {
-  const pageId = makeId();
-  const requested = normalizeExportPath(note.title, pageId, options.section);
-  const page: BookPage = {
-    id: pageId, noteId: note.id, sourceType: "markdown",
-    exportPath: uniquePath(book, requested, pageId), showInToc: true, metadata: { authors: [], keywords: [] }, children: []
-  };
-  const pages = { ...book.pages, [pageId]: page };
+  const { pages, append } = newMarkdownPages(book);
+  const pageId = append(note, options.section);
   if (options.parentPageId && pages[options.parentPageId]) {
     pages[options.parentPageId] = { ...pages[options.parentPageId], children: [...pages[options.parentPageId].children, pageId] };
     return { ...book, pages, updatedAt: new Date().toISOString() };
   }
   return { ...book, pages, rootPageIds: [...book.rootPageIds, pageId], updatedAt: new Date().toISOString() };
+}
+
+export function addNotesToBook(book: Book, notes: Note[]): Book {
+  if (!notes.length) return book;
+  const existing = Object.values(book.pages);
+  if (existing.length + notes.length > MAX_BOOK_PAGES) throw Error(`A Book can contain at most ${MAX_BOOK_PAGES} pages.`);
+  const members = new Set(existing.map(page => page.noteId));
+  for (const note of notes) {
+    if (members.has(note.id)) throw Error("A Note can appear only once in a Book.");
+    members.add(note.id);
+  }
+  const { pages, append } = newMarkdownPages(book);
+  const added = notes.map(note => append(note));
+  return { ...book, pages, rootPageIds: [...book.rootPageIds, ...added], updatedAt: new Date().toISOString() };
 }
 
 export function removePageFromBook(book: Book, pageId: string): { book: Book; removedNoteIds: string[] } {
