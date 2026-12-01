@@ -59,6 +59,7 @@ export interface PageMetadata {
 export type PageSourceType = "markdown" | "notebook";
 
 export interface BookPage {
+  isSection?: true;
   id: string;
   noteId: string;
   sourceType: PageSourceType;

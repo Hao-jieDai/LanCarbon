@@ -30,14 +30,13 @@ interface EditorProps {
   previewNavigation?: { noteId: string; anchor: string; sequence: number } | null;
   onPreviewNavigate?(noteId: string, anchor: string): void;
   onPreviewNavigated?(): void;
-  bookContext?: { isHome: boolean };
   booksAvailable?: boolean;
   onChange(patch: Partial<Pick<Note, "title" | "content" | "tags">>): void;
   onNew(): void;
   onPin(): void;
   onDelete(): void;
   onAddToBook?(): void;
-  onRemoveFromBook?(): void;
+  onReturnToNotes?(): void;
   onPageProperties?(): void;
   onOpenSidebar(): void;
   onExportPdf?(): void;
@@ -86,8 +85,11 @@ export function Editor(props: EditorProps) {
           {props.onToggleChat && <button className="toolbar-text-button" aria-pressed={props.rightOpen} onClick={props.onToggleChat}>AI Chat</button>}
           {props.onExportPdf && <button className="toolbar-text-button" disabled={!props.note || props.pdfExporting} title="Export only the current Note or Book page as an A4 PDF" onClick={props.onExportPdf}>{props.pdfExporting ? "Exporting PDF…" : "Export PDF"}</button>}
           {props.onAddToBook && <button className="toolbar-text-button" disabled={!props.note || !props.booksAvailable} onClick={props.onAddToBook}>Add to Book</button>}
+          {props.onReturnToNotes && <button type="button" className="toolbar-text-button return-note-button" onClick={props.onReturnToNotes}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5-5 5 5 5M4 10h10a5 5 0 0 1 0 10"/></svg>
+            Return to Notes
+          </button>}
           {props.onPageProperties && <button className="toolbar-text-button" onClick={props.onPageProperties}>Page Properties</button>}
-          {props.onRemoveFromBook && <button className="toolbar-text-button" disabled={props.bookContext?.isHome} onClick={props.onRemoveFromBook}>Remove from Book</button>}
           <button className={`icon-button ${props.note?.pinned ? "active" : ""}`} disabled={!props.note} aria-label={props.note?.pinned ? "Unpin note" : "Pin note"} title={props.note?.pinned ? "Unpin note" : "Pin note"} onClick={props.onPin}><PinIcon /></button>
           <button className="icon-button danger" disabled={!props.note} aria-label="Delete note" title="Delete note" onClick={props.onDelete}><DeleteIcon /></button>
         </div>

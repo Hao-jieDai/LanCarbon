@@ -17,6 +17,12 @@
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
 
+### What's new in 2.5.16
+
+In Windows **Notes → Add Notes to Book**, choose a **Target Book**, then use **Target Section** to place the selected Notes under a chapter or leave **Top level** selected. The new pages follow the existing pages in that location, in the current Notes sort order. Changing the Book keeps your checked Notes and resets the destination to **Top level**.
+
+Open a page in a personal Book and choose **Return to Notes**. The same Note opens in **Notes** with its text, images and attachments. If the page has children, they move up one level and keep their order at the page’s former position in the Book. This action is available on personal Book pages other than the home page.
+
 ### What's new in 2.5.15
 
 In Windows **Notes**, the **Add Notes to Book** icon sits to the right of **Import Markdown…**. Select several personal Notes, choose one **Target Book**, then click **Add to Book**. Each Note moves from the Notes list to its own page in the selected Book, with its text and attachments. Open a page and choose **Remove from Book** to return it to Notes.
@@ -113,6 +119,12 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 ### LanCarbon 是什么？
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
+
+### 2.5.16 的主要更新
+
+在 Windows **Notes → Add Notes to Book** 中，选好 **Target Book** 后，可在 **Target Section** 中选择具体章节，也可保留默认的 **Top level** 放在书籍顶层。新页面按 Notes 列表的当前顺序追加到所选位置末尾。切换目标书会保留已勾选的笔记，并将位置重置为 **Top level**。
+
+在个人 Book 中打开要移回的页面，点击 **Return to Notes**。原笔记会在 **Notes** 中打开，正文、图片和附件一并保留。如果该页有子页，子页会在书中原位置上移一级，次序保持不变。个人 Book 中除首页外的页面均可这样操作。
 
 ### 2.5.15 的主要更新
 

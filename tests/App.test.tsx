@@ -243,7 +243,33 @@ describe("App", () => {
     const sidebar = () => within(container.querySelector<HTMLElement>(".sidebar")!);
     await user.click(actions().getByRole("button", { name: "Add to Book" })); expect(await screen.findByDisplayValue("第一篇")).toBeInTheDocument();
     await user.click(sidebar().getByRole("button", { name: "Export" })); await waitFor(() => expect(api.exportBook).toHaveBeenCalledWith(book.id));
-    await user.click(actions().getByRole("button", { name: "Remove from Book" })); expect(await sidebar().findByRole("button", { name: /第一篇/ })).toBeInTheDocument();
+    await user.click(actions().getByRole("button", { name: "Return to Notes" }));
+    expect(await actions().findByRole("button", { name: "Add to Book" })).toBeInTheDocument();
+    expect(sidebar().getByRole("button", { name: /第一篇/ })).toBeInTheDocument();
+  });
+
+  it("退回 Notes 未能保存目录时仍停留在原书页，并可重试", async () => {
+    const { book, homeNote } = createBook("研究 Book");
+    vi.mocked(api.loadWorkspace).mockResolvedValue({ ok: true, workspace: { version: 2, notes: [savedNote, homeNote], books: [book] }, isFirstRun: false, migrated: false });
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    await screen.findByDisplayValue("第一篇");
+    const toolbar = () => within(container.querySelector<HTMLElement>(".editor-toolbar")!);
+    await user.click(toolbar().getByRole("button", { name: "Add to Book" }));
+    const returnButton = await toolbar().findByRole("button", { name: "Return to Notes" });
+    fireEvent.change(screen.getByLabelText("Note title"), { target: { value: "最新标题" } });
+    vi.mocked(api.saveWorkspace).mockImplementation(async workspace => {
+      const pageStillInBook = Object.values(workspace.books[0].pages).some(page => page.noteId === savedNote.id);
+      return pageStillInBook ? { ok: true } : { ok: false, error: "Could not save Book structure" };
+    });
+    await user.click(returnButton);
+    expect(await screen.findByText("Could not save Book structure")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("最新标题")).toBeInTheDocument();
+    expect(toolbar().getByRole("button", { name: "Return to Notes" })).toBeEnabled();
+    vi.mocked(api.saveWorkspace).mockResolvedValue({ ok: true });
+    await user.click(returnButton);
+    expect(await toolbar().findByRole("button", { name: "Add to Book" })).toBeInTheDocument();
+    expect(screen.getByDisplayValue("最新标题")).toBeInTheDocument();
   });
 
   it("存在多个 Book 时使用应用内对话框选择目标", async () => {

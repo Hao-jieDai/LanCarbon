@@ -1,6 +1,7 @@
 import { createNote, makeId } from "./notes";
 import type { Book, BookPage, Note, PageMetadata, WorkspaceFile } from "./types";
 import { validateBibliographies } from "./bibliography";
+import { MANAGED_TUTORIAL_BOOK_ID } from "./managedTutorial";
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 export const MAX_BOOKS = 100;
@@ -54,6 +55,7 @@ export function normalizeBooks(value: unknown, notes: Note[]): Book[] {
       if (!id || typeof page.noteId !== "string" || typeof page.exportPath !== "string") return;
       pages[id] = {
         id,
+        ...(page.isSection === true ? { isSection: true as const } : {}),
         noteId: page.noteId.slice(0, 200),
         sourceType: page.sourceType === "notebook" ? "notebook" : "markdown",
         exportPath: page.exportPath.slice(0, 500),
@@ -180,6 +182,39 @@ export function collectPageIds(book: Book, roots = book.rootPageIds): string[] {
   return result;
 }
 
+function isSectionPage(book: Book, page: BookPage) {
+  return page.id !== book.homePageId && (page.isSection || page.children.length > 0 || /\/index\.md$/i.test(page.exportPath));
+}
+
+export function bookSectionTargets(book: Book, noteTitles: ReadonlyMap<string, string>): { id: string; path: string }[] {
+  const targets: { id: string; path: string }[] = [];
+  const seen = new Set<string>();
+  const labels = new Set<string>();
+  const duplicateLabels = new Set<string>();
+  const stack = book.rootPageIds.map(id => ({ id, parentPath: "" })).reverse();
+  while (stack.length) {
+    const { id, parentPath } = stack.pop()!;
+    if (seen.has(id) || !Object.hasOwn(book.pages, id)) continue;
+    seen.add(id);
+    const page = book.pages[id];
+    let path = parentPath;
+    if (isSectionPage(book, page)) {
+      const title = noteTitles.get(page.noteId)?.trim() || "Untitled Page";
+      path = parentPath ? `${parentPath} / ${title}` : title;
+      if (labels.has(path)) duplicateLabels.add(path);
+      labels.add(path);
+      targets.push({ id, path });
+    }
+    for (let index = page.children.length - 1; index >= 0; index--) {
+      stack.push({ id: page.children[index], parentPath: path });
+    }
+  }
+  for (const target of targets) {
+    if (duplicateLabels.has(target.path)) target.path += ` (${effectiveExportPath(book, book.pages[target.id])})`;
+  }
+  return targets;
+}
+
 function newMarkdownPages(book: Book) {
   const pages = { ...book.pages };
   const paths = new Set(Object.values(pages).map(page => effectiveExportPath(book, page).toLocaleLowerCase("en-US")));
@@ -200,6 +235,7 @@ function newMarkdownPages(book: Book) {
     paths.add(exportPath);
     pages[id] = {
       id, noteId: note.id, sourceType: "markdown", exportPath,
+      ...(section ? { isSection: true as const } : {}),
       showInToc: true, metadata: { authors: [], keywords: [] }, children: []
     };
     return id;
@@ -217,8 +253,12 @@ export function addNoteToBook(book: Book, note: Note, options: { parentPageId?: 
   return { ...book, pages, rootPageIds: [...book.rootPageIds, pageId], updatedAt: new Date().toISOString() };
 }
 
-export function addNotesToBook(book: Book, notes: Note[]): Book {
+export function addNotesToBook(book: Book, notes: Note[], parentPageId?: string): Book {
   if (!notes.length) return book;
+  const parent = parentPageId !== undefined && Object.hasOwn(book.pages, parentPageId) ? book.pages[parentPageId] : undefined;
+  if (parentPageId !== undefined && (!parent || !isSectionPage(book, parent))) {
+    throw Error("This Section is no longer available. Choose another destination.");
+  }
   const existing = Object.values(book.pages);
   if (existing.length + notes.length > MAX_BOOK_PAGES) throw Error(`A Book can contain at most ${MAX_BOOK_PAGES} pages.`);
   const members = new Set(existing.map(page => page.noteId));
@@ -228,7 +268,28 @@ export function addNotesToBook(book: Book, notes: Note[]): Book {
   }
   const { pages, append } = newMarkdownPages(book);
   const added = notes.map(note => append(note));
+  if (parent) {
+    pages[parent.id] = { ...parent, children: [...parent.children, ...added] };
+    return { ...book, pages, updatedAt: new Date().toISOString() };
+  }
   return { ...book, pages, rootPageIds: [...book.rootPageIds, ...added], updatedAt: new Date().toISOString() };
+}
+
+export function returnPageToNotes(book: Book, pageId: string): Book {
+  if (book.id === MANAGED_TUTORIAL_BOOK_ID || pageId === book.homePageId) {
+    throw Error("Only a personal Book page can be returned to Notes.");
+  }
+  if (!Object.hasOwn(book.pages, pageId)) throw Error("This page is no longer in the Book.");
+  const page = book.pages[pageId];
+  const parent = Object.values(book.pages).find(item => item.children.includes(pageId));
+  const siblings = parent ? parent.children : book.rootPageIds;
+  const position = siblings.indexOf(pageId);
+  if (position < 0) throw Error("This page is missing from the Book outline.");
+  const promoted = [...siblings.slice(0, position), ...page.children, ...siblings.slice(position + 1)];
+  const pages = { ...book.pages };
+  delete pages[pageId];
+  if (parent) pages[parent.id] = { ...parent, children: promoted };
+  return { ...book, pages, rootPageIds: parent ? book.rootPageIds : promoted, updatedAt: new Date().toISOString() };
 }
 
 export function removePageFromBook(book: Book, pageId: string): { book: Book; removedNoteIds: string[] } {
@@ -269,7 +330,9 @@ export function updatePageMetadata(book: Book, pageId: string, patch: Partial<Bo
   const page = book.pages[pageId];
   if (!page) return book;
   const exportPath = pageId === book.homePageId ? "index.md" : (patch.exportPath ?? page.exportPath);
-  return { ...book, pages: { ...book.pages, [pageId]: { ...page, ...patch, exportPath, metadata: { ...page.metadata, ...patch.metadata } } }, updatedAt: new Date().toISOString() };
+  // Older books encoded an explicitly created section in its export path alone.
+  const legacySection = /\/index\.md$/i.test(page.exportPath) && page.id !== book.homePageId && exportPath !== page.exportPath;
+  return { ...book, pages: { ...book.pages, [pageId]: { ...page, ...patch, ...(legacySection ? { isSection: true as const } : {}), exportPath, metadata: { ...page.metadata, ...patch.metadata } } }, updatedAt: new Date().toISOString() };
 }
 
 export function validateWorkspace(workspace: WorkspaceFile): string[] {

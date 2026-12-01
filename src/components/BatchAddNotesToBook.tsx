@@ -1,15 +1,17 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { bookSectionTargets } from "../shared/books";
 import type { Book, Note, OperationResult } from "../shared/types";
 
 interface Choices {
   notes: Note[];
   books: Book[];
+  noteTitles: ReadonlyMap<string, string>;
 }
 
 interface Props {
   getChoices(): Choices;
-  onAdd(bookId: string, noteIds: string[]): Promise<OperationResult>;
+  onAdd(bookId: string, noteIds: string[], parentPageId?: string): Promise<OperationResult>;
   onAdded(count: number): void;
 }
 
@@ -24,9 +26,10 @@ export function BatchAddNotesToBook(props: Props) {
   </>;
 }
 
-function BatchBookDialog({ notes, books, onAdd, onAdded, onClose }: Choices & Pick<Props, "onAdd" | "onAdded"> & { onClose(): void }) {
+function BatchBookDialog({ notes, books, noteTitles, onAdd, onAdded, onClose }: Choices & Pick<Props, "onAdd" | "onAdded"> & { onClose(): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [bookId, setBookId] = useState(books.length === 1 ? books[0].id : "");
+  const [sectionId, setSectionId] = useState("");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
@@ -35,6 +38,11 @@ function BatchBookDialog({ notes, books, onAdd, onAdded, onClose }: Choices & Pi
   const shown = needle ? notes.filter(note =>
     [note.title, ...note.tags, note.content].some(field => field.toLocaleLowerCase().includes(needle))) : notes;
   const selectedIds = notes.filter(note => selected.has(note.id)).map(note => note.id);
+  const targetBook = books.find(book => book.id === bookId);
+  const sections = useMemo(() => targetBook ? bookSectionTargets(targetBook, noteTitles) : [], [targetBook, noteTitles]);
+  const section = sections.find(item => item.id === sectionId);
+  const missingSection = Boolean(sectionId && !section);
+  const canAdd = !saving && targetBook && !missingSection && selectedIds.length > 0;
 
   useLayoutEffect(() => {
     const panel = dialog.current!;
@@ -47,11 +55,11 @@ function BatchBookDialog({ notes, books, onAdd, onAdded, onClose }: Choices & Pi
   }, []);
 
   async function add() {
-    if (saving || !selectedIds.length || !books.some(book => book.id === bookId)) return;
+    if (!canAdd) return;
     setSaving(true);
     setError("");
     try {
-      const result = await onAdd(bookId, selectedIds);
+      const result = await onAdd(bookId, selectedIds, sectionId || undefined);
       if (!result.ok) {
         setError(result.error);
         setSaving(false);
@@ -73,9 +81,21 @@ function BatchBookDialog({ notes, books, onAdd, onAdded, onClose }: Choices & Pi
       {!books.length ? "Create a personal Book to add Notes to it." : "No personal Notes are available to add."}
     </p> : <>
       <label>Target Book
-        <select value={bookId} onChange={event => setBookId(event.target.value)} disabled={saving}>
+        <select value={targetBook?.id ?? ""} onChange={event => {
+          setBookId(event.target.value);
+          setSectionId("");
+          setError("");
+        }} disabled={saving}>
           <option value="" disabled>Choose a Book</option>
           {books.map(book => <option key={book.id} value={book.id}>{book.settings.title}</option>)}
+        </select>
+      </label>
+      <label>Target Section
+        <select value={sectionId} title={section?.path} disabled={saving || !targetBook}
+          onChange={event => { setSectionId(event.target.value); setError(""); }}>
+          <option value="">Top level</option>
+          {missingSection && <option value={sectionId} disabled>Section unavailable — choose another destination</option>}
+          {sections.map(item => <option key={item.id} value={item.id}>{item.path}</option>)}
         </select>
       </label>
       <input type="search" aria-label="Search Notes" placeholder="Search Notes…" value={query} disabled={saving} onChange={event => setQuery(event.target.value)} />
@@ -99,7 +119,7 @@ function BatchBookDialog({ notes, books, onAdd, onAdded, onClose }: Choices & Pi
     {error && <p className="batch-book-error" role="alert">{error}</p>}
     <footer>
       <button type="button" className="text-button modal-button" disabled={saving} onClick={onClose}>Cancel</button>
-      <button type="button" className="new-note compact" disabled={saving || !bookId || !selectedIds.length} onClick={() => void add()}>
+      <button type="button" className="new-note compact" disabled={!canAdd} onClick={() => void add()}>
         {saving ? "Adding…" : "Add to Book"}
       </button>
     </footer>

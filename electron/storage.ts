@@ -225,6 +225,7 @@ export class NotesStore {
         const page = rawPage as Record<string, unknown>;
         const metadata = page.metadata as Record<string, unknown> | undefined;
         return validString(page.id, 200) && validString(page.noteId, 200) && (page.sourceType === "markdown" || page.sourceType === "notebook")
+          && (page.isSection === undefined || page.isSection === true)
           && validString(page.exportPath, 500) && typeof page.showInToc === "boolean" && validStrings(page.children, MAX_BOOK_PAGES)
           && metadata !== undefined && typeof metadata === "object" && !Array.isArray(metadata)
           && validOptional(metadata.shortTitle, 200) && validOptional(metadata.description, 2_000) && validOptional(metadata.date, 50) && validOptional(metadata.label, 200)

@@ -465,6 +465,8 @@ body.book-dragging, body.book-dragging * { cursor: grabbing !important; }
 .toolbar-actions { gap: 5px; margin-left: auto; }
 .toolbar-text-button { height: 32px; padding: 0 9px; color: var(--muted); border: 1px solid var(--line); border-radius: 7px; background: transparent; font-size: 10px; }
 .toolbar-text-button:hover { color: var(--ink); background: var(--surface); }
+.toolbar-text-button.return-note-button { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); background: var(--accent-soft); white-space: nowrap; }
+.toolbar-text-button.return-note-button:hover { border-color: var(--accent); }
 .icon-button { display: grid; width: 38px; height: 38px; place-items: center; padding: 0; color: #a68d8f; border: 0; border-radius: 8px; background: transparent; font-size: 20px; }
 .icon-button:hover, .icon-button.active { color: var(--accent-light); background: var(--accent-soft); }
 .icon-button.danger:hover { color: var(--danger); background: var(--danger-soft); }
@@ -551,7 +553,9 @@ body.book-dragging, body.book-dragging * { cursor: grabbing !important; }
 .modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; padding: 24px; place-items: center; background: rgba(0, 0, 0, .65); }
 .settings-modal { display: grid; width: min(560px, 100%); max-height: calc(100vh - 48px); gap: 12px; padding: 22px; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--sidebar); box-shadow: 0 18px 60px var(--shadow); }
 .settings-modal.compact-modal { width: min(440px, 100%); }
-.settings-modal.batch-book-dialog { width: min(420px, calc(100vw - 28px)); gap: 9px; padding: 18px; color: var(--ink); }
+.settings-modal.batch-book-dialog { width: min(420px, calc(100vw - 28px)); grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 18px; color: var(--ink); }
+.batch-book-dialog > label { grid-template-columns: minmax(0, 1fr); }
+.batch-book-dialog select { text-overflow: ellipsis; }
 .batch-book-dialog::backdrop { background: rgba(0, 0, 0, .58); }
 .batch-book-selection { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 12px; }
 .batch-book-selection button { padding: 3px 0; border: 0; color: var(--ink); background: transparent; font: inherit; }
