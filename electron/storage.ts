@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import { withAssetCatalog } from "./asset-catalog-lock";
+import { renameWithRetry } from "./resource-files";
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { createEmptyWorkspace, MAX_BOOK_PAGES, MAX_BOOKS, normalizeBooks, validateWorkspace } from "../src/shared/books";
@@ -12,16 +13,6 @@ import { ASSET_ID, type Asset } from "../src/shared/assets";
 class ManagedStarterSyncError extends Error {}
 class UnsupportedWorkspaceVersionError extends Error {}
 class InvalidWorkspaceFileError extends Error {}
-
-async function renameWorkspace(from: string, to: string): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    try { await fs.rename(from, to); return; }
-    catch (error) {
-      if (attempt >= 5 || !["EPERM", "EACCES", "EBUSY"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
-      await new Promise(resolve => setTimeout(resolve, 25 * 2 ** attempt));
-    }
-  }
-}
 
 function assertSupportedVersion(parsed: unknown): void {
   if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
@@ -254,7 +245,7 @@ export class NotesStore {
     const temporaryPath = `${this.notesPath}.${randomUUID()}.tmp`;
     try {
       await fs.writeFile(temporaryPath, JSON.stringify(workspace, null, 2), { encoding: "utf8", flag: "wx" });
-      await renameWorkspace(temporaryPath, this.notesPath);
+      await renameWithRetry(temporaryPath, this.notesPath);
     } finally { await fs.rm(temporaryPath, { force: true }).catch(() => undefined); }
   }
 
@@ -281,7 +272,7 @@ export class NotesStore {
 
   private async backupCorruptedFile(): Promise<void> {
     try {
-      await renameWorkspace(this.notesPath, `${this.notesPath}.corrupt-${Date.now()}`);
+      await renameWithRetry(this.notesPath, `${this.notesPath}.corrupt-${Date.now()}`);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }

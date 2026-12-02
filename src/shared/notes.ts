@@ -15,7 +15,7 @@ export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
 
-In the Windows **Library**, choose **Import documents** or drop files into the file list to import up to **100 PDF, EPUB or PPTX files** at once. Each file can be up to 100 MB.
+In the Windows **Library**, choose **Import documents** or drop files into the file list to import up to **100 PDF, EPUB or PPTX files** at once. Each file can be up to 100 MB. If Windows briefly locks the Library index during import, LanCarbon retries the save automatically.
 
 Opening an imported Markdown file with Windows line endings preserves its saved text and modification time.
 
@@ -57,7 +57,7 @@ A separate HarmonyOS validation project is under development for MatePad Edge, r
 
 ## 主要更新
 
-在 Windows 的 **Library** 中，点击 **Import documents** 或将文件拖入列表，单次最多可导入 **100 个 PDF、EPUB 或 PPTX 文件**，每个文件最大 100 MB。
+在 Windows 的 **Library** 中，点击 **Import documents** 或将文件拖入列表，单次最多可导入 **100 个 PDF、EPUB 或 PPTX 文件**，每个文件最大 100 MB。导入期间若 Windows 短暂锁定资料库索引，LanCarbon 会自动重试保存。
 
 打开使用 Windows 换行符的 Markdown 文件时，保留已保存的正文和修改时间。
 

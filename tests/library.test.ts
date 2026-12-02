@@ -2,10 +2,11 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { LibraryStore } from "../electron/library";
 import { AssetStore } from "../electron/assets";
 import { DataLocationManager } from "../electron/data-location";
+import { digest } from "../electron/resource-files";
 import { epubFixture, pdfFixture } from "./fixtures/library";
 const roots: string[] = [];
 async function fixture() {
@@ -82,6 +83,41 @@ it("serializes concurrent imports without losing catalog entries", async () => {
   const { store, source } = await fixture();
   await Promise.all(Array.from({ length: 6 }, async (_, index) => store.importFiles([await source(`${index}.pdf`, pdfFixture(String(index)))])));
   expect(await store.list()).toHaveLength(6);
+});
+it("retries a locked catalog and rolls back only new copies when a catalog save fails", async () => {
+  const { store, source, data, library } = await fixture();
+  const catalog = path.join(data, "Library", "documents.json");
+  const rename = fs.rename.bind(fs);
+  let transient = true, permanent = false;
+  const lock = vi.spyOn(fs, "rename").mockImplementation(async (from, to) => {
+    if (path.basename(String(to)) === "documents.json") {
+      if (permanent) throw Object.assign(Error("Catalog disk full"), { code: "ENOSPC" });
+      if (transient) { transient = false; throw Object.assign(Error("Catalog busy"), { code: "EPERM" }); }
+    }
+    return rename(from, to);
+  });
+  try {
+    const stored = await store.importFiles([await source("First.pdf")]);
+    expect(stored.failures).toEqual([]);
+    expect(transient).toBe(false);
+    const originalCatalog = await fs.readFile(catalog);
+    permanent = true;
+    const onDisk = pdfFixture("File already in Imports");
+    const imports = path.join(library, "Imports");
+    const existingPath = path.join(imports, `${digest(onDisk)}.pdf`);
+    await fs.writeFile(existingPath, onDisk);
+    const before = (await fs.readdir(imports)).sort();
+    const failed = await store.importFiles([
+      await source("New.pdf", pdfFixture("New bytes")),
+      await source("Already on disk.pdf", onDisk)
+    ]);
+    expect(failed.items).toEqual([]);
+    expect(failed.failures.map(failure => failure.error)).toEqual(["Catalog disk full", "Catalog disk full"]);
+    expect((await fs.readdir(imports)).sort()).toEqual(before);
+    expect(await fs.readFile(existingPath)).toEqual(onDisk);
+    expect(await fs.readFile(catalog)).toEqual(originalCatalog);
+    expect(await fs.readdir(path.dirname(catalog))).toEqual(["documents.json"]);
+  } finally { lock.mockRestore(); }
 });
 it("moves management data with Data and retains originals in Library", async () => {
   const { root, data, library, store, source } = await fixture();

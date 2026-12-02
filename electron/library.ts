@@ -5,7 +5,7 @@ import { validatePresentation } from "../src/shared/presentationArchive";
 import { AssetStore } from "./assets";
 import { ASSET_ID, MAX_ASSET_BYTES } from "../src/shared/assets";
 import { documentMime, isDocumentFormat, LibraryImportLimit, type DocumentFormat, folderLocation, materialEntry, type LibraryBatchResult, type LibraryEntry, type LibraryFolder, type LibraryImportBatch, type LibraryImportItem, type LibraryImportRecord, type ResourceVersion } from "../src/shared/library";
-import { digest, diskIdentity, existingDirectory, managedDirectory, managedFile, numberedName, validName, writeManaged } from "./resource-files";
+import { digest, diskIdentity, existingDirectory, managedDirectory, managedFile, numberedName, renameWithRetry, validName, writeManaged } from "./resource-files";
 import { importPath, LibraryDiskSync, type LibraryCatalog as Catalog } from "./library-sync";
 const IMPORT_ID = /^import:([a-f0-9]{64})\.(pdf|epub|pptx)$/;
 export function librarySelection(ids: unknown): string[] {
@@ -74,7 +74,7 @@ export class LibraryStore {
   }
   private async writeCatalog(catalog: Catalog) {
     const directory = await managedDirectory(this.data, "Library"), filename = path.join(directory, "documents.json"), temporary = `${filename}.${randomUUID()}.tmp`;
-    try { await fs.writeFile(temporary, JSON.stringify(catalog, null, 2), "utf8"); await fs.rename(temporary, filename); } finally { await fs.unlink(temporary).catch(() => undefined); }
+    try { await fs.writeFile(temporary, JSON.stringify(catalog, null, 2), { encoding: "utf8", flag: "wx" }); await renameWithRetry(temporary, filename); } finally { await fs.unlink(temporary).catch(() => undefined); }
   }
   private folderPath(catalog: Catalog, folderId: string | null): string {
     if (folderId !== null && !catalog.folders.some(folder => folder.id === folderId)) throw Error("The destination folder no longer exists.");
@@ -171,7 +171,16 @@ export class LibraryStore {
       const originalName = name; name = numberedName(name, catalog.documents.filter(record => (record.folderId ?? null) === folderId).map(record => record.title));
       const relativePath = `${directory}/${hash}.${format}`, now = new Date().toISOString(), version: ResourceVersion = { version: 1, file: relativePath, sha256: hash, size: bytes.length, mime: documentMime[format], createdAt: now };
       const record: LibraryImportRecord = { id: `import:${hash}.${format}`, relativePath, sha256: hash, title: name, format, source: "import", size: bytes.length, createdAt: now, folderId, version: 1, versions: [version] };
-      await writeManaged(this.library, relativePath, bytes, true); await this.writeCatalog({ ...catalog, documents: [...catalog.documents, record] });
+      const created = await writeManaged(this.library, relativePath, bytes, true);
+      try {
+        await this.writeCatalog({ ...catalog, documents: [...catalog.documents, record] });
+      } catch (error) {
+        if (created) {
+          const copy = await managedFile(this.library, relativePath);
+          if (digest(await fs.readFile(copy)) === hash) await fs.unlink(copy);
+        }
+        throw error;
+      }
       return { entry: entry(record, catalog.folders), status: "imported", incomingName, targetFolderId: folderId, numbered: originalName !== name };
     });
     this.queue = action.catch(() => undefined); return action;
