@@ -7,6 +7,19 @@ import { AssetStore } from "../../electron/assets";
 import { createNote } from "../../src/shared/notes";
 import { pdfFixture, epubFixture } from "../fixtures/library";
 
+const launchLibrary = (root: string) => electron.launch({
+  ...(process.env.E2E_EXECUTABLE ? { executablePath: process.env.E2E_EXECUTABLE } : {}),
+  args: ["--in-process-gpu", "--disable-gpu", "--no-sandbox", ...(process.env.E2E_EXECUTABLE ? [] : [path.resolve(".")])],
+  env: { ...process.env, E2E_USER_DATA_DIR: "", LANCARBON_ROOT: root }
+});
+
+async function removeTestLibrary(root: string) {
+  const target = path.resolve(root);
+  if (path.dirname(target) === path.resolve(os.tmpdir()) && path.basename(target).startsWith("lancarbon-imports-")) {
+    await fs.rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  }
+}
+
 test("Library imports originals, reuses attachments, handles drops and preserves writing across restart", async ({}, info) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "lancarbon-imports-"));
   const data = path.join(root, "Data"), sources = path.join(root, "Sources"); await fs.mkdir(data); await fs.mkdir(sources);
@@ -17,8 +30,7 @@ test("Library imports originals, reuses attachments, handles drops and preserves
   await fs.writeFile(path.join(data, "notes.json"), JSON.stringify({ version: 2, notes: [note], books: [] }));
   const pdf = path.join(sources, "Research.pdf"), epub = path.join(sources, "Reading.epub"), fake = path.join(sources, "Fake.pdf"), duplicate = path.join(sources, "Renamed original.pdf"), attached = path.join(sources, "Attachment copy.pdf"), dropped = path.join(sources, "Dropped.pdf");
   await fs.writeFile(pdf, pdfFixture()); await fs.writeFile(epub, epubFixture()); await fs.writeFile(fake, "not a PDF"); await fs.writeFile(duplicate, pdfFixture()); await fs.writeFile(attached, pdfFixture("Already attached")); await fs.writeFile(dropped, pdfFixture("Drag and drop"));
-  const launch = () => electron.launch({ ...(process.env.E2E_EXECUTABLE ? { executablePath: process.env.E2E_EXECUTABLE } : {}), args: ["--in-process-gpu", "--disable-gpu", "--no-sandbox", ...(process.env.E2E_EXECUTABLE ? [] : [path.resolve(".")])], env: { ...process.env, E2E_USER_DATA_DIR: "", LANCARBON_ROOT: root } });
-  let app = await launch();
+  let app = await launchLibrary(root);
   try {
     let page = await app.firstWindow(); await expect(page.getByLabel("Note title")).toHaveValue(note.title); originalCatalog = await fs.readFile(path.join(data, "assets.json"));
     const choose = async (files: string[]) => app.evaluate(({ dialog }, files) => { dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: files })) as typeof dialog.showOpenDialog; }, files);
@@ -57,9 +69,70 @@ test("Library imports originals, reuses attachments, handles drops and preserves
     for (const theme of ["Light", "Dark"] as const) { await selectTheme(page, theme); await page.screenshot({ path: info.outputPath(`library-imports-${theme.toLowerCase()}.png`) }); }
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 600));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await expect(page.getByRole("button", { name: "Dropped.pdf", exact: true })).toBeVisible(); await page.screenshot({ path: info.outputPath("library-imports-small.png") });
-    await app.close(); app = await launch(); page = await app.firstWindow(); await expect(page.getByRole("heading", { name: "Dropped.pdf", exact: true })).toBeVisible(); await expect(page.getByRole("navigation", { name: "Library collections" }).getByRole("button", { name: "Imports", exact: true })).toHaveAttribute("aria-current", "page");
+    await app.close(); app = await launchLibrary(root); page = await app.firstWindow(); await expect(page.getByRole("heading", { name: "Dropped.pdf", exact: true })).toBeVisible(); await expect(page.getByRole("navigation", { name: "Library collections" }).getByRole("button", { name: "Imports", exact: true })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Notes", exact: true }).click(); await expect(page.getByLabel("Note title")).toHaveValue(note.title);
     const saved = JSON.parse(await fs.readFile(path.join(data, "notes.json"), "utf8")); expect(saved.notes.find((value: any) => value.id === note.id)).toEqual(note);
     expect(await fs.readFile(path.join(data, "assets.json"))).toEqual(originalCatalog); expect(await fs.readFile(path.join(root, "Library/assets", attachment.file!))).toEqual(pdfFixture("Already attached"));
-  } finally { await app.close().catch(() => undefined); const target = path.resolve(root); if (target.startsWith(path.resolve(os.tmpdir()) + path.sep) && path.basename(target).startsWith("lancarbon-imports-")) await fs.rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
+  } finally { await app.close().catch(() => undefined); await removeTestLibrary(root); }
 });
+
+for (const method of ["picker", "drop"] as const) {
+  test(`Library ${method} accepts 100 documents and rejects 101 before importing`, async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "lancarbon-imports-")), sources = path.join(root, "Sources");
+    await fs.mkdir(sources);
+    const files = await Promise.all(Array.from({ length: 101 }, async (_, index) => {
+      const name = `Paper ${index + 1}`, file = path.join(sources, name + ".pdf");
+      await fs.writeFile(file, pdfFixture(name));
+      return file;
+    }));
+    const app = await launchLibrary(root);
+    try {
+      const page = await app.firstWindow();
+      await page.getByRole("button", { name: "Library", exact: true }).click();
+      const nav = page.getByRole("navigation", { name: "Library collections" });
+      await nav.getByRole("button", { name: "Imports", exact: true }).click();
+      await page.getByRole("button", { name: "New folder", exact: true }).click();
+      await page.getByLabel("Library folder name", { exact: true }).fill("Papers");
+      await page.getByRole("button", { name: "Create folder", exact: true }).click();
+      await nav.getByRole("button", { name: "Papers", exact: true }).click();
+      await expect(page.locator(".library-drop-hint")).toContainText(/up to 100 files/i);
+      const destination = path.join(root, "Library", "Imports", "Papers");
+      const catalog = path.join(root, "Data", "Library", "documents.json");
+      const submit = async (paths: string[]) => {
+        if (method === "picker") {
+          await app.evaluate(({ dialog }, filePaths) => {
+            dialog.showOpenDialog = (async () => ({ canceled: false, filePaths })) as typeof dialog.showOpenDialog;
+          }, paths);
+          await page.getByRole("button", { name: "Import documents", exact: true }).click();
+        } else {
+          const input = await page.evaluateHandle(() => {
+            const node = document.createElement("input");
+            node.type = "file"; node.multiple = true; document.body.append(node);
+            return node;
+          });
+          await input.setInputFiles(paths);
+          await input.evaluate(node => {
+            const transfer = new DataTransfer();
+            for (const file of Array.from(node.files!)) transfer.items.add(file);
+            document.querySelector(".library-workspace")!.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
+            node.remove();
+          });
+        }
+      };
+      const before = await fs.readFile(catalog, "utf8");
+      await submit(files);
+      await expect(page.getByRole("alert")).toContainText(/100 .*files/i);
+      expect(await fs.readFile(catalog, "utf8")).toBe(before);
+      expect(await fs.readdir(destination)).toEqual([]);
+      await submit(files.slice(0, 100));
+      await expect(page.getByText("100 imported.", { exact: true })).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator(".library-resource")).toHaveCount(100);
+      const imported: { title: string; relativePath: string }[] = JSON.parse(await fs.readFile(catalog, "utf8")).documents;
+      expect(imported.map(item => item.title).sort()).toEqual(files.slice(0, 100).map(file => path.basename(file)).sort());
+      expect((await fs.readdir(destination)).sort()).toEqual(imported.map(item => path.basename(item.relativePath)).sort());
+    } finally {
+      await app.close().catch(() => undefined);
+      await removeTestLibrary(root);
+    }
+  });
+}

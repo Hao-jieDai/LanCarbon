@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { validatePresentation } from "../src/shared/presentationArchive";
 import { AssetStore } from "./assets";
 import { ASSET_ID, MAX_ASSET_BYTES } from "../src/shared/assets";
-import { documentMime, isDocumentFormat, type DocumentFormat, folderLocation, materialEntry, type LibraryBatchResult, type LibraryEntry, type LibraryFolder, type LibraryImportBatch, type LibraryImportItem, type LibraryImportRecord, type ResourceVersion } from "../src/shared/library";
+import { documentMime, isDocumentFormat, LibraryImportLimit, type DocumentFormat, folderLocation, materialEntry, type LibraryBatchResult, type LibraryEntry, type LibraryFolder, type LibraryImportBatch, type LibraryImportItem, type LibraryImportRecord, type ResourceVersion } from "../src/shared/library";
 import { digest, diskIdentity, existingDirectory, managedDirectory, managedFile, numberedName, validName, writeManaged } from "./resource-files";
 import { importPath, LibraryDiskSync, type LibraryCatalog as Catalog } from "./library-sync";
 const IMPORT_ID = /^import:([a-f0-9]{64})\.(pdf|epub|pptx)$/;
@@ -146,7 +146,7 @@ export class LibraryStore {
     return [...imported, ...assets.filter(asset => !asset.documentId).map(materialEntry)];
   }
   async importFiles(files: string[], folderId: string | null = null): Promise<LibraryImportBatch> {
-    if (!Array.isArray(files) || !files.length || files.length > 20 || !files.every(file => typeof file === "string" && path.isAbsolute(file))) throw Error("Choose up to 20 local PDF, EPUB or PPTX files at a time.");
+    if (!Array.isArray(files) || !files.length || files.length > LibraryImportLimit.MaxFiles || !files.every(file => typeof file === "string" && path.isAbsolute(file))) throw Error(`Choose up to ${LibraryImportLimit.MaxFiles} local PDF, EPUB or PPTX files at a time.`);
     const batch: LibraryImportBatch = { items: [], failures: [] };
     for (const file of files) { try { batch.items.push(await this.importFile(file, folderId)); } catch (error) { batch.failures.push({ name: path.basename(file), error: error instanceof Error ? error.message : "Import failed" }); } }
     return batch;

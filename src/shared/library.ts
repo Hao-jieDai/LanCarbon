@@ -2,6 +2,10 @@ import type { Asset } from "./assets";
 import type { LibraryDocument } from "./research";
 
 export type LibraryCollection = "all" | "imports" | "materials";
+// Inline the limit in the sandboxed Electron preload, which cannot load local modules.
+export const enum LibraryImportLimit {
+  MaxFiles = 100
+}
 export const documentMime = {
   pdf: "application/pdf",
   epub: "application/epub+zip",

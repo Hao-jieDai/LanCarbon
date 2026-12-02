@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { LibraryImportLimit } from "../src/shared/library";
 import type { NotesDesktopApi } from "../src/shared/types";
 
 const api: NotesDesktopApi = {
@@ -61,9 +62,9 @@ const api: NotesDesktopApi = {
     choose: folderId => ipcRenderer.invoke("library:choose", folderId),
     importFiles: async (files, folderId) => {
       try {
-        if (!Array.isArray(files) || !files.length || files.length > 20) throw Error("Choose up to 20 local PDF or EPUB files at a time.");
+        if (!Array.isArray(files) || !files.length || files.length > LibraryImportLimit.MaxFiles) throw Error(`Choose up to ${LibraryImportLimit.MaxFiles} local PDF, EPUB or PPTX files at a time.`);
         const paths = files.map(file => webUtils.getPathForFile(file));
-        if (paths.some(file => !file)) throw Error("Drop files from your computer or use Import PDF / EPUB.");
+        if (paths.some(file => !file)) throw Error("Drop files from your computer or use Import documents.");
         return await ipcRenderer.invoke("library:import-files", paths, folderId);
       } catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Unable to import files" }; }
     },

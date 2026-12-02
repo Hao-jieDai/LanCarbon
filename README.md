@@ -17,6 +17,10 @@
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
 
+### What's new in 2.5.18
+
+In the Windows **Library**, choose **Import documents** or drop files into the file list to import up to **100 PDF, EPUB or PPTX files** at once. Each file can be up to 100 MB.
+
 ### What's new in 2.5.17
 
 Opening an imported Markdown file with Windows line endings preserves its saved text and modification time.
@@ -125,6 +129,10 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 ### LanCarbon 是什么？
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
+
+### 2.5.18 的主要更新
+
+在 Windows 的 **Library** 中，点击 **Import documents** 或将文件拖入列表，单次最多可导入 **100 个 PDF、EPUB 或 PPTX 文件**，每个文件最大 100 MB。
 
 ### 2.5.17 的主要更新
 

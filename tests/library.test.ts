@@ -55,12 +55,28 @@ it("repairs missing or damaged imports with the same ID and title", async () => 
   await fs.writeFile(managed, Buffer.alloc(pdfFixture().length, 97)); await expect(store.read(first.id)).rejects.toThrow("changed");
   expect((await store.importFiles([file])).items[0].status).toBe("repaired"); expect((await store.read(first.id)).bytes).toEqual(pdfFixture());
 });
-it("reports failures per file while retaining successful imports and rejecting oversized batches", async () => {
+it("reports failures per file while retaining successful imports", async () => {
   const { store, source, library } = await fixture();
   const oversized = await source("Oversized.pdf"); await fs.truncate(oversized, 100 * 1024 * 1024 + 1);
   const result = await store.importFiles([await source("Good.pdf"), await source("Fake.pdf", Buffer.from("text")), await source("Wrong.epub", Buffer.from("PK fake")), await source("Wrong.txt"), oversized]);
   expect(result.items).toHaveLength(1); expect(result.failures).toHaveLength(4); expect(await fs.readdir(path.join(library, "Imports"))).toHaveLength(1);
-  await expect(store.importFiles(Array(21).fill(oversized))).rejects.toThrow("20"); await expect(store.importFiles(["relative.pdf"])).rejects.toThrow("local");
+  await expect(store.importFiles(["relative.pdf"])).rejects.toThrow("local");
+});
+it("accepts 100 selected originals and rejects 101 before copying any files", async () => {
+  const { store, source, library } = await fixture();
+  const pdfs = await Promise.all(Array.from({ length: 98 }, (_, i) => source(`Paper-${i + 1}.pdf`, pdfFixture(`Paper ${i + 1}`))));
+  const epub = await source("Reading.epub", epubFixture());
+  const slides = path.resolve("tests/fixtures/course-slides.pptx");
+  const files = [...pdfs, epub, slides];
+  const extra = await source("Extra.pdf", pdfFixture("Paper 101"));
+
+  await expect(store.importFiles([...files, extra])).rejects.toThrow("100");
+  expect(await fs.readdir(path.join(library, "Imports"))).toHaveLength(0);
+  const result = await store.importFiles(files);
+  expect(result.failures).toEqual([]);
+  expect(result.items.map(item => item.entry.name)).toEqual(files.map(file => path.basename(file)));
+  expect(result.items.every(item => item.status === "imported")).toBe(true);
+  expect(new Set(result.items.map(item => item.entry.id)).size).toBe(100);
 });
 it("serializes concurrent imports without losing catalog entries", async () => {
   const { store, source } = await fixture();
