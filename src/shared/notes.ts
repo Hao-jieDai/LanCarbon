@@ -9,11 +9,15 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.5.16";
+export const RELEASE_VERSION = "2.5.17";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
+
+Opening an imported Markdown file with Windows line endings preserves its saved text and modification time.
+
+In a Windows Book, select a page and open the arrow beside **+ Child Page** to import Markdown files or add existing Notes beneath it. You can also choose the top level. Review the destination and file order before importing. Files are ordered naturally by name. Append them after existing pages or insert numbered pages among their siblings. Local images are stored with the Book's other resources.
 
 In Windows **Notes → Add Notes to Book**, choose a **Target Book**, then use **Target Section** to place the selected Notes under a chapter or leave **Top level** selected. The new pages follow the existing pages in that location, in the current Notes sort order. Changing the Book keeps your checked Notes and resets the destination to **Top level**.
 
@@ -50,6 +54,10 @@ A separate HarmonyOS validation project is under development for MatePad Edge, r
 ---
 
 ## 主要更新
+
+打开使用 Windows 换行符的 Markdown 文件时，保留已保存的正文和修改时间。
+
+在 Windows Book 中选中一个页面，打开 **+ Child Page** 旁的箭头，即可在该页下导入 Markdown 文件或加入已有 Notes，也可选择书籍顶层。确认前可核对目标位置和文件顺序。Markdown 文件按文件名自然排序，可追加到已有页面末尾，也可按编号插入同级页面。引用的本地图片会随笔记存入 LanCarbon。
 
 在 Windows **Notes → Add Notes to Book** 中，选好 **Target Book** 后，可在 **Target Section** 中选择具体章节，也可保留默认的 **Top level** 放在书籍顶层。新页面按 Notes 列表的当前顺序追加到所选位置末尾。切换目标书会保留已勾选的笔记，并将位置重置为 **Top level**。
 

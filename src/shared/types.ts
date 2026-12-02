@@ -174,12 +174,24 @@ export interface WindowPreferences {
 
 export interface DeviceSyncStatus { role:string; connected:boolean; busy:boolean; invites:string[]; message:string; lastSyncMessage?:string; lastSuccessAt?:string; tablet?: { enabled:boolean; listening:boolean; address:string; addresses:string[]; connected:boolean; busy:boolean; message:string; lastSuccessAt?:string } }
 export interface MarkdownImportIssue { fileName: string; message: string }
+export interface BookImportTarget {
+  bookId: string;
+  parentPageId?: string;
+  placement: "append" | "numbered";
+}
+export type BookMarkdownSelection =
+  | { ok: true; canceled?: false; token: string; fileNames: string[] }
+  | { ok: true; canceled: true }
+  | { ok: false; error: string };
 export type MarkdownImportResult =
   | { ok: true; canceled?: boolean; workspace?: WorkspaceFile; importedNoteIds: string[]; issues: MarkdownImportIssue[] }
   | { ok: false; error: string };
 
 export interface NotesDesktopApi {
   importMarkdownNotes?(): Promise<MarkdownImportResult>;
+  prepareBookMarkdownImport?(): Promise<BookMarkdownSelection>;
+  confirmBookMarkdownImport?(token: string, target: BookImportTarget): Promise<MarkdownImportResult>;
+  cancelBookMarkdownImport?(token: string): Promise<void>;
   deviceSync?: {
     action(name:"status"|"host"|"join"|"forget"|"sync"|"tablet-invite"|"tablet-sync"|"tablet-forget", invite?:string): Promise<{ok:true;status:DeviceSyncStatus}|{ok:false;error:string}>;
     onPrepare(fn:(id:string)=>void):()=>void;

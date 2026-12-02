@@ -183,7 +183,7 @@ export function MarkdownEditor({ session, initialPosition, onPositionChange, val
             if (update.docChanged || update.selectionSet) setRevision(value => value + 1);
           })
         ];
-    const baseState = session?.state?.doc.toString() === value
+    const baseState = session?.state && session.state.doc.eq(session.state.toText(value))
       ? session.state.update({ effects: StateEffect.reconfigure.of(extensions) }).state
       : EditorState.create({ doc: value, extensions });
     const state = initialPosition?.cursor
@@ -205,8 +205,11 @@ export function MarkdownEditor({ session, initialPosition, onPositionChange, val
 
   useEffect(() => {
     const view = viewRef.current;
-    if (!view || view.state.doc.toString() === value) return;
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
+    if (!view) return;
+    const incoming = view.state.toText(value);
+    // Compare lines as CodeMirror reads them so opening a CRLF file does not mark it edited.
+    if (view.state.doc.eq(incoming)) return;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: incoming } });
   }, [value]);
 
   useEffect(() => {

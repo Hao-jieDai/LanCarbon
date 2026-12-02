@@ -14,6 +14,8 @@ import { Editor } from "./components/Editor";
 import { Sidebar } from "./components/Sidebar";
 import { MarkdownNoteImport } from "./components/MarkdownNoteImport";
 import { BatchAddNotesToBook } from "./components/BatchAddNotesToBook";
+import { BookPageActions } from "./components/BookPageActions";
+import type { ImportPlacement } from "./components/BookImportDestination";
 import { AssetConflictDialog } from "./components/AssetConflictDialog";
 import type { AssetConflictRequest, ResourceUsage, EditorNavigation } from "./shared/assets";
 import { addNotesToBook, addNoteToBook, createBook, createEmptyWorkspace, getBookForNote, isValidExportPath, movePage, removeBookLanguageHeadings, removePageFromBook, returnPageToNotes, updatePageMetadata } from "./shared/books";
@@ -360,7 +362,7 @@ export function App() {
     if (workspace.books.length === 1) joinActiveNoteToBook(workspace.books[0].id); else setShowBookChooser(true);
   };
 
-  async function joinSelectedNotesToBook(bookId: string, noteIds: string[], parentPageId?: string): Promise<OperationResult> {
+  async function joinSelectedNotesToBook(bookId: string, noteIds: string[], parentPageId?: string, placement?: ImportPlacement): Promise<OperationResult> {
     try {
       const saved = await saveNow();
       if (!saved.ok) return saved;
@@ -374,7 +376,9 @@ export function App() {
         if (!note) throw Error("A selected Note is no longer available. Review the selection and try again.");
         return note;
       });
-      const updated = addNotesToBook(target, selected, parentPageId);
+      const updated = addNotesToBook(target, selected, parentPageId, placement ? {
+        allowAnyParent: true, placement, noteTitles: new Map(current.notes.map(note => [note.id, note.title]))
+      } : undefined);
       const next = { ...current, books: current.books.map(book => book.id === target.id ? updated : book) };
       setSaveState("saving");
       const result = await window.notesDesktop.saveWorkspace(next);
@@ -535,6 +539,10 @@ export function App() {
     {showDevices && <DeviceSync onClose={()=>setShowDevices(false)}/>}
     <main className={`app-shell${readerTabs.length || writingTabs.length ? " has-reader-tabs" : ""}${activeReader ? " reader-active" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}${showRight ? " right-sidebar-open" : ""}`} inert={returningToNotes} aria-label="LanCarbon application">
       <Sidebar batchBookAction={<BatchAddNotesToBook getChoices={batchChoices} onAdd={joinSelectedNotesToBook} onAdded={count => showToast(count === 1 ? "1 Note added to Book" : `${count} Notes added to Book`)}/>}
+        childPageActions={activeBook && activeBook.id !== MANAGED_TUTORIAL_BOOK_ID ? <BookPageActions key={activeBook.id}
+          book={activeBook} pageId={activePageId} newPage={() => addBookPage(false)} getChoices={batchChoices}
+          onAdd={joinSelectedNotesToBook} onAdded={count => showToast(`${count} ${count === 1 ? "Note" : "Notes"} added to Book`)}
+          flush={saveNow} onImported={openImportedNotes} notify={showToast} /> : undefined}
         markdownImport={<MarkdownNoteImport flush={saveNow} onImported={openImportedNotes} notify={showToast}/>} onDevices={()=>setShowDevices(true)} onSync={()=>void syncNow()} onCollapse={collapseSidebar} libraryFolders={libraryFolders} libraryFolderId={libraryFolderId} onLibraryFolderChange={setLibraryFolderId} libraryCollection={libraryCollection} onLibraryCollectionChange={setLibraryCollection} researchPage={researchPage} onResearchPageChange={setResearchPage} notesSort={notesSort} booksSort={booksSort} onNotesSortChange={setNotesSort} onBooksSortChange={setBooksSort} notes={workspace.notes} books={workspace.books} mode={mode} activeBookId={activeBookId} activePageId={activePageId} activeId={activeId} query={query} filter={filter} theme={theme} searchRef={searchRef} onModeChange={next => { setPdfId(null); switchMode(next); }} onBookChange={switchBook} onQueryChange={setQuery} onFilterChange={setFilter} onSelectNote={id => { setPdfId(null); setActiveId(id); document.body.classList.remove("sidebar-open"); }} onSelectPage={id => { setPdfId(null); setActivePageId(id); document.body.classList.remove("sidebar-open"); }} onNewNote={addOrdinaryNote} onNewBook={() => setShowCreateBook(true)} onNewPage={addBookPage} onMovePage={(pageId, targetId, placement) => { if (!activeBook) return; const updated = movePage(activeBook, pageId, targetId, placement); persist({ ...workspaceRef.current, books: workspaceRef.current.books.map(book => book.id === activeBook.id ? updated : book) }); }} onBookSettings={() => setShowBookSettings(true)} onExportBook={() => void exportBook()} onBuildBook={() => void checkAndBuildBook()} onPublishBook={() => void openPublishBook()} onDeleteBook={deleteBook} onEnvironmentSetup={() => setShowEnvironmentSetup(true)} onDataLocation={() => setShowDataLocation(true)} onThemeChange={value => { setTheme(value); showToast(value === "light" ? "Switched to light theme" : "Switched to dark theme"); }} onClose={() => document.body.classList.remove("sidebar-open")} />
       {(mode === "notes" || mode === "book") && <Editor session={activeNoteId ? sessionFor(activeNoteId) : undefined} rightOpen={showRight} onToggleChat={() => changeRightOpen(!showRight)} navigation={editorNavigation?.noteId === activeNoteId ? editorNavigation : null} onNavigated={() => setEditorNavigation(null)} onExportPdf={() => void exportPdf()} pdfExporting={pdfExporting} pdfNotice={pdfNotice} onDismissPdfNotice={() => setPdfNotice("")} bibliographyBook={mode === "book" ? activeBook ?? undefined : undefined} onBibliographyBookChange={updated => persist({...workspaceRef.current,books:workspaceRef.current.books.map(book=>book.id===updated.id?updated:book)})} onResourcesChanged={next => { clearTimeout(saveTimer.current); workspaceRef.current = next; setWorkspace(next); setSaveState("saved"); }} resourceBooks={workspace.books} beforeResourceChange={async () => { const result = await saveNow(); if (!result.ok) throw new Error(result.error); }} resourceNotes={workspace.notes} key={`${mode}:${activeNoteId ?? "empty"}`} previewDocuments={previewDocuments} previewNavigation={previewNavigation} onPreviewNavigate={navigatePreview} onPreviewNavigated={() => setPreviewNavigation(null)} note={activeNote} saveState={saveState} theme={theme} viewMode={viewMode} onViewModeChange={setViewMode} booksAvailable={workspace.books.length > 0} onChange={updateActive} onNew={mode === "book" ? () => addBookPage(false) : addOrdinaryNote} onPin={togglePin} onDelete={deleteActive} onAddToBook={mode === "notes" ? addActiveToBook : undefined} onReturnToNotes={mode === "book" && activeBook && activePage && activeBook.id !== MANAGED_TUTORIAL_BOOK_ID && activePage.id !== activeBook.homePageId ? returnActiveToNotes : undefined} onPageProperties={mode === "book" && activePage ? () => setShowPageProperties(true) : undefined} onOpenSidebar={openSidebar} />}
       <ResearchWorkspace onNoteExported={(next, noteId) => { clearTimeout(saveTimer.current); workspaceRef.current = next; setWorkspace(next); setSaveState("saved"); setPdfId(null); setActiveId(noteId); setMode("notes"); setViewModes(previous => ({ ...previous, [noteId]: "preview" })); }} beforeChange={async()=>{const result=await saveNow();if(!result.ok)throw Error(result.error);}} onCitationOpen={target=>{if(target.source.kind==="file"){window.dispatchEvent(new CustomEvent("lancarbon:open-pdf",{detail:{id:target.source.entityId,citation:target}}));}else{const location=target.source.locations[0];void navigateResource({id:target.source.entityId,noteId:location.noteId??target.source.entityId,bookId:location.bookId,title:target.source.title,location:location.label,line:target.anchor.line??1});}}} key={`research:${dataLocation}`} visible={mode === "research"} page={researchPage} onPageChange={setResearchPage} onOpenSidebar={openSidebar} />

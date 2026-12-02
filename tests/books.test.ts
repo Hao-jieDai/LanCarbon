@@ -4,6 +4,19 @@ import { createNote } from "../src/shared/notes";
 import { MANAGED_TUTORIAL_BOOK_ID } from "../src/shared/managedTutorial";
 
 describe("Book 与页面树模型", () => {
+  it("inserts numbered siblings without moving manually ordered pages or the home page", () => {
+    const { book } = createBook("Reading");
+    const notes = ["Introduction", "P02", "Survey notes", "P10", "R26", "Appendix"].map(title => createNote({ title }));
+    const populated = addNotesToBook(book, notes);
+    const titles = new Map(notes.map(note => [note.id, note.title]));
+    const additions = ["R24", "P03", "Closing note"].map(title => createNote({ title }));
+    const updated = addNotesToBook(populated, additions, undefined, { allowAnyParent: true, placement: "numbered", noteTitles: titles });
+    for (const note of additions) titles.set(note.id, note.title);
+    expect(updated.rootPageIds[0]).toBe(book.homePageId);
+    expect(updated.rootPageIds.slice(1).map(id => titles.get(updated.pages[id].noteId)))
+      .toEqual(["Introduction", "P02", "Survey notes", "P03", "P10", "R24", "R26", "Appendix", "Closing note"]);
+  });
+
   it("创建 Book 时生成固定 index.md 首页", () => {
     const { book, homeNote } = createBook("能源研究");
     expect(book.settings.title).toBe("能源研究");

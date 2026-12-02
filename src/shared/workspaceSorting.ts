@@ -1,6 +1,7 @@
 import type { Book, Note, WorkspaceSortOrder } from "./types";
 
 const titles = new Intl.Collator("zh-CN", { numeric: true, sensitivity: "base" });
+export const compareTitles = titles.compare;
 const timestamp = (value: string): number => Date.parse(value) || 0;
 
 export function compareWorkspaceItems(
@@ -8,7 +9,7 @@ export function compareWorkspaceItems(
   b: { title: string; createdAt: string; updatedAt: string },
   order: WorkspaceSortOrder
 ): number {
-  const byTitle = titles.compare(a.title.trim(), b.title.trim());
+  const byTitle = compareTitles(a.title.trim(), b.title.trim());
   return order === "title" ? byTitle : timestamp(b[order === "created" ? "createdAt" : "updatedAt"]) - timestamp(a[order === "created" ? "createdAt" : "updatedAt"]) || byTitle;
 }
 

@@ -10,6 +10,9 @@ import { importMarkdownBatch } from "../electron/markdown-import-batch";
 import { NotesStore } from "../electron/storage";
 import { assetReferences } from "../src/shared/assets";
 import { MAX_CONTENT_LENGTH } from "../src/shared/notes";
+import { addNoteToBook, bookSectionTargets, createBook } from "../src/shared/books";
+import { createNote } from "../src/shared/notes";
+import { MANAGED_TUTORIAL_BOOK_ID } from "../src/shared/managedTutorial";
 
 const roots: string[] = [];
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/z9sAAAAASUVORK5CYII=", "base64");
@@ -22,6 +25,63 @@ async function fixture() {
   return { root, store, data };
 }
 afterEach(async () => { for (const root of roots.splice(0)) await fs.rm(root, { recursive: true, force: true }); });
+
+it("imports directly under a leaf, keeps numbered pages in order, and persists an image and publishing metadata", async () => {
+  const { root, data, store: assets } = await fixture();
+  const store = new NotesStore(data);
+  const { book, homeNote } = createBook("Fieldwork");
+  const parent = createNote({ title: "Reading" });
+  const initial = addNoteToBook(book, parent);
+  const parentPageId = initial.rootPageIds.at(-1)!;
+  const target = { bookId: book.id, parentPageId, placement: "append" } as const;
+  await store.saveWorkspace({ version: 2, notes: [homeNote, parent], books: [initial] });
+  expect(bookSectionTargets(initial, new Map([[parent.id, parent.title]]), true).map(choice => choice.id))
+    .toEqual([book.homePageId, parentPageId]);
+  await fs.writeFile(path.join(root, "chart.png"), png);
+  const titles = ["P10", "P2", "R26", "P3", "R24"];
+  const files = [];
+  for (const title of titles) {
+    const file = path.join(root, title + ".md");
+    await fs.writeFile(file, "# " + title + "\n![chart](chart.png)");
+    files.push(file);
+  }
+  const first = await importMarkdownBatch(files.slice(0, 3), data, store, assets, target);
+  expect(first.importedNoteIds.length).toBe(3);
+  const properties = { exportPath: "papers/p3.md", metadata: { shortTitle: "P3", label: "paper-p3" } };
+  const second = await importMarkdownBatch(files.slice(3), data, store, assets, { ...target, placement: "numbered" }, new Map([["P3.md", properties]]));
+  expect(second.issues).toEqual([]);
+  const { workspace } = await store.loadWorkspace();
+  const [updated] = workspace.books;
+  const children = updated.pages[parentPageId].children.map(id => updated.pages[id]);
+  const notes = children.map(page => workspace.notes.find(note => note.id === page.noteId)!);
+  expect(notes.map(note => note.title)).toEqual(["P2", "P3", "P10", "R24", "R26"]);
+  expect(children[1]).toMatchObject({ ...properties, showInToc: true });
+  const [asset] = await assets.list();
+  expect(notes.every(note => assetReferences(note.content)[0]?.id === asset.id)).toBe(true);
+  expect((await assets.read(asset.id)).bytes).toEqual(png);
+  expect(updated.rootPageIds).toEqual(initial.rootPageIds);
+});
+
+it("keeps the existing Book and assets on invalid targets, a failed input, or a failed final save", async () => {
+  const { root, data, store: assets } = await fixture();
+  const store = new NotesStore(data);
+  const { book, homeNote } = createBook("Research");
+  await store.saveWorkspace({ version: 2, notes: [homeNote], books: [book] });
+  const baseline = (await store.loadWorkspace()).workspace;
+  const file = path.join(root, "P1.md");
+  await fs.writeFile(file, "![figure](chart.png)");
+  await fs.writeFile(path.join(root, "chart.png"), png);
+  const target = { bookId: book.id, placement: "append" } as const;
+  await expect(importMarkdownBatch([file], data, store, assets, { ...target, parentPageId: "missing" })).rejects.toThrow("parent page");
+  await expect(importMarkdownBatch([file], data, store, assets, { ...target, bookId: MANAGED_TUTORIAL_BOOK_ID })).rejects.toThrow("personal Book");
+  const mixed = await importMarkdownBatch([file, path.join(root, "missing.md")], data, store, assets, target);
+  expect(mixed.importedNoteIds).toEqual([]);
+  expect(mixed.issues.map(issue => issue.fileName)).toEqual(["missing.md"]);
+  vi.spyOn(store, "saveWorkspace").mockRejectedValueOnce(new Error("Disk full"));
+  await expect(importMarkdownBatch([file], data, store, assets, target)).rejects.toThrow("Disk full");
+  expect((await store.loadWorkspace()).workspace).toEqual(baseline);
+  expect(await assets.list()).toEqual([]);
+});
 
 it("stores a copy relative to each selected file; preserves exact pixels across name collisions and source removal", async () => {
   const { root, store, data } = await fixture();

@@ -1,7 +1,8 @@
 import { createNote, makeId } from "./notes";
-import type { Book, BookPage, Note, PageMetadata, WorkspaceFile } from "./types";
+import type { Book, BookImportTarget, BookPage, Note, PageMetadata, WorkspaceFile } from "./types";
 import { validateBibliographies } from "./bibliography";
 import { MANAGED_TUTORIAL_BOOK_ID } from "./managedTutorial";
+import { compareTitles } from "./workspaceSorting";
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 export const MAX_BOOKS = 100;
@@ -186,7 +187,7 @@ function isSectionPage(book: Book, page: BookPage) {
   return page.id !== book.homePageId && (page.isSection || page.children.length > 0 || /\/index\.md$/i.test(page.exportPath));
 }
 
-export function bookSectionTargets(book: Book, noteTitles: ReadonlyMap<string, string>): { id: string; path: string }[] {
+export function bookSectionTargets(book: Book, noteTitles: ReadonlyMap<string, string>, includeAllPages = false): { id: string; path: string }[] {
   const targets: { id: string; path: string }[] = [];
   const seen = new Set<string>();
   const labels = new Set<string>();
@@ -198,7 +199,7 @@ export function bookSectionTargets(book: Book, noteTitles: ReadonlyMap<string, s
     seen.add(id);
     const page = book.pages[id];
     let path = parentPath;
-    if (isSectionPage(book, page)) {
+    if (includeAllPages || isSectionPage(book, page)) {
       const title = noteTitles.get(page.noteId)?.trim() || "Untitled Page";
       path = parentPath ? `${parentPath} / ${title}` : title;
       if (labels.has(path)) duplicateLabels.add(path);
@@ -253,10 +254,32 @@ export function addNoteToBook(book: Book, note: Note, options: { parentPageId?: 
   return { ...book, pages, rootPageIds: [...book.rootPageIds, pageId], updatedAt: new Date().toISOString() };
 }
 
-export function addNotesToBook(book: Book, notes: Note[], parentPageId?: string): Book {
+interface BookPlacementOptions {
+  allowAnyParent: boolean;
+  placement: BookImportTarget["placement"];
+  noteTitles: ReadonlyMap<string, string>;
+}
+
+function numberedPageOrder(siblings: string[], added: string[], titles: Map<string, string>, homePageId: string): string[] {
+  const numberOf = (id: string) => titles.get(id)?.trim().match(/^(?:[a-z]+[-_ ]?)?\d+/i)?.[0];
+  const numbered = added.filter(id => numberOf(id)).sort((a, b) => compareTitles(titles.get(a)!, titles.get(b)!));
+  const result: string[] = [];
+  let next = 0;
+  for (const id of siblings) {
+    const existing = id === homePageId ? undefined : numberOf(id);
+    while (existing && next < numbered.length && compareTitles(numberOf(numbered[next])!, existing) < 0) {
+      result.push(numbered[next++]);
+    }
+    result.push(id);
+  }
+  return [...result, ...numbered.slice(next), ...added.filter(id => !numberOf(id))];
+}
+
+export function addNotesToBook(book: Book, notes: Note[], parentPageId?: string, options?: BookPlacementOptions): Book {
   if (!notes.length) return book;
+  if (book.id === MANAGED_TUTORIAL_BOOK_ID) throw Error("Choose a personal Book.");
   const parent = parentPageId !== undefined && Object.hasOwn(book.pages, parentPageId) ? book.pages[parentPageId] : undefined;
-  if (parentPageId !== undefined && (!parent || !isSectionPage(book, parent))) {
+  if (parentPageId !== undefined && (!parent || (!options?.allowAnyParent && !isSectionPage(book, parent)))) {
     throw Error("This Section is no longer available. Choose another destination.");
   }
   const existing = Object.values(book.pages);
@@ -268,11 +291,18 @@ export function addNotesToBook(book: Book, notes: Note[], parentPageId?: string)
   }
   const { pages, append } = newMarkdownPages(book);
   const added = notes.map(note => append(note));
+  const siblings = parent ? parent.children : book.rootPageIds;
+  let ordered = [...siblings, ...added];
+  if (options?.placement === "numbered") {
+    const titles = new Map(siblings.map(id => [id, options.noteTitles.get(pages[id].noteId) ?? ""]));
+    added.forEach((id, index) => titles.set(id, notes[index].title));
+    ordered = numberedPageOrder(siblings, added, titles, book.homePageId);
+  }
   if (parent) {
-    pages[parent.id] = { ...parent, children: [...parent.children, ...added] };
+    pages[parent.id] = { ...parent, children: ordered };
     return { ...book, pages, updatedAt: new Date().toISOString() };
   }
-  return { ...book, pages, rootPageIds: [...book.rootPageIds, ...added], updatedAt: new Date().toISOString() };
+  return { ...book, pages, rootPageIds: ordered, updatedAt: new Date().toISOString() };
 }
 
 export function returnPageToNotes(book: Book, pageId: string): Book {

@@ -17,6 +17,12 @@
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
 
+### What's new in 2.5.17
+
+Opening an imported Markdown file with Windows line endings preserves its saved text and modification time.
+
+In a Windows Book, select a page and open the menu beside **+ Child Page** to import Markdown files or add existing Notes under that page. Review the destination and the naturally sorted filenames before importing. Choose whether to append the pages or insert them by number among existing siblings. Build and Publish follow the resulting Book outline.
+
 ### What's new in 2.5.16
 
 In Windows **Notes → Add Notes to Book**, choose a **Target Book**, then use **Target Section** to place the selected Notes under a chapter or leave **Top level** selected. The new pages follow the existing pages in that location, in the current Notes sort order. Changing the Book keeps your checked Notes and resets the destination to **Top level**.
@@ -119,6 +125,12 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 ### LanCarbon 是什么？
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
+
+### 2.5.17 的主要更新
+
+打开使用 Windows 换行符的 Markdown 文件时，保留已保存的正文和修改时间。
+
+在 Windows Book 选中页面后，打开 **+ Child Page** 旁的菜单，即可在该页下直接导入 Markdown 文件或加入已有 Notes。确认前可核对目标位置和按文件名自然排序的文件列表。新页面可以追加在同级末尾，也可按编号插入。Build 与 Publish 沿用排好的书籍目录。
 
 ### 2.5.16 的主要更新
 

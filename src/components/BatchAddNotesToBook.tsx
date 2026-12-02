@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { bookSectionTargets } from "../shared/books";
+import { BookImportDestination, type ImportPlacement } from "./BookImportDestination";
 import type { Book, Note, OperationResult } from "../shared/types";
 
 interface Choices {
@@ -9,13 +10,13 @@ interface Choices {
   noteTitles: ReadonlyMap<string, string>;
 }
 
-interface Props {
+export interface BatchBookProps {
   getChoices(): Choices;
-  onAdd(bookId: string, noteIds: string[], parentPageId?: string): Promise<OperationResult>;
+  onAdd(bookId: string, noteIds: string[], parentPageId?: string, placement?: ImportPlacement): Promise<OperationResult>;
   onAdded(count: number): void;
 }
 
-export function BatchAddNotesToBook(props: Props) {
+export function BatchAddNotesToBook(props: BatchBookProps) {
   const [open, setOpen] = useState(false);
   return <>
     <button type="button" className="batch-add-notes" title="Add Notes to Book" aria-label="Add Notes to Book"
@@ -26,10 +27,14 @@ export function BatchAddNotesToBook(props: Props) {
   </>;
 }
 
-function BatchBookDialog({ notes, books, noteTitles, onAdd, onAdded, onClose }: Choices & Pick<Props, "onAdd" | "onAdded"> & { onClose(): void }) {
+export function BatchBookDialog({ notes, books, noteTitles, inBook, onAdd, onAdded, onClose }: Choices & Pick<BatchBookProps, "onAdd" | "onAdded"> & {
+  inBook?: { bookId: string; pageId?: string };
+  onClose(): void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [bookId, setBookId] = useState(books.length === 1 ? books[0].id : "");
-  const [sectionId, setSectionId] = useState("");
+  const [bookId, setBookId] = useState(inBook?.bookId ?? (books.length === 1 ? books[0].id : ""));
+  const [sectionId, setSectionId] = useState(inBook?.pageId ?? "");
+  const [placement, setPlacement] = useState<ImportPlacement>("append");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
@@ -39,7 +44,7 @@ function BatchBookDialog({ notes, books, noteTitles, onAdd, onAdded, onClose }: 
     [note.title, ...note.tags, note.content].some(field => field.toLocaleLowerCase().includes(needle))) : notes;
   const selectedIds = notes.filter(note => selected.has(note.id)).map(note => note.id);
   const targetBook = books.find(book => book.id === bookId);
-  const sections = useMemo(() => targetBook ? bookSectionTargets(targetBook, noteTitles) : [], [targetBook, noteTitles]);
+  const sections = useMemo(() => targetBook ? bookSectionTargets(targetBook, noteTitles, !!inBook) : [], [targetBook, noteTitles, inBook]);
   const section = sections.find(item => item.id === sectionId);
   const missingSection = Boolean(sectionId && !section);
   const canAdd = !saving && targetBook && !missingSection && selectedIds.length > 0;
@@ -59,7 +64,7 @@ function BatchBookDialog({ notes, books, noteTitles, onAdd, onAdded, onClose }: 
     setSaving(true);
     setError("");
     try {
-      const result = await onAdd(bookId, selectedIds, sectionId || undefined);
+      const result = await onAdd(bookId, selectedIds, sectionId || undefined, inBook ? placement : undefined);
       if (!result.ok) {
         setError(result.error);
         setSaving(false);
@@ -80,6 +85,8 @@ function BatchBookDialog({ notes, books, noteTitles, onAdd, onAdded, onClose }: 
     {!books.length || !notes.length ? <p className="modal-help" role="status">
       {!books.length ? "Create a personal Book to add Notes to it." : "No personal Notes are available to add."}
     </p> : <>
+      {inBook && targetBook ? <BookImportDestination bookTitle={targetBook.settings.title} pages={sections}
+        parentId={sectionId} onParent={setSectionId} placement={placement} onPlacement={setPlacement} disabled={saving} /> : <>
       <label>Target Book
         <select value={targetBook?.id ?? ""} onChange={event => {
           setBookId(event.target.value);
@@ -98,6 +105,7 @@ function BatchBookDialog({ notes, books, noteTitles, onAdd, onAdded, onClose }: 
           {sections.map(item => <option key={item.id} value={item.id}>{item.path}</option>)}
         </select>
       </label>
+      </>}
       <input type="search" aria-label="Search Notes" placeholder="Search Notes…" value={query} disabled={saving} onChange={event => setQuery(event.target.value)} />
       <div className="batch-book-selection">
         <button type="button" disabled={saving || !shown.some(note => !selected.has(note.id))}

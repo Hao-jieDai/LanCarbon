@@ -422,6 +422,12 @@ button:disabled { cursor: default; opacity: .45; }
 .book-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .book-actions button, .book-secondary-actions button { height: 34px; color: var(--muted); border: 1px solid var(--line); border-radius: 7px; background: transparent; font-size: 11px; }
 .book-actions button:hover, .book-secondary-actions button:hover { color: var(--ink); background: var(--surface); }
+.book-child-actions { position: relative; display: flex; min-width: 0; }
+.book-child-actions > button:first-child { min-width: 0; flex: 1; border-radius: 7px 0 0 7px; }
+.book-child-actions > button:nth-child(2) { display: grid; width: 26px; flex: none; place-items: center; padding: 0; border-inline-start: 0; border-radius: 0 7px 7px 0; }
+.book-child-actions svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.7; fill: none; }
+.book-import-menu { position: absolute; z-index: 5; top: calc(100% + 3px); right: 0; display: grid; min-width: max-content; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--sidebar); box-shadow: 0 4px 14px var(--shadow); }
+.book-import-menu button { padding: 0 10px; border: 0; text-align: left; }
 .book-secondary-actions { display: flex; gap: 5px; margin: 7px 0 10px; }
 .book-secondary-actions button { height: 28px; flex: 1; border: 0; }
 .book-secondary-actions .danger-text { color: var(--danger); }
@@ -569,6 +575,11 @@ body.book-dragging, body.book-dragging * { cursor: grabbing !important; }
 .batch-book-notes input { flex: none; accent-color: var(--accent); }
 .batch-book-error { margin: 0; color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
 .batch-book-dialog footer button { height: 34px; }
+.book-file-dialog:not([open]) { display: none; }
+.book-import-files, .book-import-issues { min-width: 0; font-size: 12px; }
+.book-import-files p { margin: 0 0 5px; color: var(--muted); }
+.book-import-files ol, .book-import-issues { max-height: min(34vh, 240px); margin: 0; overflow: auto; padding: 5px 8px 5px 32px; }
+.book-import-files li, .book-import-issues li { padding: 3px 0; overflow-wrap: anywhere; }
 .settings-modal header, .settings-modal footer { display: flex; align-items: center; justify-content: space-between; }
 .settings-modal h2 { margin: 0; font-family: var(--serif); font-size: 19px; }
 .settings-modal label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 600; }

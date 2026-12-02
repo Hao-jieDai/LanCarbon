@@ -1,5 +1,5 @@
 import { ChatGrounder } from "./chat-grounding";
-import { app, BrowserWindow, dialog, ipcMain, net, screen, shell, safeStorage } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, net, screen, shell, safeStorage, type IpcMainInvokeEvent } from "electron";
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import { mkdirSync } from "node:fs";
@@ -33,11 +33,11 @@ import { prepareOfflineBookTheme } from "./offline-theme";
 import { DataLocationManager } from "./data-location";
 import { ExportLocation } from "./export-location";
 import { NotesStore } from "./storage";
-import { importMarkdownBatch } from "./markdown-import-batch";
+import { importMarkdownBatch, sortedBookMarkdownFiles } from "./markdown-import-batch";
 import { WebsiteServerManager } from "./website-server";
 import { GitHubPublishingService } from "./github-publishing";
 import { startGitHubSignIn } from "./github-sign-in";
-import type { WindowPreferences, WorkspaceFile } from "../src/shared/types";
+import type { BookImportTarget, BookMarkdownSelection, MarkdownImportResult, WindowPreferences, WorkspaceFile } from "../src/shared/types";
 import { MAX_BIB_BYTES, parseBibTeX } from "../src/shared/bibliography";
 import { directoryList, resolveLanCarbonDirectories } from "./app-directories";
 import { EnvironmentManager } from "./environment-manager";
@@ -673,17 +673,60 @@ app.whenReady().then(async () => {
     try { const asset = await assetStore().rename(id, name); libraryChanged(); return { ok: true, asset }; }
     catch (error) { return assetError(error); }
   });
-  ipcMain.handle("workspace:import-markdown", async (event): Promise<import("../src/shared/types").MarkdownImportResult> => {
+  let bookMarkdownSelection: { token: string; files: string[]; owner: number; directory: string } | undefined;
+  const importWindow = (event: IpcMainInvokeEvent) => {
     const win = mainWindow;
-    if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame)
-      return { ok: false, error: "The Notes window is unavailable." };
+    return win && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame ? win : undefined;
+  };
+  const chooseMarkdownFiles = (win: BrowserWindow) => dialog.showOpenDialog(win, {
+    title: "Import Markdown", buttonLabel: "Import", properties: ["openFile", "multiSelections"],
+    filters: [{ name: "Markdown notes", extensions: ["md", "markdown"] }]
+  });
+
+  ipcMain.handle("book:prepare-markdown-import", async (event): Promise<BookMarkdownSelection> => {
+    const win = importWindow(event);
+    if (!win) return { ok: false, error: "The Book window is unavailable." };
+    if (syncing || importingMarkdown) return { ok: false, error: "Wait for the current operation to finish." };
+    importingMarkdown = true;
+    bookMarkdownSelection = undefined;
+    try {
+      const selection = await chooseMarkdownFiles(win);
+      if (selection.canceled || !selection.filePaths.length) return { ok: true, canceled: true };
+      const files = sortedBookMarkdownFiles(selection.filePaths);
+      const token = randomUUID();
+      bookMarkdownSelection = { token, files, owner: event.sender.id, directory: dataDirectory };
+      return { ok: true, token, fileNames: files.map(file => path.basename(file)) };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "Could not select Markdown files." };
+    } finally { importingMarkdown = false; }
+  });
+  ipcMain.handle("book:cancel-markdown-import", (event, token: string) => {
+    if (importWindow(event) && bookMarkdownSelection?.token === token) bookMarkdownSelection = undefined;
+  });
+  ipcMain.handle("book:confirm-markdown-import", async (event, token: string, target: BookImportTarget): Promise<MarkdownImportResult> => {
+    const selection = bookMarkdownSelection;
+    if (!importWindow(event) || !selection || selection.token !== token || selection.owner !== event.sender.id || selection.directory !== dataDirectory)
+      return { ok: false, error: "Please choose the Markdown files again." };
+    if (!target || typeof target.bookId !== "string" || (target.parentPageId !== undefined && typeof target.parentPageId !== "string")
+      || (target.placement !== "append" && target.placement !== "numbered")) return { ok: false, error: "Choose a valid Book destination." };
     if (syncing || importingMarkdown) return { ok: false, error: "Wait for the current operation to finish." };
     importingMarkdown = true;
     try {
-      const selection = await dialog.showOpenDialog(win, {
-        title: "Import Markdown", buttonLabel: "Import", properties: ["openFile", "multiSelections"],
-        filters: [{ name: "Markdown notes", extensions: ["md", "markdown"] }]
-      });
+      const result = await importMarkdownBatch(selection.files, dataDirectory, store, assetStore(), target);
+      bookMarkdownSelection = undefined;
+      if (result.importedNoteIds.length) libraryChanged();
+      return result;
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "Could not import Markdown into this Book." };
+    } finally { importingMarkdown = false; }
+  });
+  ipcMain.handle("workspace:import-markdown", async (event): Promise<MarkdownImportResult> => {
+    const win = importWindow(event);
+    if (!win) return { ok: false, error: "The Notes window is unavailable." };
+    if (syncing || importingMarkdown) return { ok: false, error: "Wait for the current operation to finish." };
+    importingMarkdown = true;
+    try {
+      const selection = await chooseMarkdownFiles(win);
       if (selection.canceled || !selection.filePaths.length)
         return { ok: true, canceled: true, importedNoteIds: [], issues: [] };
       const result = await importMarkdownBatch(selection.filePaths, dataDirectory, store, assetStore());
@@ -701,6 +744,7 @@ app.whenReady().then(async () => {
     }
   });
   ipcMain.handle("workspace:save", async (_event, workspace: WorkspaceFile) => {
+    if (importingMarkdown) return { ok: false, error: "Wait for the Markdown import to finish before saving." };
     try {
       await store.saveWorkspace(workspace);
       knowledgeStores.get(dataDirectory)?.requestRefresh();
