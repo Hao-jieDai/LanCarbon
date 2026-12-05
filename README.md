@@ -7,10 +7,6 @@
 
 <a id="english"></a>
 
-> **HarmonyOS development preview:** a separate MatePad Edge validation project is in `harmony/`. Windows browser/protocol checks and native SDK compilation have passed. A device-signed HAP has been installed and basic startup has passed; full device acceptance is still pending. The tablet Books sidebar groups home/pages beneath each Book, and editing a home-page title also renames its Book. On HarmonyOS, **Light / Dark** in the sidebar saves the appearance on this device. On the English tablet interface, open **Notes → ReadMe** for release notes or **Books → LanCarbon: From 0 to 1** for the guide. Both are available offline. Choose a topic in the guide to read its English and Chinese text on the same page. In **Edit**, Notes and Book pages share the desktop formatting shortcuts, toolbar and offline table and math editors. Turning a PDF page or EPUB chapter starts at the top. On the tablet, open **Library** and choose **All files**, an **Imports** folder or **Source materials** in the sidebar. Search by name, filter by type or sort the file list. Tap a file to open its tab. Select **Library** in the sidebar to return to the same list. Tablet PDF reading uses the PDF.js compatibility build for ArkWeb. Library groups imported documents under Imports and writing attachments under assets; edited reference labels update attachment names without changing links. File deletion checks references. On HarmonyOS, choose a LanCarbon folder in Files. Save PDFs and EPUBs directly into Library/Imports, keep writing attachments in Library/assets, and export a Note, page or whole Book with its linked files into Exports, even offline. PDF and EPUB annotations support editing, location jumps and confirmed deletion. The Windows Devices dialog saves a private tablet invitation. Import it once on HarmonyOS to reconnect automatically on the paired network and sync from either device. On the tablet, create sections and nested child pages, move or fold branches, and confirm deletion of Notes, pages and Books. On the tablet, each Note and Book page autosaves and remembers its own Edit or Preview mode as you switch tabs. Use the paperclip to attach a file. Move a page or delete the open item beside the export icons. Open a Book home page to delete the whole Book. PDFs and EPUBs open in tabs and remember their page or chapter while open. The file delete icon is beside Comment. Sync and Translate share the sidebar footer. In HarmonyOS Library, select a folder under Imports and use the new-folder button to create a subfolder. Use **Move document** in the PDF or EPUB toolbar to select a destination. Sync now exchanges the folder tree, including empty folders, with Windows. Use **Ctrl+E** to switch the current page between Edit and Preview, and **Ctrl+Alt+T** to toggle translation. Save the endpoint, model and API key once in Translation settings. With translation open, selecting text translates it automatically; **Z** toggles continuous translation. This is a device-bound validation build, not a public HarmonyOS release. See [setup and acceptance](docs/harmony-validation.md).
->
-> **鸿蒙开发验证：** `harmony/` 内新增 MatePad Edge 独立验证工程，保留写作、阅读、同步及翻译，省去其他 AI 功能。已通过 Windows 上的界面与协议检查及鸿蒙 SDK 编译，已完成设备签名、USB 安装和基础启动检查；完整真机验收仍在进行。平板 Books 侧栏按书名组织首页和页面，编辑首页标题会同时修改书名。鸿蒙平板可在侧栏底部切换 **Light / Dark**，下次打开沿用本机选择。平板使用英文界面，在 **Notes → ReadMe** 查阅更新，在 **Books → LanCarbon: From 0 to 1** 阅读使用教程。两者均可离线打开。教程按主题分章，每一章同页先英文后中文。在 **Edit** 中，笔记和书页均可使用电脑版的格式快捷键、工具栏及离线表格和公式编辑器。PDF 翻页、EPUB 换章从顶部开始。在平板点 **Library** 后，可从左侧选择 **All files**、**Imports** 下的目录或 **Source materials**（写作附件）。主区支持按名称查找、按类型筛选及排序。点文件名打开阅读标签，再点侧栏 **Library** 回到刚才的列表。平板 PDF 阅读改用适配 ArkWeb 的兼容构建。Library 分为 Imports 与 assets，修改引用文字同步附件显示名并保留链接；删除前会检查引用。鸿蒙端可授权文件管理中的 LanCarbon 目录。PDF 和 EPUB 可直接保存到 Library/Imports，写作附件存于 Library/assets，Note、单页或整本 Book 可离线导出到 Exports 并随附引用文件。PDF、EPUB 批注支持编辑、定位和确认删除，Book 首页移除了改名提示。电脑在 Devices 中保存平板邀请，鸿蒙端导入一次即可在配对网络上自动重连，并从任意一端发起同步。与 Windows 虚拟机的配对独立保留。平板支持创建 Section 与多级 Child Page、移动和折叠分支，以及确认删除 Note、页面和整本 Book。平板自动保存每篇 Note 和书页，切换标签时各页保留自己的编辑或预览模式。点回形针添加附件，在导出图标旁移动书页或删除当前条目。删除整本书请先打开首页。PDF、EPUB 在顶部标签中打开，切换后回到原页或原章节。阅读器的文件删除图标在 Comment 旁。Sync 和 Translate 并排位于侧栏底部。在鸿蒙 Library 的 Imports 中选好父目录，点 **New folder**。打开 PDF 或 EPUB，点工具栏的移动图标选择目标。点 **Sync now** 可与电脑双向同步目录，包括空文件夹。**Ctrl+E** 切换当前页编辑／预览，**Ctrl+Alt+T** 开关翻译。在翻译设置中填好接口、模型和密钥，点**Save translation settings**。打开翻译后，选完文字会自动翻译；**Z** 切换连续翻译。这是绑定验收设备的验证包，尚非鸿蒙正式版。详见[安装与验收说明](docs/harmony-validation.md)。
-
 ## English
 
 ### What is LanCarbon?
@@ -53,7 +49,7 @@ The Windows sidebar now shows only **Synced at** and the most recent successful 
 
 ### What's new in 2.5.11
 
-The sidebar now keeps the last successful sync time after other operations and after restarting. Computer and tablet pairings keep separate receipts. A failed or interrupted sync does not replace the previous successful time. PPTX reading uses packaged fallback fonts when the original font is unavailable and waits for fonts before measuring text.
+The sidebar now keeps the last successful sync time after other operations and after restarting. A failed or interrupted sync does not replace the previous successful time. PPTX reading uses packaged fallback fonts when the original font is unavailable and waits for fonts before measuring text.
 
 ### What's new in 2.5.10
 
@@ -69,11 +65,7 @@ The PPTX reader now preserves master and layout color bands, slide-number fields
 
 ### What's new in 2.5.7
 
-Read PPTX course slides offline in a Library tab on Windows or HarmonyOS. Both updated devices sync the original file and folder. The desktop footer groups Sync and device pairing alongside Environment Setup and Data Location.
-
-### Earlier updates in 2.5.6
-
-Pair a HarmonyOS tablet in **Devices → HarmonyOS tablet**. Select the computer’s hotspot address and import the private JSON invitation once on the tablet. Click **Sync now** on either device to exchange Notes, Books, Library files, attachments and annotations. Both apps remember the pairing after restarting. When a Windows peer is also online, select **Sync tablet** for the MatePad.
+Read PPTX course slides offline in a Library tab on Windows. Paired Windows devices can sync the original file and folder. The desktop footer groups Sync and device pairing alongside Environment Setup and Data Location.
 
 ### Earlier updates in 2.5.5
 
@@ -89,7 +81,7 @@ This update adds writing tabs and a shared right sidebar for page chat and readi
 
 - **Cleaner Chat controls:** both Chat views put New chat, history, export, settings and more actions in an icon row above the input. Choose a model inside the input card. Workshop conversations and page conversations have separate histories; **Page chats** beside **Workshop / Chat** opens a separate list for continuing, exporting and deleting page chats, including records from deleted pages. The send/line-break hint uses the full available width. Focusing the message box keeps its border unchanged and adds no highlight outline.
 
-Your personal Notes, Books, annotations, model settings and chat history are retained. The system ReadMe and tutorial synchronize with the app. Mac/tablet adaptation and automated paper discovery/collection expansion remain deferred.
+Your personal Notes, Books, annotations, model settings and chat history are retained. The system ReadMe and tutorial synchronize with the app. Mac adaptation and automated paper discovery/collection expansion remain deferred.
 
 ### Download and get started
 
@@ -166,7 +158,7 @@ LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Wi
 
 ### 2.5.11 的主要更新
 
-侧栏常驻显示上次成功同步时间，后续操作和重启不会清除；电脑与平板配对分别记录。同步失败或中断不会覆盖上次成功时间。PPTX 在缺少原字体时使用随包替代字体，并在字体加载后测量文字。
+侧栏常驻显示上次成功同步时间，后续操作和重启不会清除。同步失败或中断不会覆盖上次成功时间。PPTX 在缺少原字体时使用随包替代字体，并在字体加载后测量文字。
 
 ### 2.5.10 的主要更新
 
@@ -182,11 +174,7 @@ PPTX 阅读器修复了母版和版式色带、动态页码及表格底色的显
 
 ### 2.5.7 的主要更新
 
-Windows 和鸿蒙可在 Library 标签页离线翻阅 PPTX。两端更新后可同步课件原件与文件夹。电脑侧栏底部将同步和设备配对合并，与环境配置、数据位置排在同一行。
-
-### 2.5.6 的更新
-
-在电脑 **Devices → HarmonyOS tablet** 选择电脑热点地址，保存私有 JSON 邀请，在平板导入一次。任意一端点 **Sync now** 即可双向交换 Notes、Books、Library、附件与批注。两端重启后自动重连。若同时连着另一台 Windows 设备，可选择 **Sync tablet** 同步到平板。
+Windows 版可在 Library 标签页离线翻阅 PPTX。两台已配对的 Windows 设备可以同步课件原件与文件夹。电脑侧栏底部将同步和设备配对合并，与环境配置、数据位置排在同一行。
 
 ### 2.5.5 的更新
 
@@ -202,7 +190,7 @@ Windows 和鸿蒙可在 Library 标签页离线翻阅 PPTX。两端更新后可�
 
 - **简洁聊天界面**：两处 Chat 将新建、历史、导出、设置和更多操作集中为输入框上方的小图标，模型选择嵌入输入框底部。Workshop 独立聊天与随页聊天分别管理；顶部 **Workshop / Chat** 旁的 **Page chats** 按钮 集中查看、继续提问、导出和删除随页聊天，包括已删除页面的记录。发送／换行提示使用整行可用宽度，点击输入框不再出现高亮轮廓或变色边框。
 
-升级保留个人 Notes、Books、批注、模型配置和聊天记录，系统 ReadMe 与教程随软件同步。Mac／平板适配、自动文献发现和文献库自拓展继续暂缓。
+升级保留个人 Notes、Books、批注、模型配置和聊天记录，系统 ReadMe 与教程随软件同步。Mac 适配、自动文献发现和文献库自拓展继续暂缓。
 
 ### 下载与开始使用
 
