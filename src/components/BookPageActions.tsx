@@ -3,11 +3,13 @@ import { createPortal } from "react-dom";
 import { bookSectionTargets } from "../shared/books";
 import type { Book, MarkdownImportIssue, OperationResult, WorkspaceFile } from "../shared/types";
 import { BatchBookDialog, type BatchBookProps } from "./BatchAddNotesToBook";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 import { BookImportDestination, type ImportPlacement } from "./BookImportDestination";
 
 interface Props extends BatchBookProps {
   book: Book;
   pageId: string | null;
+  rail: HTMLElement | null;
   newPage(): void;
   flush(): Promise<OperationResult>;
   onImported(workspace: WorkspaceFile, noteIds: string[]): void;
@@ -17,7 +19,7 @@ interface Props extends BatchBookProps {
 type FileSelection = { token: string; fileNames: string[] };
 type FileReport = { message: string; issues: MarkdownImportIssue[] };
 
-export function BookPageActions({ book, pageId, newPage, getChoices, onAdd, onAdded, flush, onImported, notify }: Props) {
+export function BookPageActions({ book, pageId, rail, newPage, getChoices, onAdd, onAdded, flush, onImported, notify }: Props) {
   const [menu, setMenu] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [selection, setSelection] = useState<FileSelection | null>(null);
@@ -108,6 +110,10 @@ export function BookPageActions({ book, pageId, newPage, getChoices, onAdd, onAd
         <button type="button" onClick={() => { setMenu(false); setNotesOpen(true); }}>Add existing Notes…</button>
       </div>}
     </div>
+    {rail && createPortal(<>
+      {api.prepareBookMarkdownImport && <button type="button" title="Import Markdown" aria-label="Import Markdown" onClick={() => void chooseFiles()}><WorkspaceIcon name="download"/></button>}
+      <button type="button" title="Add existing Notes" aria-label="Add existing Notes" onClick={() => { setMenu(false); setNotesOpen(true); }}><WorkspaceIcon name="addPage"/></button>
+    </>, rail)}
     {notesOpen && <BatchBookDialog {...getChoices()} inBook={{ bookId: book.id, pageId: pageId ?? undefined }}
       onAdd={onAdd} onAdded={onAdded} onClose={() => { setNotesOpen(false); trigger.current?.focus(); }} />}
     {createPortal(<dialog className="settings-modal batch-book-dialog book-file-dialog" ref={dialog} aria-labelledby="book-file-import-title"

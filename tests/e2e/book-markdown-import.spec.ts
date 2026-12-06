@@ -44,7 +44,8 @@ test("import Markdown and existing Notes under a selected leaf, in numeric publi
     await page.getByLabel("Select Book").selectOption(book.id);
     await tree().getByRole("button", { name: parent.title, exact: true }).click();
     await app.evaluate(({ dialog }, files) => { dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: files })) as typeof dialog.showOpenDialog; }, files);
-    await chooseFiles();
+    const rail = page.getByRole("navigation", { name: "Book navigation" });
+    await rail.getByRole("button", { name: "Import Markdown", exact: true }).click();
     const review = page.getByRole("dialog", { name: "Import Markdown to Book" });
     await expect(review.getByLabel("Files in import order").getByRole("listitem")).toHaveText(["R2_Water.md", "R10_Land.md"]);
     await expect(review.getByLabel("Destination").locator("option:checked")).toHaveText("Course / Materials / Week 1");
@@ -67,8 +68,7 @@ test("import Markdown and existing Notes under a selected leaf, in numeric publi
     await page.getByRole("button", { name: "Preview", exact: true }).click();
     await expect(page.getByLabel("Rendered preview")).toContainText("Keep the original line endings.");
     await tree().getByRole("button", { name: parent.title, exact: true }).click();
-    await openMenu();
-    await page.getByRole("button", { name: "Add existing Notes…" }).click();
+    await rail.getByRole("button", { name: "Add existing Notes", exact: true }).click();
     const add = page.getByRole("dialog", { name: "Add Notes to Book" });
     await expect(add.getByLabel("Destination")).toHaveValue(parentId);
     await add.getByLabel("Placement").selectOption("numbered");

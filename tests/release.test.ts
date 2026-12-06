@@ -22,7 +22,8 @@ describe("release metadata", () => {
     const storage = starter.notes.find((note: { id: string }) => note.id === "tutorial-note-s1-storage").content;
     expect(storage.split("├─ PDFs").length).toBe(3); expect(storage).toContain("existing PDFs are not moved");
     const tour = starter.notes.find((note: { id: string }) => note.id === "tutorial-note-s1-interface").content;
-    expect(tour).toContain("a **Q** hint is embedded"); expect(tour).toContain("Books 按钮内部右侧显示 **Q** 提示");
+    expect(tour).toContain("The top bar opens **Notes**, **Books**, **Workshop** and **Library**");
+    expect(tour).toContain("顶栏可以打开 **Notes、Books、Workshop、Library**");
   });
   it("documents sorting, folding and Ctrl+Q bilingually without version history in the tutorial", () => {
     const starter = JSON.parse(readFileSync(path.join(process.cwd(), "resources", "starter-content", "notes.json"), "utf8"));
@@ -81,7 +82,11 @@ describe("release metadata", () => {
     }
     const logo = assets.assets.find((asset: { id: string }) => asset.id === "8405f88769f513467cc1aa25973fa97e6ad60427ff943279ab2d299a3d70ca75.png");
     expect(logo.file).toBe("467222c73878df59bdeebc7e74c0aebc63d96432aff2264fa24635a625ee0231.png");
-    const mainWorkspace = assets.assets.find((asset: { id: string }) => asset.id === "2de495e4aed7eca98ea1cfbe93ff676026cc958d049bcddb5065b40f0e00e4d9.png");
+    const tourImage = /!\[LanCarbon main workspace\]\(assets\/([a-f\d]+\.png)\)/u.exec(
+      starter.notes.find((note: { id: string }) => note.id === "tutorial-note-s1-interface").content
+    );
+    expect(tourImage).toBeTruthy();
+    const mainWorkspace = assets.assets.find((asset: { id: string }) => asset.id === tourImage![1]);
     const readme = readFileSync(path.join(process.cwd(), "README.md"), "utf8");
     expect(readme).toContain('<img src="build/icon.png" alt="LanCarbon"');
     expect(readme).toContain(`resources/starter-content/assets/${mainWorkspace.file}`);

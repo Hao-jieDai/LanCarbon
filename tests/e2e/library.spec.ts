@@ -46,7 +46,11 @@ test("Library migrates resources, pins references, renames safely and navigates 
     await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
     expect((await details.boundingBox())!.y).toBe(before.y);
     expect(await page.locator(".library-resource").first().evaluate(element => element.getBoundingClientRect().height)).toBeLessThanOrEqual(48);
-    expect(await page.locator(".library-content .foundation-description").evaluate(element => getComputedStyle(element).maxWidth)).toBe("none");
+    await expect(page.locator(".library-catalog-heading h1")).toHaveText("All files");
+    await expect(page.locator(".library-content .foundation-description")).toHaveCount(0);
+    const sizeHeader = await page.locator(".library-column-heading .library-size").boundingBox();
+    const sizeCell = await list.locator(".library-size").first().boundingBox();
+    expect(Math.abs(sizeHeader!.x - sizeCell!.x)).toBeLessThan(2);
     await page.getByLabel("Find Library resource").fill("Original.pdf");
     await app.evaluate(({ shell }) => { shell.showItemInFolder = (filename => { (globalThis as unknown as { revealed: string }).revealed = filename; }) as typeof shell.showItemInFolder; });
     await page.getByRole("button", { name: "Open folder for Original.pdf", exact: true }).click();

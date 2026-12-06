@@ -29,14 +29,12 @@ test("workspace sorting, real Ctrl+Q, folding, navigation and restart persistenc
   try {
     let page = await app.firstWindow();
     const booksTab = page.getByRole("button", { name: "Books", exact: true });
-    await expect(booksTab.locator("kbd")).toHaveText("Q"); await expect(booksTab).toHaveAttribute("title", /Ctrl\+Q/);
-    await expect(page.locator(".workspace-shortcut")).toHaveCount(0);
-    const tabBounds = (await booksTab.boundingBox())!, keyBounds = (await booksTab.locator("kbd").boundingBox())!;
-    expect(keyBounds.x).toBeGreaterThan(tabBounds.x); expect(keyBounds.x + keyBounds.width).toBeLessThan(tabBounds.x + tabBounds.width);
-    expect(keyBounds.y).toBeGreaterThan(tabBounds.y); expect(keyBounds.y + keyBounds.height).toBeLessThan(tabBounds.y + tabBounds.height);
+    await expect(booksTab).toHaveAttribute("aria-keyshortcuts", "Control+Q");
+    await expect(booksTab).toHaveAttribute("title", /Ctrl\+Q/);
+    await expect(booksTab).toBeInViewport();
     for (const theme of ["Light", "Dark"] as const) {
       await selectTheme(page, theme);
-      await page.screenshot({ path: testInfo.outputPath(`inline-q-${theme.toLowerCase()}.png`) });
+      await page.screenshot({ path: testInfo.outputPath(`workspace-switch-${theme.toLowerCase()}.png`) });
     }
     await page.getByRole("button", { name: /^B workspace note/ }).click();
     await page.getByLabel("Note content").click();
@@ -49,6 +47,13 @@ test("workspace sorting, real Ctrl+Q, folding, navigation and restart persistenc
     await expect(page.getByRole("button", { name: "Books", exact: true })).toHaveAttribute("aria-pressed", "true");
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
     await expect(page.getByLabel("Select Book")).toHaveValue(book.id);
+    await page.keyboard.press("Control+k");
+    const pageSearch = page.getByRole("searchbox", { name: "Search book pages" });
+    await expect(pageSearch).toBeFocused();
+    await pageSearch.fill("Navigation child");
+    await expect(page.locator(".book-search-result")).toHaveCount(1);
+    await pageSearch.press("Escape");
+    await expect(pageSearch).toHaveCount(0);
     await page.getByLabel("Sort Books").selectOption("title");
     const bookTitles = await page.getByLabel("Select Book").locator("option").allTextContents();
     expect(bookTitles.indexOf("A navigation Book")).toBeLessThan(bookTitles.indexOf("Z navigation Book"));

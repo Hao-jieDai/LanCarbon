@@ -124,6 +124,7 @@ export function TranslationWidget({ scope, onSettings }: { scope: string; onSett
       aria-keyshortcuts="Control+Alt+T" title={enabled ? "Turn translation off (Ctrl+Alt+T)" : "Translate (Ctrl+Alt+T)"}
       disabled={toggling} onClick={() => void toggle()}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12M9 3v2m3 0c-.6 5-4 9-9 11m2-8c1.2 3 3.8 5.5 7 7m1 6 4.5-11L22 21m-7.5-4h6"/></svg>
+      <span>Translate</span>
     </button>, slot)}
     {enabled && <section ref={panel} className="translation-window" role="region" aria-label="Selection translation" data-translation-exclude style={position ? { left: position.x, top: position.y, right: "auto", bottom: "auto" } : undefined}>
       <header onPointerDown={drag}><strong>Translation</strong><div><button className="text-button" onClick={onSettings}>Settings</button><button className="icon-button" aria-label="Turn off translation" onClick={() => void toggle()}>×</button></div></header>

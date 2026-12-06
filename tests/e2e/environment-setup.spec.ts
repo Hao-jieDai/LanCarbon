@@ -12,6 +12,7 @@ test("opens Environment Setup without blocking local writing", async () => {
   });
   try {
     const page = await app.firstWindow();
+    await page.getByRole("button", { name: "Workspace tools", exact: true }).click();
     await page.getByRole("button", { name: "Environment Setup", exact: true }).click();
     const panel = page.getByRole("region", { name: "Environment Setup" });
     await expect(panel).toBeVisible();

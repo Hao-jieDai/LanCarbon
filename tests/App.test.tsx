@@ -63,6 +63,7 @@ beforeEach(() => {
 describe("App", () => {
   it("从侧栏打开统一的 Environment Setup", async () => {
     const user = userEvent.setup(); render(<App />); await screen.findByDisplayValue("第一篇");
+    await user.click(screen.getByRole("button", { name: "Workspace tools" }));
     await user.click(screen.getByRole("button", { name: "Environment Setup" }));
     expect(await screen.findByRole("region", { name: "Environment Setup" })).toBeInTheDocument();
     expect(api.inspectEnvironment).toHaveBeenCalled();
@@ -89,7 +90,7 @@ describe("App", () => {
   it("在 Edit 与 MyST Preview 间切换并保留同一编辑器", async () => {
     const user = userEvent.setup(); render(<App />); await screen.findByDisplayValue("第一篇");
     const editor = await screen.findByLabelText("Note content");
-    expect(screen.getByText("Ctrl+E")).toBeInTheDocument();
+    expect(screen.getByTitle("Switch Edit / Preview · Ctrl+E")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Preview" }));
     expect(screen.getByLabelText("Rendered preview").querySelector("p")).toHaveTextContent("已有正文");
     expect(editor).not.toBeVisible();
@@ -153,7 +154,7 @@ describe("App", () => {
     book = addNoteToBook(book, childNote, { parentPageId: sectionPage.id });
     vi.mocked(api.loadWorkspace).mockResolvedValue({ ok: true, workspace: { version: 2, notes: [savedNote, created.homeNote, sectionNote, childNote], books: [book] }, isFirstRun: false, migrated: false });
     const user = userEvent.setup(); render(<App />); await screen.findByDisplayValue("第一篇");
-    await user.click(screen.getByRole("button", { name: /^Books$/ })); await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: /^Books$/ })); await user.click(screen.getByRole("button", { name: "Book actions" })); await user.click(screen.getByRole("button", { name: "Delete Book" }));
     expect(window.confirm).not.toHaveBeenCalled();
     expect(await within(document.querySelector(".sidebar")!).findByRole("button", { name: /第一篇/ })).toBeInTheDocument();
     await user.click(within(document.querySelector(".sidebar")!).getByRole("button", { name: /第一篇/ }));
@@ -180,7 +181,7 @@ describe("App", () => {
     vi.mocked(api.loadWorkspace).mockResolvedValue({ ok: true, workspace: { version: 2, notes: [created.homeNote, sectionNote, childNote], books: [book] }, isFirstRun: false, migrated: false });
     const user = userEvent.setup(); render(<App />); await screen.findByRole("button", { name: /^Books$/ });
     await user.click(screen.getByRole("button", { name: /^Books$/ })); await user.click(screen.getByRole("button", { name: /^Section$/ }));
-    await user.click(screen.getByRole("button", { name: "Delete note" }));
+    await user.click(screen.getByRole("button", { name: "Delete page" }));
     expect(window.confirm).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Note title")).toHaveValue("Research Book");
     await user.clear(screen.getByLabelText("Note title")); await user.type(screen.getByLabelText("Note title"), "Edited Home");
@@ -207,7 +208,7 @@ describe("App", () => {
     fireEvent.pointerMove(window, { pointerId: 1, clientX: 30, clientY: 134 });
     fireEvent.pointerUp(window, { pointerId: 1, clientX: 30, clientY: 134 });
     await waitFor(() => expect(api.saveWorkspace).toHaveBeenCalledTimes(savesBeforeDrag + 1));
-    await user.click(screen.getByRole("button", { name: "Settings" })); await user.clear(screen.getByLabelText("Book title")); await user.type(screen.getByLabelText("Book title"), "能源研究"); await user.click(screen.getByRole("button", { name: "Save Settings" }));
+    await user.click(screen.getByRole("button", { name: "Book actions" })); await user.click(screen.getByRole("button", { name: "Book settings" })); await user.clear(screen.getByLabelText("Book title")); await user.type(screen.getByLabelText("Book title"), "能源研究"); await user.click(screen.getByRole("button", { name: "Save Settings" }));
     expect(screen.getByRole("option", { name: "能源研究" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Page Properties" })); const path = screen.getByLabelText("Export Path"); await user.clear(path); await user.type(path, "chapter/page.md"); await user.click(screen.getByRole("button", { name: "Save Properties" }));
     await waitFor(() => expect(api.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({ books: expect.arrayContaining([expect.objectContaining({ settings: expect.objectContaining({ title: "能源研究" }) })]) })));
@@ -218,7 +219,7 @@ describe("App", () => {
     vi.mocked(api.loadWorkspace).mockResolvedValue({ ok: true, workspace: { version: 2, notes: [created.homeNote], books: [created.book] }, isFirstRun: false, migrated: false });
     const user = userEvent.setup(); render(<App />); await screen.findByRole("button", { name: /^Books$/ });
     await user.click(screen.getByRole("button", { name: /^Books$/ }));
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Book actions" })); await user.click(screen.getByRole("button", { name: "Book settings" }));
     await user.type(screen.getByLabelText("Book Authors"), "Haojie Dai, Jane Smith");
     expect(screen.getByLabelText("Book Authors")).toHaveValue("Haojie Dai, Jane Smith");
     await user.click(screen.getByRole("button", { name: "Save Settings" }));
@@ -227,9 +228,12 @@ describe("App", () => {
 
   it("显示并可更改数据位置", async () => {
     const user = userEvent.setup(); render(<App />); await screen.findByDisplayValue("第一篇");
-    await user.click(within(document.querySelector(".sidebar")!).getByRole("button", { name: "Data Location" }));
+    const header = within(document.querySelector<HTMLElement>(".desktop-head")!);
+    await user.click(header.getByRole("button", { name: "Workspace tools" }));
+    await user.click(header.getByRole("button", { name: "Data Location" }));
     expect(await screen.findByLabelText("Current data folder")).toHaveValue("D:\\LanCarbon\\Data");
-    await user.click(screen.getByRole("button", { name: "Change Location" }));
+    const panel = within(screen.getByRole("region", { name: "Data Location" }));
+    await user.click(panel.getByRole("button", { name: "Change Location" }));
     await waitFor(() => expect(api.changeDataLocation).toHaveBeenCalled());
     expect(screen.queryByRole("region", { name: "Data Location" })).not.toBeInTheDocument();
   });
@@ -242,7 +246,8 @@ describe("App", () => {
     const actions = () => within(container.querySelector<HTMLElement>(".editor-toolbar")!);
     const sidebar = () => within(container.querySelector<HTMLElement>(".sidebar")!);
     await user.click(actions().getByRole("button", { name: "Add to Book" })); expect(await screen.findByDisplayValue("第一篇")).toBeInTheDocument();
-    await user.click(sidebar().getByRole("button", { name: "Export" })); await waitFor(() => expect(api.exportBook).toHaveBeenCalledWith(book.id));
+    const bookActions = within(container.querySelector<HTMLElement>(".writing-book-bar")!);
+    await user.click(bookActions.getByRole("button", { name: "Book actions" })); await user.click(bookActions.getByRole("button", { name: "Export Book source" })); await waitFor(() => expect(api.exportBook).toHaveBeenCalledWith(book.id));
     await user.click(actions().getByRole("button", { name: "Return to Notes" }));
     expect(await actions().findByRole("button", { name: "Add to Book" })).toBeInTheDocument();
     expect(sidebar().getByRole("button", { name: /第一篇/ })).toBeInTheDocument();

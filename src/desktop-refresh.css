@@ -1,0 +1,87 @@
+/* Desktop surfaces and controls shared by all four workspaces. */
+:root {
+  --body-bg: #201c1e;
+  --sidebar: #252123;
+  --paper: #2b2728;
+  --surface: #322c2e;
+  --surface-hover: #3d3437;
+  --ink: #f0e7e1;
+  --muted: #b8aaab;
+  --line: #474042;
+  --accent: #c79ca6;
+  --accent-light: #d8b2bc;
+  --accent-fill: #855463;
+  --accent-soft: #423238;
+  --button-ink: #fff4f4;
+  --selection: #4c3740;
+  --danger: #e3a1a9;
+  --danger-soft: #4b3036;
+  --shadow: rgb(16 13 16 / 40%);
+  --card-shadow: rgb(16 13 16 / 12%);
+  --filter-active-ink: var(--ink);
+  --input-copy: var(--ink);
+  --footer-copy: var(--muted);
+  --card-time: var(--muted);
+  --card-copy: var(--muted);
+  --preview-surface: var(--surface);
+  --preview-line: var(--line);
+  --accent-strong: var(--accent-light);
+  --on-accent: var(--button-ink);
+  --ui-serif: Georgia, "Times New Roman", "Songti SC", SimSun, serif;
+  accent-color: var(--accent-fill);
+}
+:root[data-theme="light"] {
+  --body-bg: #f2efeb;
+  --sidebar: #f8f5f1;
+  --paper: #fffcf8;
+  --surface: #f1ebe7;
+  --surface-hover: #eee5e2;
+  --ink: #30292b;
+  --muted: #70656a;
+  --line: #e1d9d5;
+  --accent: #985866;
+  --accent-fill: #985866;
+  --accent-light: #814653;
+  --accent-soft: #f1e1e2;
+  --button-ink: #fff9f6;
+  --selection: #ecd9dd;
+  --danger: #a23c51;
+  --danger-soft: #f6e5e6;
+  --shadow: rgb(57 35 45 / 14%);
+  --card-shadow: rgb(57 35 45 / 7%);
+  --filter-active-ink: var(--ink);
+  --input-copy: var(--ink);
+  --footer-copy: var(--muted);
+  --card-time: var(--muted);
+  --card-copy: var(--muted);
+}
+
+body input:is([type="checkbox"], [type="radio"]), body progress {
+  accent-color: var(--accent-fill);
+}
+:focus-visible:is(button, [role="tab"], [role="option"], summary, a) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.settings-modal, .device-sync-panel, .sync-progress {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: 0 14px 44px var(--shadow);
+}
+.settings-modal h2 { font: 650 18px/1.35 var(--sans); }
+.modal-backdrop, dialog::backdrop { background: rgb(28 21 25 / 48%); }
+.settings-modal :is(.build-primary, footer .primary-button),
+.github-binding .github-publish-button, .ai-panel .primary-button,
+.date-picker-days button[aria-selected="true"] {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--button-ink);
+}
+.settings-modal .build-primary:hover:not(:disabled),
+.github-binding .github-publish-button:hover:not(:disabled),
+.ai-panel .primary-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-fill) 88%, black);
+  border-color: var(--accent-fill);
+}

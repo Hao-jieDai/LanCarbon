@@ -4,6 +4,8 @@ import { renderMystPreview, type PreviewDocument, type PreviewAssets } from "../
 import { requestPdfReading } from "../shared/pdfReader";
 import { assetReferences } from "../shared/assets";
 
+export interface PreviewHeading { id: string; title: string }
+
 interface MarkdownPreviewProps {
   content: string;
   visible: boolean;
@@ -12,6 +14,7 @@ interface MarkdownPreviewProps {
   navigation?: { noteId: string; anchor: string; sequence: number } | null;
   onNavigate?(noteId: string, anchor: string): void;
   onNavigated?(): void;
+  onHeadingsChange?(headings: PreviewHeading[]): void;
 }
 
 export function renderSafeMystHtml(content: string) {
@@ -43,13 +46,19 @@ export function MarkdownPreview(props: MarkdownPreviewProps) {
   }, [content, visible, resourceRevision]);
   // Do not parse or lay out mathematics on every keystroke while Edit is visible.
   const rendered = useMemo(() => visible ? renderMystPreview(current ?? { id: "current", title: "Note", content }, documents, assets) : null, [visible, current, documents, content, assets]);
+  useEffect(() => {
+    if (props.onHeadingsChange) props.onHeadingsChange(Array.from(
+      host.current?.querySelectorAll<HTMLElement>(".preview-body :is(h1,h2,h3)[id]") ?? [],
+      heading => ({ id: heading.id, title: heading.textContent ?? "" })
+    ));
+  }, [rendered?.html, visible, props.onHeadingsChange]);
   const scrollTo = (anchor: string) => {
     const target = anchor ? Array.from(host.current?.querySelectorAll<HTMLElement>("[id]") ?? []).find(node => node.id === anchor) : null;
     if (target) {
       let parent = target.parentElement;
       while (parent && parent !== host.current) { if (parent instanceof HTMLDetailsElement) parent.open = true; parent = parent.parentElement; }
       target.scrollIntoView({ block: "start" });
-    } else if (host.current) host.current.scrollTop = 0;
+    } else if (host.current) (host.current.closest<HTMLElement>(".writing-scroll") ?? host.current).scrollTop = 0;
   };
   useEffect(() => {
     if (visible && navigation && navigation.noteId === current?.id && rendered) { scrollTo(navigation.anchor); onNavigated?.(); }

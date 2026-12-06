@@ -19,9 +19,37 @@ async function fixture() {
   one.homeNote.content=`HomeMarker first book overview.\n\n[Go to results](${Object.values(one.book.pages).find(p => p.noteId === child.id)!.exportPath})`; two.homeNote.content="UnselectedSecondBookMarker.";
   const notes=[a,b,one.homeNote,two.homeNote,section,child,other],books=[one.book,two.book];
   await fs.writeFile(path.join(root,"Data/notes.json"),JSON.stringify({version:2,notes,books}));
-  return {root,a,b,one,two,child,section,notes};
+  return {root,a,b,one,two,child,section,notes,books};
 }
 async function cleanup(root: string) { if(path.dirname(root)!==path.resolve(os.tmpdir())||!path.basename(root).startsWith("lancarbon-writing-ui-"))throw Error("Unsafe cleanup");await fs.rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:200}); }
+
+test("Notes outline follows the reading position when switching modes and tabs", async () => {
+  const f = await fixture();
+  f.a.content = Array.from({length: 12}, (_, index) => "## Section " + (index + 1) + "\n\n" + "A paragraph of research notes. ".repeat(32)).join("\n\n");
+  await fs.writeFile(path.join(f.root, "Data/notes.json"), JSON.stringify({version: 2, notes: f.notes, books: f.books}));
+  const app = await launch(f.root);
+  try {
+    const page = await app.firstWindow();
+    await page.setViewportSize({width: 1450, height: 850});
+    await page.locator(".sidebar").getByRole("button", {name: "Memo Alpha", exact: true}).click();
+    await page.getByRole("button", {name: "Preview", exact: true}).click();
+    const outline = page.getByRole("navigation", {name: "On this note"});
+    await expect(outline.getByRole("button", {name: "Section 1", exact: true})).toHaveAttribute("aria-current", "location");
+    const target = outline.getByRole("button", {name: "Section 8", exact: true});
+    await target.click();
+    await expect(target).toHaveAttribute("aria-current", "location");
+    const position = () => page.locator(".writing-scroll").evaluate(element => element.scrollTop);
+    const saved = await position();
+    expect(saved).toBeGreaterThan(120);
+    await page.getByRole("button", {name: "Edit", exact: true}).click();
+    await page.getByRole("button", {name: "Preview", exact: true}).click();
+    await expect.poll(position).toBe(saved);
+    await page.locator(".sidebar").getByRole("button", {name: "Memo Beta", exact: true}).click();
+    await page.getByRole("tab", {name: "Memo Alpha", exact: true}).click();
+    await expect.poll(position).toBe(saved);
+    await expect(target).toHaveAttribute("aria-current", "location");
+  } finally { await app.close(); await cleanup(f.root); }
+});
 
 test("writing tabs preserve edits, undo and preview across Notes and different Books, then reopen after restart",async({},info)=>{
   const f=await fixture();let app=await launch(f.root);

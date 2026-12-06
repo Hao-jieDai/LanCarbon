@@ -3,7 +3,7 @@
 <p align="center">Read, ask, write and publish — build a personal knowledge library.</p>
 <p align="center"><a href="https://github.com/Hao-jieDai/LanCarbon/releases/latest"><strong>Download the latest release</strong></a> · <a href="#english">English</a> · <a href="#中文">中文</a></p>
 
-![The LanCarbon workspace](resources/starter-content/assets/18add49e1fa8d2c97fc66a43e2c8d939c7b3b983fbea6fbfaf1f766031668c90.png)
+![The LanCarbon workspace](resources/starter-content/assets/63aec6228ed08f756d7091fbd8a84529098a56780e52ca26d8d1ad6db6f65829.png)
 
 <a id="english"></a>
 
@@ -12,6 +12,10 @@
 ### What is LanCarbon?
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
+
+### What's new in 2.6.1
+
+The Windows desktop has a common navigation bar for **Notes**, **Books**, **Workshop** and **Library**. Switch between open writing tabs, open **Translate** or **Sync** from any workspace, and find **Build** and **Publish** directly in a Book's header. The writing tools, page chat and Library use the same light and dark themes. Workshop keeps its hourly and daily usage heatmaps.
 
 ### What's new in 2.5.18
 
@@ -121,6 +125,10 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 ### LanCarbon 是什么？
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
+
+### 2.6.1 的主要更新
+
+电脑版在顶栏集中显示 **Notes、Books、Workshop、Library**。写作时可切换已打开的文档标签，在任一工作区直接使用 **Translate** 和 **Sync**。书页顶栏可直接打开 **Build** 和 **Publish**。写作工具、页面聊天和 Library 统一使用浅色与深色主题，Workshop 保留小时和每日用量热力图。
 
 ### 2.5.18 的主要更新
 

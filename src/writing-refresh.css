@@ -1,0 +1,104 @@
+.writing-panel { container: writing-pane / inline-size; }
+.writing-panel button, .writing-book-name { font-family: var(--sans); }
+.writing-panel .editor-toolbar, .writing-book-bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  min-height: 49px;
+  padding: 7px clamp(12px, 2.5cqw, 28px);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.writing-book-bar { justify-content: space-between; position: relative; z-index: 5; min-height: 50px; }
+.writing-book-name, .writing-book-actions, .writing-book-bar button, .writing-action, .writing-secondary, .writing-metadata { display: flex; align-items: center; }
+.writing-book-name { gap: 8px; min-width: 0; color: var(--ink); }
+.writing-book-name strong, .writing-location { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.writing-book-name svg, .writing-book-bar button svg, .writing-action svg, .writing-panel .asset-toolbar svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65; }
+.writing-book-name svg { color: var(--accent); }
+.writing-book-actions { flex: none; gap: 5px; }
+.writing-book-bar button, .writing-action {
+  justify-content: center; gap: 6px; min-height: 31px; padding: 4px 8px;
+  border: 1px solid transparent; border-radius: 7px; background: transparent;
+  color: var(--muted); font-size: 12px; white-space: nowrap;
+}
+.writing-book-bar button:hover, .writing-action:hover { color: var(--ink); background: var(--surface-hover); }
+.writing-book-bar button.writing-build { border-color: var(--line); color: var(--ink); }
+.writing-book-bar button.writing-publish { background: var(--accent-fill); border-color: transparent; color: var(--on-accent); font-weight: 600; }
+.writing-book-bar button.writing-publish:hover { filter: brightness(.95); }
+.writing-book-actions .writing-more { position: relative; }
+.writing-more .writing-more-trigger { width: 31px; padding: 3px; }
+.writing-more-trigger svg { stroke-width: 3.7px !important; }
+.writing-book-menu { position: absolute; top: calc(100% + 6px); right: 0; display: grid; width: max-content; min-width: 168px; padding: 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); box-shadow: 0 8px 24px var(--shadow); }
+.writing-book-menu button { justify-content: flex-start; color: var(--ink); }
+.writing-book-menu .danger { color: var(--danger); border-top: 1px solid var(--line); }
+.writing-panel .editor-toolbar { justify-content: flex-start; flex-wrap: wrap; column-gap: 6px; }
+.writing-panel .editor-toolbar-left { flex: 1 0 auto; gap: 12px; }
+.writing-location { font-size: 12px; color: var(--muted); max-width: 160px; }
+.writing-panel .view-mode-switch { padding: 3px; border-radius: 20px; background: var(--surface); }
+.writing-panel .view-mode-switch button { min-width: 52px; border-radius: 15px; font-size: 12px; }
+.writing-panel .view-mode-switch button[aria-pressed="true"] { color: var(--ink); }
+.writing-panel .toolbar-actions { gap: 2px; }
+.writing-action svg { width: 15px; height: 15px; }
+.writing-action.writing-chat-toggle { color: var(--accent-light); border-color: color-mix(in srgb, currentColor 35%, var(--line)); }
+.writing-action[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-light); }
+.writing-action.writing-delete:hover { background: var(--danger-soft); color: var(--danger); }
+.writing-secondary { gap: 1px; border-left: 1px solid var(--line); padding-left: 4px; margin-left: 4px; }
+.writing-secondary .writing-action { width: 30px; padding: 0; }
+.writing-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.writing-note .writing-scroll { background: color-mix(in srgb, var(--sidebar) 64%, var(--paper)); }
+.writing-desk { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); justify-content: center; margin: 0 auto; }
+.writing-note .writing-desk { max-width: 1190px; padding: clamp(12px, 2.4cqw, 32px); gap: 22px; }
+.writing-panel .editor { min-width: 0; width: 100%; max-width: 890px; flex: auto; margin: 0 auto; }
+.writing-note .editor { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: clamp(20px, 3.3cqw, 44px); box-shadow: 0 2px 5px color-mix(in srgb, var(--ink) 4%, transparent); }
+.writing-book .editor { max-width: 940px; padding: clamp(25px, 4.8cqw, 64px) clamp(20px, 5cqw, 70px); }
+.writing-doc-head { margin-bottom: 19px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.writing-panel .title-input { display: block; field-sizing: content; resize: none; overflow: hidden; width: 100%; font: 650 clamp(27px, 3.2cqw, 40px)/1.22 var(--sans); color: var(--ink); letter-spacing: -.035em; }
+.writing-book .title-input { font: 500 clamp(32px, 4.7cqw, 58px)/1.14 var(--ui-serif); letter-spacing: -.037em; }
+.writing-metadata { flex-wrap: wrap; gap: 5px 14px; margin-top: 10px; }
+.writing-metadata .date-line, .writing-metadata .tag-area { margin: 0; color: var(--muted); font: 11px/1.5 var(--sans); letter-spacing: 0; }
+.writing-metadata .tag-area { min-width: 0; max-width: 100%; border: 0; border-radius: 0; padding: 0; background: transparent; gap: 3px; }
+.writing-metadata .tag-area input { width: 172px; max-width: 100%; font: inherit; color: var(--ink); }
+.writing-metadata .tag-area input::placeholder { color: var(--muted); }
+.writing-panel .asset-toolbar { gap: 2px 3px; margin-bottom: 6px; }
+.writing-panel .asset-toolbar button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; min-height: 27px; border: 0; color: var(--muted); background: transparent; }
+.writing-panel .asset-toolbar button:hover { color: var(--ink); background: var(--surface); }
+.writing-panel .format-toolbar { min-height: 38px; padding: 3px; margin-bottom: 8px; }
+.writing-panel .markdown-editor { min-height: 250px; }
+.writing-panel .markdown-editor .cm-editor { min-height: 250px; height: 100%; }
+.writing-panel .writing-edit { height: 100%; }
+.writing-panel .writing-edit .markdown-workspace { min-height: 340px; }
+.writing-note .cm-editor { font-family: var(--sans); }
+.writing-panel .cm-scroller { line-height: 1.78; }
+.writing-panel .markdown-preview { flex: none; overflow: visible; padding: 0 0 20px; }
+.writing-note .markdown-preview, .writing-note .markdown-preview :is(h1,h2,h3,h4) { font-family: var(--sans); }
+.writing-panel .markdown-preview :is(h1,h2,h3) { scroll-margin-top: 24px; }
+.writing-panel .editor-footer { flex: none; height: 32px; padding: 0 17px; font: 11px var(--sans); }
+.writing-panel .editor-footer .save-status { display: flex; gap: 6px; align-items: center; }
+.writing-panel .editor-footer .status-dot { margin: 0; }
+.writing-outline { display: none; }
+@container writing-pane (min-width: 850px) {
+  .writing-note .writing-desk.has-outline { grid-template-columns: minmax(0, 1fr) clamp(145px, 16cqw, 182px); }
+  .writing-outline { display: grid; align-self: start; position: sticky; top: 24px; max-height: calc(100vh - 200px); overflow: auto; margin-top: 18px; }
+  .writing-outline h2 { color: var(--muted); font: 600 12px var(--sans); margin: 0 0 9px; }
+  .writing-outline button { display: block; text-align: left; border: 0; border-left: 2px solid var(--line); padding: 5px 9px; background: transparent; color: var(--muted); overflow-wrap: anywhere; font: 12px/1.45 var(--sans); }
+  .writing-outline button:hover { color: var(--ink); background: var(--surface-hover); }
+  .writing-outline button[aria-current] { color: var(--accent-light); border-color: currentColor; }
+}
+@container writing-pane (max-width: 660px) {
+  .writing-location { display: none; }
+  .writing-action:not(.writing-chat-toggle) > span { display: none; }
+  .writing-panel .writing-action { padding-inline: 6px; }
+}
+@container writing-pane (max-width: 520px) {
+  .writing-note .writing-desk { padding: 0; }
+  .writing-note .editor { border: 0; padding: 21px 16px; }
+  .writing-panel .editor-toolbar { padding-inline: 8px; }
+  .writing-panel .writing-action > span { display: none; }
+}
+/* A wide editor leaves enough room for the complete formatting toolbar. */
+.writing-desk:has(.writing-edit) { max-width: 1330px; }
+.writing-panel .writing-edit { max-width: none; }
+.writing-desk:has(.writing-edit) { height: 100%; grid-template-rows: minmax(0, 1fr); }
+.writing-panel .writing-edit .markdown-workspace { min-height: 220px; }
+.writing-panel .writing-edit .markdown-editor, .writing-panel .writing-edit .cm-editor { min-height: 150px; }

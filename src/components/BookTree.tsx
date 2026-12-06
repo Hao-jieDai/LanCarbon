@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 import type { Book, Note } from "../shared/types";
 
 interface BookTreeProps {
@@ -137,7 +138,7 @@ function BookContents({ book, notes, activePageId, onSelect, onMove }: BookTreeP
       <div className={`book-tree-row ${activePageId === pageId ? "active" : ""} ${placement === "inside" ? "drop-inside" : ""}`} style={{ paddingLeft: `${8 + depth * 16}px` }}>
         {page.children.length ? <button className="book-fold-toggle" aria-label={`${expanded ? "Collapse" : "Expand"} ${title}`} aria-expanded={expanded} onClick={() => toggleBranch(pageId)}>{expanded ? "▾" : "▸"}</button> : <span className="book-leaf-mark" aria-hidden="true">·</span>}
         <button className="book-page-row" onPointerDown={event => startDrag(event, pageId)} onClick={() => selectPage(pageId)} aria-current={activePageId === pageId ? "page" : undefined}>
-          <span>{title}</span>{!page.showInToc && <small title="Hidden from the table of contents">Hidden</small>}
+          <WorkspaceIcon name={pageId === book.homePageId ? "home" : page.children.length || page.isSection ? "section" : "note"}/><span title={title}>{title}</span>{!page.showInToc && <small title="Hidden from the table of contents">Hidden</small>}
         </button>
       </div>
       <div className={`tree-drop-indicator ${placement === "after" ? "active" : ""}`} data-drop-position="after" />

@@ -13,9 +13,10 @@ import { AssetPanel } from "./AssetPanel";
 import { assetMarkdown, MAX_ASSET_BYTES, MAX_IMAGE_BYTES, type Asset, type EditorNavigation } from "../shared/assets";
 import type { Note, Book } from "../shared/types";
 import { ImageSettingsDialog } from "./ImageSettingsDialog";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 import { BibliographyPanel } from "./BibliographyPanel";
 
-export interface EditorSession { state?: EditorState; scrollTop?: number; articleScrollTop?: number }
+export interface EditorSession { state?: EditorState; scrollTop?: number; articleScrollTop?: number; previewScrollTop?: number }
 
 interface MarkdownEditorProps {
   session?: EditorSession;
@@ -246,12 +247,12 @@ export function MarkdownEditor({ session, initialPosition, onPositionChange, val
       if (!importing) void importFiles(Array.from(event.dataTransfer.files),false);
     }}>
     {visible && window.notesDesktop?.assets && <div className="asset-toolbar" aria-label="Attachments">
-      <button disabled={importing} onClick={() => void chooseAssets(true)}>Insert image</button>
-      <button disabled={importing} onClick={()=>{const view=viewRef.current;if(view)setImageSettings({source:view.state.doc.toString(),cursor:view.state.selection.main.head});}}>Image settings</button>
-      <button disabled={importing} onClick={() => void chooseAssets(false)}>Attach file</button>
-      <button disabled={importing} onClick={() => setResourcesOpen(true)}>Resources</button>
-      {bibliographyBook&&<button disabled={importing} onClick={()=>setCitationsOpen(true)}>Citations</button>}
-      <span>{importing ? "Importing…" : "Drop files or paste a screenshot into the editor"}</span>
+      <button disabled={importing} onClick={() => void chooseAssets(true)}><WorkspaceIcon name="image"/>Insert image</button>
+      <button disabled={importing} onClick={()=>{const view=viewRef.current;if(view)setImageSettings({source:view.state.doc.toString(),cursor:view.state.selection.main.head});}}><WorkspaceIcon name="properties"/>Image settings</button>
+      <button disabled={importing} onClick={() => void chooseAssets(false)}><WorkspaceIcon name="clip"/>Attach file</button>
+      <button disabled={importing} onClick={() => setResourcesOpen(true)}><WorkspaceIcon name="folder"/>Resources</button>
+      {bibliographyBook&&<button disabled={importing} onClick={()=>setCitationsOpen(true)}><WorkspaceIcon name="citation"/>Citations</button>}
+      {importing && <span role="status">Importing…</span>}
     </div>}
     {visible && <FormattingToolbar compact={compactToolbar} view={editorView} revision={revision} onCommand={command} onPanel={panel} />}
     {message && <div className="format-notice" role="status"><span>{message}</span><button type="button" aria-label="Dismiss formatting notice" onClick={() => setMessage("")}>×</button></div>}

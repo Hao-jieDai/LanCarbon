@@ -89,7 +89,6 @@ export function AIUsage({ providers, visible }: { providers: AIProvider[]; visib
   const filter = (patch: Partial<AIUsageQuery>) => setQuery(previous => ({ ...previous, ...patch, page: 1 }));
   return <div className="ai-usage-content">
     <div className="usage-heading"><div><h1>Usage</h1><p>Token usage and costs recorded by LanCarbon. History is available offline.</p></div><button className="quiet-button" disabled={busy} onClick={() => void reload()}>Refresh</button></div>
-    <AIBalances visible={visible}/>
     <div className="usage-filters">
       <label>From<DatePicker label="Usage from" value={query.from ?? ""} onChange={from => filter({ from: from || undefined })}/></label>
       <label>To<DatePicker label="Usage to" value={query.to ?? ""} onChange={to => filter({ to: to || undefined })}/></label>
@@ -112,6 +111,7 @@ export function AIUsage({ providers, visible }: { providers: AIProvider[]; visib
       </tr>)}</tbody></table></div><div className="usage-pagination"><button className="quiet-button" disabled={data.page <= 1 || busy} onClick={() => setQuery(previous => ({ ...previous, page: data.page - 1 }))}>Previous</button><span>Page {data.page} / {Math.max(1, Math.ceil(data.totalRecords / data.pageSize))}</span><button className="quiet-button" disabled={data.page * data.pageSize >= data.totalRecords || busy} onClick={() => setQuery(previous => ({ ...previous, page: data.page + 1 }))}>Next</button></div></>}</section>
       <ModelPrices providers={providers} usdToCny={data.usdToCny}/>
     </>}
+    <AIBalances visible={visible}/>
     <p className="usage-footnote">Only calls recorded in LanCarbon are included. Costs in CNY are reference amounts; hover for original charges. Historical model prices stay unchanged. Each retry is a separate attempt.</p>
   </div>;
 }

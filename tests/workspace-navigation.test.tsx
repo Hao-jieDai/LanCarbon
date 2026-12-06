@@ -26,7 +26,7 @@ describe("workspace navigation preferences", () => {
     const view = render(<App />);
     await screen.findByRole("button", { name: /^Beta/ });
     const booksTab = screen.getByRole("button", { name: "Books" });
-    expect(booksTab.querySelector("kbd")).toHaveTextContent("Q"); expect(booksTab).toHaveAttribute("title", "Switch between Notes and Books (Ctrl+Q)");
+    expect(booksTab).toHaveAttribute("aria-keyshortcuts", "Control+Q"); expect(booksTab.getAttribute("title")).toContain("Ctrl+Q");
     expect(document.querySelector(".workspace-shortcut")).toBeNull();
     await waitFor(() => expect(save).toHaveBeenCalled()); save.mockClear();
     fireEvent.click(screen.getByRole("button", { name: /^Beta/ }));

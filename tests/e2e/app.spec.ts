@@ -84,7 +84,8 @@ test("从 v1 启动并完成 Book 组织、导出、严格构建和重启恢复"
     await session.page.mouse.up();
     await expect.poll(async () => session.page.locator(".book-page-row").allTextContents()).toEqual(["LanCarbon Guide", "E2E Section", "Carbon Removal", "Renewable Energy"]);
 
-    await session.page.getByRole("button", { name: "Export", exact: true }).click();
+    await session.page.getByRole("button", { name: "Book actions", exact: true }).click();
+    await session.page.getByRole("button", { name: "Export Book source", exact: true }).click();
     await expect(session.page.locator(".toast")).toContainText("Exported to");
     await expect.poll(async () => fs.readdir(exportDirectory)).toContain("myst.yml");
     await session.application.close();
@@ -96,11 +97,13 @@ test("从 v1 启动并完成 Book 组织、导出、严格构建和重启恢复"
       await expect(session.page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
     }
     await expect(session.page.getByRole("button", { name: /Phase 2 Acceptance/ })).toBeVisible();
-    await session.page.getByRole("button", { name: "Export", exact: true }).click();
+    await session.page.getByRole("button", { name: "Book actions", exact: true }).click();
+    await session.page.getByRole("button", { name: "Export Book source", exact: true }).click();
     await expect(session.page.locator(".toast")).toContainText("Exported to");
     await expect(session.page.getByRole("button", { name: "E2E Section", exact: true })).toBeVisible();
     await expect(session.page.getByRole("button", { name: /Carbon Removal/ })).toBeVisible();
-    await session.page.getByRole("button", { name: "Delete", exact: true }).click();
+    await session.page.getByRole("button", { name: "Book actions", exact: true }).click();
+    await session.page.getByRole("button", { name: "Delete Book", exact: true }).click();
     await expect(session.page.getByRole("option", { name: "LanCarbon Guide" })).toHaveCount(0);
     await session.page.getByRole("button", { name: /重启后仍存在/ }).click();
     await expect(session.page.getByLabel("Note content")).toContainText("中文与 Markdown 持久化正文");

@@ -46,6 +46,12 @@ export function AIChat({ providers, chats, onChats, onSettings, draft, onDraft, 
   const [title, setTitle] = useState("");
   const thread = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const [showLatest, setShowLatest] = useState(false);
+  const followLatest = () => {
+    follow.current = true;
+    setShowLatest(false);
+    if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+  };
   const chat = chats.find(item => item.id === selected) ?? chats[0];
   const ordered = [...chats].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const options = providers.filter(provider => provider.hasKey).flatMap(provider => provider.models.filter(model => model.purpose === "chat").map(model => ({ value: JSON.stringify([provider.id, model.id]), label: `${provider.name} · ${model.name}` })));
@@ -56,7 +62,7 @@ export function AIChat({ providers, chats, onChats, onSettings, draft, onDraft, 
   const act = async (action: () => Promise<void>) => { setBusy(true); setError(""); setNotice(""); try { await action(); } catch (error) { setError(error instanceof Error ? error.message : String(error)); } finally { setBusy(false); } };
   const refreshSources = async () => { await beforeChange?.(); const result = await window.notesDesktop.ai!.sourceCatalogue(); if (!result.ok) throw Error(result.error); setCatalogue(result.catalogue); return result.catalogue; };
   useEffect(() => { if (!window.notesDesktop.ai?.sourceCatalogue) return; void refreshSources().catch(() => undefined); }, []);
-  const chooseChat = (id: string) => { setSelected(id); setChoice(""); setError(""); follow.current = true; };
+  const chooseChat = (id: string) => { setSelected(id); setChoice(""); setError(""); followLatest(); };
   useEffect(() => { if (chat) { try { localStorage.setItem(writing?.selectionKey ?? (pageHistory ? "lancarbon-page-chat-history" : "lancarbon-active-chat"), chat.id); } catch { /* optional selection */ } } }, [chat?.id]);
   useEffect(() => { if (thread.current && follow.current) thread.current.scrollTop = thread.current.scrollHeight; }, [chat?.id, chat?.messages]);
   const create = async () => { const [provider, model] = value ? JSON.parse(value) : ["", ""]; const result = await window.notesDesktop.ai!.createChat(provider, model, writing?.noteId); if (!result.ok) throw new Error(result.error); upsert(result.chat); chooseChat(result.chat.id); return result.chat; };
@@ -66,7 +72,7 @@ export function AIChat({ providers, chats, onChats, onSettings, draft, onDraft, 
     const [provider, model] = JSON.parse(value); let current = chat;
     if (!current) current = await create();
     if (writing) { const result = await window.notesDesktop.ai!.setSources(current.id, writing.getScope()); if (!result.ok) throw Error(result.error); upsert(result.chat); }
-    follow.current = true;
+    followLatest();
     const result = await window.notesDesktop.ai!.send(current.id, provider, model, retry ? "" : draft, retry);
     if (!result.ok) throw new Error(result.error);
     // The event subscription owns streaming updates; avoid replacing a newer event with the initial reply.
@@ -85,14 +91,24 @@ export function AIChat({ providers, chats, onChats, onSettings, draft, onDraft, 
   return <div className={`ai-chat-layout${writing ? " ai-chat-compact" : ""}`} onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }} onDrop={event => { if (!event.dataTransfer.files.length) return; event.preventDefault(); if (writing || (pageHistory && !chat)) return; void act(() => imported(Array.from(event.dataTransfer.files))); }}>
     <div className="ai-chat-main">
       <header className="ai-chat-heading"><h1 title={chat?.title ?? "Start a conversation"}>{chat?.title ?? "Start a conversation"}</h1>{writing && <span className="writing-chat-page" title={writing.title}>{writing.title || "Untitled"}</span>}</header>
-      <div className="ai-thread" ref={thread} onScroll={() => { const element = thread.current; if (element) follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100; }}>
-        {pageHistory && !chat?.messages.length && <div className="ai-chat-empty"><h2>Page chats</h2><p>Use the history icon below to read saved page conversations.</p></div>}
-        {!pageHistory && !chat?.messages.length && <div className="ai-chat-empty"><h2>A space to think</h2><p>{options.length ? "Choose a model and send your first message." : "Add an API key and a chat model in AI Settings to begin."}</p><p>{writing ? "Ask about the current page, or choose a wider Book scope in the input box. Each page keeps its own conversations." : "Choose one or more Library files, Notes or Book pages to ask questions with source citations. Sources are prepared automatically when you send."}</p>{!options.length && <button className="quiet-button" onClick={onSettings}>Configure AI</button>}</div>}
+      <div className="ai-thread-container">
+        <div className="ai-thread" aria-label="Conversation" role="region" tabIndex={0} ref={thread} onScroll={event => {
+          const element = event.currentTarget;
+          follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100;
+          setShowLatest(!follow.current);
+        }}>
+        {pageHistory && !chat?.messages.length && <div className="ai-chat-empty"><p>Open chat history to choose a saved page conversation.</p></div>}
+        {!pageHistory && !chat?.messages.length && <div className="ai-chat-empty">
+          {!options.length ? <><p>Add a connection and a chat model to send a message.</p><button className="quiet-button" onClick={onSettings}>Configure AI</button></>
+            : writing ? <p>Ask about {writing.title || "this page"}.</p> : <p>Choose sources to ask about a Library file, Note or Book page.</p>}
+        </div>}
         {chat?.messages.map(message => <Message key={message.id} message={message} onCitation={openCitation} onCopy={text => { void navigator.clipboard.writeText(text).then(() => setNotice("Copied.")).catch(() => setError("Could not copy. Select the text and copy it manually.")); }}/>) }
+        </div>
+        {showLatest && <button type="button" className="chat-jump-latest quiet-button" onClick={followLatest}>↓ Jump to latest</button>}
       </div>
       <form className="ai-composer" onSubmit={event => { event.preventDefault(); if ((!pageHistory || !!chat) && !generating && !busy && draft.trim() && value) void act(() => send()); }}>
         <div className="ai-composer-tools" role="group" aria-label="Chat tools">
-          <span className="ai-chat-origin">{pageHistory ? "Page chats" : writing ? "Page chat" : "Workshop chat"}</span>
+          {writing && <span className="ai-chat-origin">Page chat</span>}
           {!pageHistory && <button type="button" className="quiet-button chat-icon-button" aria-label="New chat" title="New chat" disabled={busy} onClick={() => void act(async () => { await create(); onDraft(""); })}><ChatIcon name="new"/></button>}
           <ThemedSelect className="chat-icon-menu" icon={<ChatIcon name="history"/>} action label="Chat history" title={pageHistory ? "Manage all page chats, including deleted pages" : writing ? "Chat history for this page" : "Workshop chat history"} value={chat?.id ?? ""} options={ordered.map(item => ({ value: item.id, label: item.title + (item.messages.at(-1)?.status === "streaming" ? " · Generating…" : "") }))} emptyMessage="No conversations yet." disabled={busy} onChange={chooseChat}/>
           <ThemedSelect className="chat-icon-menu" icon={<ChatIcon name="export"/>} action label="Export chat" value="" options={[{value:"pdf",label:"Export PDF"},{value:"note",label:"Export to Note"}]} disabled={busy || generating || !chat?.messages.length} onChange={value => { setError(""); setIncludeThinking(true); setIncludeEvidence(false); setDialog(value as "pdf" | "note"); }}/>
@@ -103,7 +119,7 @@ export function AIChat({ providers, chats, onChats, onSettings, draft, onDraft, 
         {chat?.messages.length && value && value !== savedChoice ? <p className="ai-context-notice">The next message and this conversation's history will be sent to the selected service.</p> : null}
         {(!pageHistory || chat) && <div className="ai-composer-card">
           {writing ? <div className="writing-chat-controls" title="The latest saved text in this scope is used when you send."><ThemedSelect label="Page chat scope" value={writing.range} disabled={busy || generating} options={writing.inBook ? [{value:"page",label:"Current page"},{value:"section",label:"Current section"},{value:"book",label:"Whole Book"}] : [{value:"page",label:"Current Note"}]} onChange={value => writing.onRange(value as WritingScope)}/></div> : <div className="chat-source-bar" role="group" aria-label="Chat sources"><button type="button" className="quiet-button" disabled={busy || generating} title="Choose Library files, Notes or Book pages" onClick={() => void act(async () => { await refreshSources(); setSourceDialog(true); })}>{hasChatSources(chat?.sourceScope) ? `Sources · ${sourceCount}` : "Choose sources"}</button>{hasChatSources(chat?.sourceScope) && <button type="button" className="text-button" disabled={busy || generating} onClick={() => void act(() => applySources(emptyKnowledgeScope()))}>Clear sources</button>}</div>}
-          <textarea disabled={busy} aria-label="Chat message" placeholder="Write a message…" value={draft} maxLength={writing || hasChatSources(chat?.sourceScope) ? 1500 : 100000} onChange={event => onDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}/>
+          <textarea disabled={busy} aria-label="Chat message" placeholder={writing ? writing.inBook ? "Ask about this Book…" : "Ask about this Note…" : "Write a message…"} value={draft} maxLength={writing || hasChatSources(chat?.sourceScope) ? 1500 : 100000} onChange={event => onDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}/>
           <div className="ai-composer-actions">
             <ThemedSelect className="ai-composer-model" label="Chat model" value={value} placeholder="Choose a model" options={options} disabled={busy || generating} onChange={setChoice}/>
             <div className="ai-actions">{chat?.messages.at(-1)?.role === "assistant" && ["stopped", "error"].includes(chat.messages.at(-1)!.status) && <button className="quiet-button chat-icon-button" title="Retry reply" aria-label="Retry reply" type="button" disabled={busy || !value} onClick={() => void act(() => send(true))}><ChatIcon name="retry"/></button>}{generating ? <button className="primary-button chat-icon-button" title="Stop generating" aria-label="Stop generating" type="button" disabled={busy} onClick={() => void act(async () => { const result = await window.notesDesktop.ai!.stop(chat!.id); if (!result.ok) throw new Error(result.error); })}><ChatIcon name="stop"/></button> : <button className="primary-button chat-icon-button" title="Send" aria-label="Send" type="submit" disabled={busy || !draft.trim() || !value}><ChatIcon name="send"/></button>}</div>

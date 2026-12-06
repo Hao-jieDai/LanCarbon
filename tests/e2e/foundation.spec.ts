@@ -27,9 +27,12 @@ test("four workspaces preserve writing, resources, selections and isolated direc
   try {
     let page = await app.firstWindow();
     await expect(page.getByLabel("Note title")).toHaveValue(note.title);
-    const bounds = await Promise.all(["Notes", "Books", "Workshop", "Library"].map(name => page.getByRole("button", { name, exact: true }).boundingBox()));
-    expect(bounds[0]!.y).toBe(bounds[1]!.y); expect(bounds[2]!.y).toBe(bounds[3]!.y);
-    expect(bounds[2]!.y).toBeGreaterThan(bounds[0]!.y); expect(bounds[0]!.x).toBe(bounds[2]!.x);
+    const navigation = page.getByRole("navigation", { name: "Workspace mode" });
+    const bounds = await Promise.all(["Notes", "Books", "Workshop", "Library"].map(name => navigation.getByRole("button", { name, exact: true }).boundingBox()));
+    for (let i = 1; i < bounds.length; i++) {
+      expect(bounds[i]!.y).toBeCloseTo(bounds[0]!.y);
+      expect(bounds[i]!.x).toBeGreaterThanOrEqual(bounds[i - 1]!.x + bounds[i - 1]!.width);
+    }
     await page.getByLabel("Note title").fill("Edited foundation writing");
     await page.getByRole("button", { name:"Workshop", exact: true }).click();
     for (const name of ["Run", "Templates", "Outputs", "Chat", "Usage", "AI Settings", "Translation Settings"]) {

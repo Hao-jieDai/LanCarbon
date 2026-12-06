@@ -30,7 +30,8 @@ test("Book and confirmed export folder survive restart; cancel preserves the fol
     await expect(page.getByLabel("Select Book")).toHaveValue(first.book.id);
     await page.getByLabel("Select Book").selectOption(second.book.id);
     await mockDialog(app, false);
-    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await page.getByRole("button", { name: "Book actions", exact: true }).click();
+    await page.getByRole("button", { name: "Export Book source", exact: true }).click();
     await expect(page.locator(".toast")).toContainText("Exported to");
     if (process.platform === "win32") expect(await defaultPath(app)).toBe(path.join(directory, "Exports"));
     await app.close();
@@ -40,7 +41,8 @@ test("Book and confirmed export folder survive restart; cancel preserves the fol
     await expect(page.getByLabel("Note title")).toHaveValue("Current Book");
     const before = await fs.readFile(path.join(directory, "export-location.json"), "utf8");
     await mockDialog(app, true);
-    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await page.getByRole("button", { name: "Book actions", exact: true }).click();
+    await page.getByRole("button", { name: "Export Book source", exact: true }).click();
     await expect.poll(() => defaultPath(app)).toBe(destination);
     expect(await fs.readFile(path.join(directory, "export-location.json"), "utf8")).toBe(before);
     await app.close();
@@ -53,7 +55,8 @@ test("Book and confirmed export folder survive restart; cancel preserves the fol
     await page.getByRole("button", { name: "Books", exact: true }).click();
     await expect(page.getByLabel("Select Book")).toHaveValue(first.book.id);
     await mockDialog(app, true);
-    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await page.getByRole("button", { name: "Book actions", exact: true }).click();
+    await page.getByRole("button", { name: "Export Book source", exact: true }).click();
     if (process.platform === "win32") await expect.poll(() => defaultPath(app)).toBe(path.join(directory, "Exports"));
   } finally {
     await app.close().catch(() => undefined);
