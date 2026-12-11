@@ -9,25 +9,21 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.6.1";
+export const RELEASE_VERSION = "2.6.2";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
 
-- Switch between **Notes**, **Books**, **Workshop** and **Library** in the top bar. **Translate** and **Sync** are available from every workspace. Use **Workspace tools** for environment setup and data location.
-- Open several Notes or Book pages and switch between their tabs while writing. Each page keeps its own Edit or Preview mode. Closing a tab leaves the document in your collection.
-- **Build** and **Publish** are in the Book header. Open either directly while writing or previewing a page, even when the contents list is collapsed. **Export PDF** acts on the current page.
-- Light and dark themes use the same layout across the writing toolbar, Library documents and AI Chat. Workshop **Usage** shows activity in the hourly and daily heatmaps.
+- Turn on **Translate** to select up to **6,000 characters** and **1,000 English words** at once. Spaces and other whitespace separate words. LanCarbon allows more room for the Chinese translation of longer passages and displays it as the model writes.
+- For a paragraph that continues onto the next PDF page, select the first part, turn on **Continuous translation (Z)**, then select the rest. Both limits apply to the combined text. Use **New passage** to start a fresh selection.
 
 ---
 
 ## 主要更新
 
-- 顶栏可切换 **Notes、Books、Workshop、Library**，在任一工作区都能直接打开 **Translate** 或 **Sync**。环境配置和数据位置收在 **Workspace tools**。
-- 多篇笔记和书页可在标签栏中切换，每页独立保留编辑或预览状态。关闭标签后，仍可从笔记列表或书籍目录重新打开。
-- **Build** 和 **Publish** 位于 Book 页面的顶栏，收起目录后也能直接构建和发布。**Export PDF** 用于导出当前页。
-- 写作工具栏、Library 文档列表和 AI Chat 使用统一的浅色与深色界面。Workshop 的 **Usage** 保留按小时和按日查看的用量热力图。`;
+- 开启 **Translate** 后，单次可选取最多 **6,000 个字符、1,000 个英文词**，词数按空白分隔统计。选取较长段落时，软件会自动给模型预留更多译文空间，译文随生成逐步显示。
+- 遇到跨 PDF 页面的段落，先选上一页的部分，开启 **Continuous translation (Z)**，再选下一页的部分。两项上限均按合并后的原文计算。点 **New passage** 即可开始翻译新段落。`;
 
 export function makeId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

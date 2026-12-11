@@ -29,6 +29,7 @@ export function TranslationWidget({ scope, onSettings }: { scope: string; onSett
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [enabled, setEnabled] = useState(false), [toggling, setToggling] = useState(false);
   const [source, setSource] = useState(""), [result, setResult] = useState<TranslationResult>(), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [selectionError, setSelectionError] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [continuous, setContinuous] = useState(false);
   const continuousRef = useRef(false), sourceRef = useRef("");
@@ -36,7 +37,7 @@ export function TranslationWidget({ scope, onSettings }: { scope: string; onSett
   const [position, setPosition] = useState<Position | null>(() => { try { const value = JSON.parse(localStorage.getItem("lancarbon.translation.position") ?? "null"); return value && Number.isFinite(value.x) && Number.isFinite(value.y) ? value : null; } catch { return null; } });
   const panel = useRef<HTMLElement | null>(null), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), request = useRef(""), revision = useRef(0), fingerprint = useRef(""), lastText = useRef("");
   const interrupt = useCallback(() => { clearTimeout(timer.current); revision.current++; const id = request.current; request.current = ""; lastText.current = ""; setBusy(false); if (id) void api?.cancel(id); }, [api]);
-  const clearPassage = useCallback(() => { interrupt(); sourceRef.current = ""; setSource(""); setResult(undefined); setError(""); }, [interrupt]);
+  const clearPassage = useCallback(() => { interrupt(); sourceRef.current = ""; setSource(""); setResult(undefined); setError(""); setSelectionError(""); }, [interrupt]);
   const clamp = useCallback((value: Position): Position => { const rect = panel.current?.getBoundingClientRect(); return { x: Math.max(12, Math.min(value.x, innerWidth - (rect?.width ?? 320) - 12)), y: Math.max(12, Math.min(value.y, innerHeight - (rect?.height ?? 300) - 40)) }; }, []);
   useEffect(() => { setSlot(document.getElementById("translation-toggle-slot")); }, []);
   useEffect(() => {
@@ -82,7 +83,8 @@ export function TranslationWidget({ scope, onSettings }: { scope: string; onSett
         if (/^(?:https?:\/\/|sk-[\w-]+$)|^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return;
         if (continuousRef.current) text = appendTranslationText(sourceRef.current, text);
       }
-      catch (error) { if (/[A-Za-z]/.test(raw)) { setError(error instanceof Error ? error.message : String(error)); } return; }
+      catch (error) { if (/[A-Za-z]/.test(raw)) { setSelectionError(error instanceof Error ? error.message : String(error)); } return; }
+      setSelectionError("");
       captured = capture;
       if (text === lastText.current) return;
       interrupt(); lastText.current = text; sourceRef.current = text; setSource(text); setResult(undefined); setError("");
@@ -110,7 +112,7 @@ export function TranslationWidget({ scope, onSettings }: { scope: string; onSett
     return () => { document.removeEventListener("keydown", shortcut); document.removeEventListener("pointerdown", down); document.removeEventListener("mouseup", up); document.removeEventListener("selectionchange", selection); document.removeEventListener("keyup", keyup); origin = null; interrupt(); };
   }, [enabled, api, interrupt, translate, changeContinuous]);
   useEffect(() => { const resize = () => setPosition(value => value ? clamp(value) : value); window.addEventListener("resize", resize); if (enabled) resize(); return () => window.removeEventListener("resize", resize); }, [enabled, clamp]);
-  useEffect(() => { if (enabled) setPosition(value => value ? clamp(value) : value); }, [enabled, source, result, error, busy, clamp]);
+  useEffect(() => { if (enabled) setPosition(value => value ? clamp(value) : value); }, [enabled, source, result, error, selectionError, busy, clamp]);
   if (!api) return null;
   const drag = (event: React.PointerEvent<HTMLElement>) => {
     if ((event.target as Element).closest("button") || event.button !== 0 || !panel.current) return;
@@ -128,13 +130,13 @@ export function TranslationWidget({ scope, onSettings }: { scope: string; onSett
     </button>, slot)}
     {enabled && <section ref={panel} className="translation-window" role="region" aria-label="Selection translation" data-translation-exclude style={position ? { left: position.x, top: position.y, right: "auto", bottom: "auto" } : undefined}>
       <header onPointerDown={drag}><strong>Translation</strong><div><button className="text-button" onClick={onSettings}>Settings</button><button className="icon-button" aria-label="Turn off translation" onClick={() => void toggle()}>×</button></div></header>
-      <div className="translation-continuous"><label><input type="checkbox" aria-label="Continuous translation" checked={continuous} onChange={event => changeContinuous(event.target.checked)}/>Continuous translation (Z)</label><button className="text-button" onClick={clearPassage} disabled={!source && !error}>New passage</button></div>
+      <div className="translation-continuous"><label><input type="checkbox" aria-label="Continuous translation" checked={continuous} onChange={event => changeContinuous(event.target.checked)}/>Continuous translation (Z)</label><button className="text-button" onClick={clearPassage} disabled={!source && !error && !selectionError}>New passage</button></div>
       {continuous && <p className="translation-append-hint">Select more text to append, including on the next PDF page. Each addition translates the combined passage. Z toggles this mode while selecting PDF text.</p>}
-      {!source && !error && <p className="translation-empty">Select an English word, phrase or short passage.</p>}
+      {!source && !error && !selectionError && <p className="translation-empty">Select English text to translate.</p>}
       {source && <div key={source} className="translation-source" tabIndex={0} aria-label="Selected English">{source}</div>}
       {busy && <div className="translation-progress"><p role="status">{result?.text ? "Translating…" : elapsed >= 15 ? "Still waiting for the translation service…" : "Waiting for translation…"} {elapsed}s</p><button className="text-button" onClick={() => { interrupt(); setError("Translation stopped. Partial text is not saved."); }}>Stop</button></div>}{result && <><div className="translation-result" tabIndex={0} aria-label="Chinese translation">{result.text}</div><p className="translation-model">{result.cached ? "Saved result · " : ""}{result.providerName} · {result.modelName}</p></>}
-      {error && <p role="alert" className="translation-error">{error}</p>}
-      {error && source && !busy && <button className="text-button" onClick={() => void translate(source)}>Retry translation</button>}
+      {(selectionError || error) && <p role="alert" className="translation-error">{selectionError || error}</p>}
+      {error && !selectionError && source && !busy && <button className="text-button" onClick={() => void translate(source)}>Retry translation</button>}
     </section>}
     {!enabled && error && <div className="translation-toggle-error" role="alert">{error}</div>}
   </>;

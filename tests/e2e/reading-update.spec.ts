@@ -7,8 +7,13 @@ import { TODO_NOTE_ID } from "../../src/shared/todo";
 
 function selectionPdf() {
   const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"];
+  const results = Array.from({ length: 28 }, (_, i) =>
+    `0 -18 Td (Finding ${i + 1}: energy prices and policy changes affect demand across regions.) Tj`
+  ).join("\n");
   for (let page = 0; page < 2; page++) {
-    const stream = page === 0 ? "BT /F1 16 Tf 35 740 Td (Previous sentence. The policy reduced emissions.) Tj 0 -690 Td (The results suggest that) Tj ET" : "BT /F1 16 Tf 35 740 Td (the policy reduced emissions.) Tj ET";
+    const stream = page === 0
+      ? "BT /F1 16 Tf 35 740 Td (Previous sentence. The policy reduced emissions.) Tj 0 -690 Td (The results suggest that) Tj ET"
+      : `BT /F1 16 Tf 35 740 Td (the policy reduced emissions.) Tj /F1 10 Tf\n${results}\nET`;
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + page * 2} 0 R >>`, `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
   }
   let raw = "%PDF-1.7\n"; const offsets: number[] = [];
@@ -76,17 +81,46 @@ test("PDF canvas, mouse selection and search agree at multiple zoom levels; cros
     await expect(page.getByLabel("Selected English", { exact: true })).toHaveText("The results suggest that");
     await page.keyboard.press("z"); await expect(page.getByLabel("Continuous translation", { exact: true })).toBeChecked();
     await page.getByLabel("PDF page number").fill("2"); await page.getByLabel("PDF page number").press("Enter");
-    const beginning = page.locator('.page[data-page-number="2"] .textLayer'); await expect(beginning).toContainText("the policy reduced emissions."); await select(beginning);
+    const beginning = page.locator('.page[data-page-number="2"] .textLayer');
+    const firstSentence = "the policy reduced emissions.";
+    await expect(beginning).toContainText(firstSentence); await select(beginning, firstSentence);
     const combined = "The results suggest that the policy reduced emissions.";
     await expect(page.getByLabel("Selected English", { exact: true })).toHaveText(combined);
     await expect(page.getByLabel("Chinese translation", { exact: true })).toHaveText("译文：" + combined);
     const requests = await app.evaluate(() => (globalThis as any).translationSources as string[]); expect(requests.at(-1)).toBe(combined); expect(requests.filter(text => text === combined)).toHaveLength(1);
     await page.screenshot({ path: info.outputPath("continuous-translation.png") });
     await page.getByLabel("Find in PDF").fill("z"); await expect(page.getByLabel("Continuous translation", { exact: true })).toBeChecked(); await page.getByLabel("Find in PDF").fill("");
-    await page.getByRole("button", { name: "New passage", exact: true }).click(); await select(beginning);
-    await expect(page.getByLabel("Selected English", { exact: true })).toHaveText("the policy reduced emissions.");
-    await page.getByLabel("Continuous translation", { exact: true }).uncheck(); await select(beginning); await expect(page.getByLabel("Selected English", { exact: true })).toHaveText("the policy reduced emissions.");
-    await page.getByLabel("Continuous translation", { exact: true }).check(); await page.getByRole("tab", { name: "Workspace", exact: true }).click();
+    await page.getByRole("button", { name: "New passage", exact: true }).click(); await select(beginning, firstSentence);
+    const selected = page.getByLabel("Selected English", { exact: true });
+    await expect(selected).toHaveText(firstSentence);
+    await page.getByLabel("Continuous translation", { exact: true }).uncheck(); await select(beginning, firstSentence);
+    await expect(selected).toHaveText(firstSentence);
+    await page.getByLabel("PDF page number").fill("1"); await page.getByLabel("PDF page number").press("Enter");
+    await select(first.locator(".textLayer"), "The results suggest that");
+    await expect(selected).toHaveText("The results suggest that");
+    await page.keyboard.press("z"); await expect(page.getByLabel("Continuous translation", { exact: true })).toBeChecked();
+    await page.getByLabel("PDF page number").fill("2"); await page.getByLabel("PDF page number").press("Enter");
+    await expect(beginning).toContainText("Finding 28:");
+    await select(beginning);
+    await expect(selected).toContainText("Finding 28:");
+    const longSource = await selected.innerText();
+    expect(longSource).toMatch(/^The results suggest that the policy reduced emissions\./);
+    expect(longSource.length).toBeGreaterThan(1600);
+    expect(longSource.split(/\s+/).length).toBeGreaterThan(250);
+    await expect(page.getByLabel("Chinese translation", { exact: true })).toHaveText("译文：" + longSource);
+    expect(await app.evaluate(() => (globalThis as any).translationSources.at(-1))).toBe(longSource);
+
+    // Each page selection fits by itself. Only the combined passage hits the limit.
+    const pageText = longSource.slice("The results suggest that ".length);
+    const twoSelections = longSource + " " + pageText;
+    await select(beginning);
+    await expect(page.getByLabel("Chinese translation", { exact: true })).toHaveText("译文：" + twoSelections);
+    const beforeOverflow = await app.evaluate(() => (globalThis as any).translationSources.length);
+    await select(beginning);
+    await expect(page.getByRole("region", { name: "Selection translation" }).getByRole("alert")).toContainText(/6,?000/);
+    await expect(selected).toHaveText(twoSelections);
+    expect(await app.evaluate(() => (globalThis as any).translationSources.length)).toBe(beforeOverflow);
+    await page.getByRole("tab", { name: "Workspace", exact: true }).click();
     await expect(page.getByLabel("Continuous translation", { exact: true })).not.toBeChecked(); await expect(page.getByLabel("Selected English", { exact: true })).toHaveCount(0);
   } finally { await app.close(); await cleanup(root); }
 });

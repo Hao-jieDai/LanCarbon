@@ -13,6 +13,10 @@
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
 
+### What's new in 2.6.2
+
+On Windows, **Translate** accepts an English selection of up to **6,000 characters** and **1,000 words**, counted using whitespace between words. The same limits apply to the combined text when you use **Continuous translation (Z)** across PDF pages. Longer passages get more room for the Chinese translation, which appears as the model generates it.
+
 ### What's new in 2.6.1
 
 The Windows desktop has a common navigation bar for **Notes**, **Books**, **Workshop** and **Library**. Switch between open writing tabs, open **Translate** or **Sync** from any workspace, and find **Build** and **Publish** directly in a Book's header. The writing tools, page chat and Library use the same light and dark themes. Workshop keeps its hourly and daily usage heatmaps.
@@ -125,6 +129,10 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 ### LanCarbon 是什么？
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
+
+### 2.6.2 的主要更新
+
+Windows 版 **Translate** 单次可翻译最多 **6,000 个字符、1,000 个英文词**，词数按空白分隔统计。使用 **Continuous translation (Z)** 跨 PDF 页面选文时，两项上限均按合并后的原文计算。选取较长段落时，软件会自动给模型预留更多译文空间，译文随生成逐步显示。
 
 ### 2.6.1 的主要更新
 

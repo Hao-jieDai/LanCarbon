@@ -124,11 +124,12 @@ export class AIClient {
         buffer += decoder.decode(); if (buffer) line(buffer.replace(/\r$/, "")); line("");
       }
       options.onFinish?.(finishReason || "done");
-      if (/^(?:length|max_tokens|max_output_tokens)$/iu.test(finishReason)) throw new Error("The model reached its output limit before finishing. Partial text was saved; retry the reply or ask a shorter question.");
-      if (finishReason === "content_filter") throw new Error("The AI service filtered this response before it finished. Partial text was saved.");
-      if (/^(?:error|tool_calls|function_call)$/iu.test(finishReason)) throw new Error("The AI service did not finish a text answer. Partial text was saved; you can retry.");
+      const partial = options.purpose === "translation" ? "The partial translation was not cached" : "Partial text was saved";
+      if (/^(?:length|max_tokens|max_output_tokens)$/iu.test(finishReason)) throw new Error(options.purpose === "translation" ? "The model reached its output limit before finishing. Select a shorter passage to translate." : "The model reached its output limit before finishing. Partial text was saved; retry the reply or ask a shorter question.");
+      if (finishReason === "content_filter") throw new Error(`The AI service filtered this response before it finished. ${partial}.`);
+      if (/^(?:error|tool_calls|function_call)$/iu.test(finishReason)) throw new Error(`The AI service did not finish a text answer. ${partial}; you can retry.`);
       if (!received) throw new Error("The model returned no answer text. Check that this is a chat model and retry.");
-      if (!finished) throw new Error("The connection ended before the response finished. Partial text was saved; you can retry.");
+      if (!finished) throw new Error(`The connection ended before the response finished. ${partial}; you can retry.`);
       status = "complete";
     } catch (error) {
       if (signal.aborted) status = "stopped";

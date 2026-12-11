@@ -3,7 +3,14 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { AISettingsStore } from "./ai-storage";
 import { AIClient, redactAIError } from "./ai-client";
-import { defaultTranslationSettings, DEFAULT_TRANSLATION_PROMPT, normalizeTranslationText, type TranslationCacheStats, type TranslationResult, type TranslationSettings, type TranslationProgress } from "../src/shared/translation";
+import { defaultTranslationSettings, DEFAULT_TRANSLATION_PROMPT, PREVIOUS_TRANSLATION_PROMPT, normalizeTranslationText, translationWordCount, type TranslationCacheStats, type TranslationResult, type TranslationSettings, type TranslationProgress } from "../src/shared/translation";
+const MAX_TRANSLATION_OUTPUT_CHARACTERS = 16_000;
+
+function translationBudget(source: string) {
+  // Keep the original budget for short selections, then scale to the larger of the two measures.
+  const scale = Math.max(1, source.length / 1_600, translationWordCount(source) / 250);
+  return { maxTokens: Math.ceil(700 * scale), timeoutMs: Math.min(240_000, Math.ceil(90_000 * scale)) };
+}
 class Serial {
   private tail: Promise<unknown> = Promise.resolve();
   protected serial<T>(action: () => Promise<T>): Promise<T> { const result = this.tail.then(action); this.tail = result.catch(() => undefined); return result; }
@@ -40,7 +47,7 @@ export class TranslationCache extends Serial {
   private async entries(): Promise<CacheEntry[]> {
     const value = await read(this.filename, TranslationCache.MAX_BYTES); if (!value) return [];
     if (value.version !== 1 || !Array.isArray(value.entries) || value.entries.length > TranslationCache.MAX_ENTRIES) throw Error("Translation cache is invalid. Clear it in Translation Settings.");
-    return value.entries.filter((entry: CacheEntry) => /^[a-f0-9]{64}$/.test(entry.key) && typeof entry.text === "string" && entry.text.length <= 8000 && Number.isFinite(entry.usedAt));
+    return value.entries.filter((entry: CacheEntry) => /^[a-f0-9]{64}$/.test(entry.key) && typeof entry.text === "string" && entry.text.length <= MAX_TRANSLATION_OUTPUT_CHARACTERS && Number.isFinite(entry.usedAt));
   }
   private bytes(entries: CacheEntry[]) { return Buffer.byteLength(JSON.stringify({ version: 1, entries })); }
   async stats(): Promise<TranslationCacheStats> { return this.serial(async () => { const entries = await this.entries(); return { entries: entries.length, bytes: this.bytes(entries) }; }); }
@@ -50,7 +57,10 @@ export class TranslationCache extends Serial {
 }
 export function translationMessages(settings: TranslationSettings, source: string): Array<{ role: string; content: string }> {
   const hunyuan = settings.template === "hunyuan" || (settings.template === "auto" && /(?:Hunyuan-MT|HY-MT)/i.test(settings.modelId));
-  if (hunyuan) return [{ role: "user", content: "把下面的文本翻译成简体中文，不要额外解释。" + (settings.prompt !== DEFAULT_TRANSLATION_PROMPT ? "\n翻译要求：" + settings.prompt : "") + "\n\n" + source }];
+  if (hunyuan) {
+    const customPrompt = settings.prompt !== DEFAULT_TRANSLATION_PROMPT && settings.prompt !== PREVIOUS_TRANSLATION_PROMPT;
+    return [{ role: "user", content: "把下面的文本翻译成简体中文，不要额外解释。" + (customPrompt ? "\n翻译要求：" + settings.prompt : "") + "\n\n" + source }];
+  }
   return [{ role: "system", content: settings.prompt }, { role: "user", content: JSON.stringify({ text_to_translate: source }) }];
 }
 export class TranslationService {
@@ -88,10 +98,10 @@ export class TranslationService {
       let timing: import("../src/shared/aiUsage").AIRequestTiming | undefined;
       await this.client.complete(provider, key, settings.modelId, messages, job.controller.signal, content => {
         if (job.controller.signal.aborted || ticket !== this.revision) return;
+        if (text.length + content.length > MAX_TRANSLATION_OUTPUT_CHARACTERS) throw Error("Translation response is too long. Select a shorter passage and retry.");
         text += content;
-        if (text.length > 8000) { job.controller.abort(); throw Error("Translation response is too long."); }
         this.progress?.({ id, result: { text, cached: false, providerName: provider.name, modelName: provider.models[0].name } });
-      }, false, undefined, { purpose: "translation", maxTokens: 700, disableThinking: true, timeoutMs: 90_000, maxRetries: 0, onTiming: value => { timing = value; }, ...(settings.template === "hunyuan" || (settings.template === "auto" && /(?:Hunyuan-MT|HY-MT)/i.test(settings.modelId)) ? { temperature: 0.7 } : {}) });
+      }, false, undefined, { purpose: "translation", ...translationBudget(source), disableThinking: true, maxRetries: 0, onTiming: value => { timing = value; }, ...(settings.template === "hunyuan" || (settings.template === "auto" && /(?:Hunyuan-MT|HY-MT)/i.test(settings.modelId)) ? { temperature: 0.7 } : {}) });
       if (job.controller.signal.aborted || ticket !== this.revision) throw Error("Translation stopped.");
       text = text.trim(); if (!text) throw Error("The model returned no translation.");
       try { await cache.put(cacheKey, text); } catch { /* The translated result is usable even when caching fails. */ }

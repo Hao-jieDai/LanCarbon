@@ -11,8 +11,16 @@ describe("continuous translation source", () => {
     expect(appendTranslationText("A cross-sectional", "sample.")).toBe("A cross-sectional sample.");
     expect(appendTranslationText("invest\u00ad\nment", "costs")).toBe("investment costs");
   });
-  it("applies the existing length and word limits to the whole passage", () => {
-    expect(() => appendTranslationText("a".repeat(1500), "b".repeat(101))).toThrow("1,600");
-    expect(() => appendTranslationText("word ".repeat(240), "more ".repeat(11))).toThrow("250 words");
+  it("accepts 6,000 characters across pages and counts the joining space", () => {
+    const firstPage = "a".repeat(3000);
+    const nextPage = "b".repeat(2999);
+    expect(appendTranslationText(firstPage, nextPage)).toBe(firstPage + " " + nextPage);
+    expect(() => appendTranslationText(firstPage, nextPage + "b")).toThrow(/6,000/);
+  });
+  it("counts words across page breaks and accepts exactly 1,000", () => {
+    const firstPage = "one\n".repeat(600);
+    const nextPage = "two\t".repeat(400);
+    expect(appendTranslationText(firstPage, nextPage)).toBe(("one ".repeat(600) + "two ".repeat(400)).trim());
+    expect(() => appendTranslationText(firstPage, nextPage + "more")).toThrow(/1,000/);
   });
 });

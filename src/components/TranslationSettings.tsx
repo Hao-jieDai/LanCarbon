@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { aiModelName, type AIModel, type AIProvider } from "../shared/ai";
-import { defaultTranslationSettings, DEFAULT_TRANSLATION_PROMPT, TRANSLATION_TEST_TEXT, type TranslationCacheStats, type TranslationResult, type TranslationSettings as Preferences } from "../shared/translation";
+import { defaultTranslationSettings, DEFAULT_TRANSLATION_PROMPT, TRANSLATION_LIMITS, TRANSLATION_TEST_TEXT, type TranslationCacheStats, type TranslationResult, type TranslationSettings as Preferences } from "../shared/translation";
 import { ThemedSelect } from "./ThemedSelect";
 
 export function TranslationSettings({ providers: shared }: { providers: AIProvider[] }) {
@@ -46,7 +46,7 @@ export function TranslationSettings({ providers: shared }: { providers: AIProvid
   };
   return <div className="ai-settings-content translation-settings">
     <div className="ai-heading"><h1>Translation Settings</h1><p>Translate selected English into Chinese across LanCarbon. Translation starts off each time you open the app.</p></div>
-    <p className="modal-help">Use the sidebar Translate switch or Ctrl+Alt+T. Only a selected word, phrase or short passage is sent to your chosen service.</p>
+    <p className="modal-help">Turn on Translate in the top bar or press Ctrl+Alt+T. Your service receives the selected English text, up to {TRANSLATION_LIMITS} per passage. Continuous translation counts the combined text.</p>
     <form onSubmit={event => { event.preventDefault(); void act(async () => { await save(); setNotice("Translation settings saved."); }); }}>
       <div className="translation-config-grid">
         <label>Connection<ThemedSelect label="Translation connection" value={settings.mode} options={[{ value: "reuse", label: "Use an existing AI connection" }, { value: "custom", label: "Separate translation connection" }]} disabled={busy || !loaded} onChange={value => { const mode = value as Preferences["mode"]; choose(mode, (mode === "reuse" ? shared.find(provider => provider.hasKey) : custom[0])?.id ?? ""); }}/></label>
