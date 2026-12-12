@@ -21,9 +21,16 @@ interface Pair {
   host?: string;
   port: number;
 }
-type Wire = (action: string, value: any) => Promise<any>;
+type Progress = () => void;
+type Wire = (action: string, value: any, progress: Progress) => Promise<any>;
+const progressStages = new Set(["begin", "stage", "commit", "end"]);
+const phaseNames: Record<string, string> = {
+  begin: "preparing the workspace", stage: "checking and transferring files", commit: "saving changes",
+  end: "finishing sync", trigger: "starting sync", chunk: "receiving a file block"
+};
 class Channel {
   private pending = new Map<number, {
+    action: string;
     done: (v: any) => void;
     fail: (e: Error) => void;
     timer: ReturnType<typeof setTimeout>;
@@ -55,8 +62,26 @@ class Channel {
           size = 0;
           if (!Number.isSafeInteger(msg.id))
             throw Error("Invalid message.");
-          if (typeof msg.action === "string") {
-            void handle(msg.action, msg.value).then(v => this.send({ id: msg.id, value: v }), e => this.send({ id: msg.id, error: reason(e) })).catch(() => socket.destroy());
+          // Progress is never a final response. Only a matching, standalone frame
+          // extends the idle deadline for an outstanding phase.
+          if ("progress" in msg) {
+            const waiter = this.pending.get(msg.id);
+            if (msg.progress === true && Object.keys(msg).length === 2 && waiter && progressStages.has(waiter.action))
+              waiter.timer.refresh();
+          }
+          else if (typeof msg.action === "string") {
+            let reported = Date.now();
+            const report = () => {
+              if (socket.destroyed || Date.now() - reported < 10000) return;
+              reported = Date.now();
+              this.send({ id: msg.id, progress: true });
+            };
+            void handle(msg.action, msg.value, report).then(v => {
+              // Older guests request blocks during stage but cannot report progress explicitly.
+              if (msg.action === "chunk") for (const waiter of this.pending.values())
+                if (waiter.action === "stage") waiter.timer.refresh();
+              this.send({ id: msg.id, value: v });
+            }, e => this.send({ id: msg.id, error: reason(e) })).catch(() => socket.destroy());
           }
           else {
             const waiter = this.pending.get(msg.id);
@@ -89,8 +114,12 @@ class Channel {
   request(action: string, value?: unknown): Promise<any> {
     const id = ++this.sequence;
     return new Promise((done, fail) => {
-      const timer = setTimeout(() => { this.pending.delete(id); fail(Error("Device did not respond. Reconnect and retry.")); this.socket.destroy(); }, timeout);
-      this.pending.set(id, { done, fail, timer });
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        fail(Error("Device did not respond for 3 minutes while " + phaseNames[action] + ". Reconnect and retry."));
+        this.socket.destroy();
+      }, timeout);
+      this.pending.set(id, { action, done, fail, timer });
       try {
         this.send({ id, action, value });
       }
@@ -246,10 +275,14 @@ export class DeviceSyncPeer {
   private attach(socket: tls.TLSSocket) {
     this.networking = "";
     this.last = "";
-    const channel = new Channel(socket, (action, value) => {
+    let supportsProgress = false;
+    const channel = new Channel(socket, (action, value, report) => {
       if (this.pair?.role !== "guest" || action === "chunk")
         return this.handle(action, value);
-      const task = this.guestQueue.then(() => this.handle(action, value));
+      // An old host would mistake a progress frame for the final reply.
+      if (action === "begin") supportsProgress = value?.progress === true;
+      const progress = supportsProgress ? report : undefined;
+      const task = this.guestQueue.then(() => this.handle(action, value, progress));
       this.guestQueue = task.catch(() => undefined);
       return task;
     }, () => {
@@ -268,7 +301,7 @@ export class DeviceSyncPeer {
   close() { this.pair = undefined; clearTimeout(this.retry); this.connecting?.destroy(); this.connecting = undefined; this.peer?.close(); this.peer = undefined; this.server?.close(); this.server = undefined; this.epoch++; }
   async forget() { if (this.active || this.preparing || this.session)
     throw Error("Sync is in progress."); this.close(); await fs.rm(path.join(this.config, "device-pair.bin"), { force: true }); await this.clearHistory(); this.last = ""; }
-  private async begin(peerSupportsPptx: boolean) {
+  private async begin(peerSupportsPptx: boolean, progress?: Progress) {
     if (this.preparing || this.session)
       throw Error("A sync is already in progress.");
     this.release = this.hooks.acquire?.();
@@ -277,10 +310,11 @@ export class DeviceSyncPeer {
     try {
       await this.hooks.flush();
       await this.hooks.settle();
+      progress?.();
       const { roots, store } = this.hooks.location();
       const before = await withAssetCatalog(roots.data, () => snapshot(roots, store));
       checkPresentationSync(before.data.documents, peerSupportsPptx);
-      const blobs = await inventory(roots, before.data);
+      const blobs = await inventory(roots, before.data, progress);
       if (epoch !== this.epoch || !this.peer)
         throw Error("Device disconnected.");
       const root = await managedDirectory(roots.data, "DeviceSync");
@@ -289,7 +323,7 @@ export class DeviceSyncPeer {
       const directory = await fs.mkdtemp(path.join(root, "incoming-"));
       await fs.writeFile(path.join(directory, "owner.pid"), String(process.pid), { flag: "wx" });
       this.session = { roots, store, before, blobs, directory };
-      return { data: before.data, workspace, pptx: true, syncReceipt: true };
+      return { data: before.data, workspace, pptx: true, syncReceipt: true, ...(progress && { progress: true }) };
     }
     catch (e) {
       this.release?.(); this.release = undefined;
@@ -312,7 +346,7 @@ export class DeviceSyncPeer {
         this.hooks.finished();
       }
   }
-  private async stage(target: SyncData) {
+  private async stage(target: SyncData, progress?: Progress) {
     const session = this.session, peer = this.peer;
     if (!session || !peer)
       throw Error("No active sync.");
@@ -345,11 +379,12 @@ export class DeviceSyncPeer {
       if (blob.filename !== staged) {
         await fs.copyFile(blob.filename, staged);
         session.blobs.set(ref.hash, { filename: staged, size: ref.size });
+        progress?.();
       }
     }
     session.target = target;
   }
-  private async commit() {
+  private async commit(progress?: Progress) {
     const s = this.session;
     if (!s?.target)
       throw Error("No staged sync.");
@@ -359,13 +394,13 @@ export class DeviceSyncPeer {
       const fresh = await snapshot(s.roots, s.store);
       if (signature(fresh.data) !== signature(s.before.data))
         throw Error("The workspace changed during sync. Retry.");
-      await inventory(s.roots, fresh.data);
+      await inventory(s.roots, fresh.data, progress);
       if (signature(fresh.data) !== signature(s.target!))
-        await applyData(s.roots, fresh, s.target!, s.blobs);
+        await applyData(s.roots, fresh, s.target!, s.blobs, progress);
       s.committed = true;
     });
   }
-  private async handle(action: string, value: any) {
+  private async handle(action: string, value: any, progress?: Progress) {
     if (action === "trigger" && this.pair?.role === "host") {
       if (!this.active)
         void this.sync().catch(() => { });
@@ -388,11 +423,11 @@ export class DeviceSyncPeer {
     if (this.pair?.role !== "guest")
       throw Error("Unsupported sync request.");
     if (action === "begin")
-      return this.begin(value?.pptx === true);
+      return this.begin(value?.pptx === true, progress);
     if (action === "stage")
-      return this.stage(value);
+      return this.stage(value, progress);
     if (action === "commit")
-      return this.commit();
+      return this.commit(progress);
     if (action === "end") {
       const receipt = this.session?.committed ? syncReceipt(value) : undefined;
       this.last = receipt?.message ?? (typeof value === "string" ? value : "Sync finished");
@@ -416,7 +451,7 @@ export class DeviceSyncPeer {
     let ended = false;
     try {
       await this.begin(true);
-      const remote = await peer.request("begin", { pptx: true });
+      const remote = await peer.request("begin", { pptx: true, progress: true });
       checkPresentationSync(this.session!.before.data.documents, remote.pptx === true);
       const s = this.session!, root = await managedDirectory(s.roots.data, "DeviceSync");
       const key = "base-" + hashText(this.pair!.secret + remote.workspace) + ".json";
@@ -448,7 +483,8 @@ export class DeviceSyncPeer {
     finally {
       try {
         if (!ended && this.peer === peer)
-          await peer.request("end", this.last);
+          // The original failure is more useful than a second error on a closing socket.
+          await peer.request("end", this.last).catch(() => {});
       }
       finally {
         await this.end();

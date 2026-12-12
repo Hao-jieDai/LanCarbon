@@ -13,6 +13,10 @@
 
 LanCarbon is a Windows desktop application that combines local writing and document reading with AI assistance. Keep original material in **Library**, explore it in **Workshop**, write your own **Notes**, and organize longer work as **Books**. Books can also become local websites or be published to GitHub Pages.
 
+### What's new in 2.6.3
+
+Large libraries can keep syncing beyond three minutes while files are being checked, transferred or saved. If a device stops responding, the timeout message identifies the affected step.
+
 ### What's new in 2.6.2
 
 On Windows, **Translate** accepts an English selection of up to **6,000 characters** and **1,000 words**, counted using whitespace between words. The same limits apply to the combined text when you use **Continuous translation (Z)** across PDF pages. Longer passages get more room for the Chinese translation, which appears as the model generates it.
@@ -129,6 +133,10 @@ Report reproducible problems through [GitHub Issues](https://github.com/Hao-jieD
 ### LanCarbon 是什么？
 
 LanCarbon 是一款将本地写作、文档阅读与 AI 辅助结合起来的 Windows 桌面软件。用 **Library** 保存原始资料，在 **Workshop** 中理解和处理内容，用 **Notes** 记录自己的想法，再通过 **Books** 组织长期写作。Book 也可以构建成本地网站或发布到 GitHub Pages。
+
+### 2.6.3 的主要更新
+
+同步大型资料库时，只要文件校验、传输或保存仍有进展，超过三分钟也会继续。若对端长时间未响应，超时提示会指出未完成的步骤。
 
 ### 2.6.2 的主要更新
 

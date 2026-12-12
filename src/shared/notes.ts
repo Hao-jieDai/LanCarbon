@@ -9,21 +9,19 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.6.2";
+export const RELEASE_VERSION = "2.6.3";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
 
-- Turn on **Translate** to select up to **6,000 characters** and **1,000 English words** at once. Spaces and other whitespace separate words. LanCarbon allows more room for the Chinese translation of longer passages and displays it as the model writes.
-- For a paragraph that continues onto the next PDF page, select the first part, turn on **Continuous translation (Z)**, then select the rest. Both limits apply to the combined text. Use **New passage** to start a fresh selection.
+- Large libraries can keep syncing beyond three minutes while files are being checked, transferred or saved. If a sync stalls, the error identifies which step stopped responding.
 
 ---
 
 ## 主要更新
 
-- 开启 **Translate** 后，单次可选取最多 **6,000 个字符、1,000 个英文词**，词数按空白分隔统计。选取较长段落时，软件会自动给模型预留更多译文空间，译文随生成逐步显示。
-- 遇到跨 PDF 页面的段落，先选上一页的部分，开启 **Continuous translation (Z)**，再选下一页的部分。两项上限均按合并后的原文计算。点 **New passage** 即可开始翻译新段落。`;
+- 同步大型资料库时，只要文件校验、传输或保存仍有进展，超过三分钟也会继续。如果同步停滞，错误提示会指出未响应的步骤。`;
 
 export function makeId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

@@ -154,7 +154,7 @@ export function files(data: SyncData) {
   }
   return refs;
 }
-export async function inventory(roots: Roots, data: SyncData) {
+export async function inventory(roots: Roots, data: SyncData, progress?: () => void) {
   const blobs = new Map<string, {
     filename: string;
     size: number;
@@ -164,6 +164,7 @@ export async function inventory(roots: Roots, data: SyncData) {
     if ((await fs.stat(filename)).size !== size || digest(await fs.readFile(filename)) !== hash)
       throw Error("Missing or changed attachment: " + name);
     blobs.set(hash, { filename, size });
+    progress?.();
   }
   return blobs;
 }
@@ -249,7 +250,7 @@ export async function recoverSync(roots: Pick<Roots, "data" | "library">) {
 export async function applyData(roots: Roots, before: Awaited<ReturnType<typeof snapshot>>, target: SyncData, blobs: Map<string, {
   filename: string;
   size: number;
-}>) {
+}>, progress?: () => void) {
   const after = new Map<string, Plan>();
   const queue = (root: Plan["root"], name: string, bytes?: Buffer, source?: string) => {
     if (!validTarget(root, name))
@@ -338,6 +339,7 @@ export async function applyData(roots: Roots, before: Awaited<ReturnType<typeof 
         await fs.copyFile(current, path.join(dir, backup));
       undo.push({ root: op.root, name: op.name, backup });
       effective.push(op);
+      progress?.();
     }
     await writeFile(dir, "pending.json", textFile({ undo, created, removed }));
     for (const name of created)
@@ -353,6 +355,7 @@ export async function applyData(roots: Roots, before: Awaited<ReturnType<typeof 
         await writeFile(roots[op.root], op.name, op.bytes);
       else
         await removeSafe(roots[op.root], op.name);
+      progress?.();
     }
     for (const name of removed)
       await removeFolder(roots.library, name);
