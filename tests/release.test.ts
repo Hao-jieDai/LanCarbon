@@ -39,6 +39,19 @@ describe("release metadata", () => {
     expect(content).not.toContain(`LanCarbon ${RELEASE_VERSION}`);
   });
 
+  it("explains Library shortcuts and batch tools in both halves of the guide", () => {
+    const starter = JSON.parse(readFileSync(path.join(process.cwd(), "resources", "starter-content", "notes.json"), "utf8"));
+    const guide = starter.notes.find((note: { id: string }) => note.id === "tutorial-note-s6-library").content;
+    const sections = guide.split("\n---\n");
+    expect(sections).toHaveLength(2);
+    for (const section of sections) {
+      for (const label of ["Ctrl", "Shift", "Ctrl+A", "Esc", "Batch select", "Move selected", "Export selected", "Delete selected"]) {
+        expect(section).toContain("**" + label + "**");
+      }
+      expect(section).not.toContain(RELEASE_VERSION);
+    }
+  });
+
   it("keeps the package and built-in ReadMe versions aligned", () => {
     const packageJson = JSON.parse(readFileSync(path.join(process.cwd(), "package.json"), "utf8")) as { name: string; version: string; build: { appId: string; productName: string; nsis: { include: string } } };
     expect(packageJson.version).toBe(RELEASE_VERSION);

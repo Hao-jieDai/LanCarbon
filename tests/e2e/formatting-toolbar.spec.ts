@@ -72,12 +72,21 @@ test("formatting toolbar: keyboard, dialogs, preview, responsive layout and pers
     await expect(toolbar.getByRole("button", { name: "Superscript", exact: true }).locator("sup")).toHaveText("2");
     await expect(toolbar.getByRole("button", { name: "Subscript", exact: true }).locator("sub")).toHaveText("2");
     await expect(toolbar.getByRole("button", { name: "More tools", exact: true })).toHaveCount(0);
-    const expectThemePopup = async () => {
-      expect(await page.locator(".themed-select-popup").evaluate(el => {
-        const probe = document.createElement("div"); probe.style.backgroundColor = "var(--surface)";
-        el.append(probe); const expected = getComputedStyle(probe).backgroundColor; probe.remove();
-        return getComputedStyle(el).backgroundColor === expected;
-      })).toBe(true);
+    const expectThemePopup = async (theme: "dark" | "light") => {
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const popup = page.locator(".themed-select-popup");
+      const { frosted, background } = await popup.evaluate(el => {
+        const frosted = matchMedia("(prefers-reduced-transparency: no-preference) and (forced-colors: none)").matches
+          && CSS.supports("backdrop-filter", "blur(1px)");
+        const probe = document.createElement("div");
+        probe.style.backgroundColor = frosted ? "color-mix(in srgb, var(--paper) 86%, transparent)" : "var(--surface)";
+        el.append(probe);
+        const background = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return { frosted, background };
+      });
+      await expect(popup).toHaveCSS("background-color", background);
+      await expect(popup).toHaveCSS("backdrop-filter", frosted ? /blur\(/ : "none");
     };
     const editor = page.getByLabel("Note content");
     await editor.click(); await editor.press("Control+Home"); await editor.press("Control+Shift+End");
@@ -98,7 +107,7 @@ test("formatting toolbar: keyboard, dialogs, preview, responsive layout and pers
     await expect(page.getByLabel("Row 1, column 2", { exact: true })).toBeFocused();
     await page.getByLabel("Row 1, column 2", { exact: true }).fill("3");
     await page.getByLabel("Column 2 alignment", { exact: true }).click();
-    await expectThemePopup();
+    await expectThemePopup("dark");
     await page.screenshot({ path: testInfo.outputPath("alignment-menu-dark.png") });
     await page.getByRole("option", { name: "Right", exact: true }).click();
     await page.screenshot({ path: testInfo.outputPath("table-dark.png") });
@@ -146,7 +155,7 @@ test("formatting toolbar: keyboard, dialogs, preview, responsive layout and pers
     await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(1);
     await language.press("ArrowDown"); await language.press("Enter");
     await expect(language).toHaveValue("python");
-    await language.click(); await expectThemePopup();
+    await language.click(); await expectThemePopup("light");
     await page.screenshot({ path: testInfo.outputPath("language-menu-light.png") });
     await language.press("Escape");
     await expect(page.getByRole("listbox")).toHaveCount(0);
@@ -155,7 +164,7 @@ test("formatting toolbar: keyboard, dialogs, preview, responsive layout and pers
     await expect(language).toHaveValue("rust");
     await page.keyboard.press("Escape"); await expect(editor).toBeFocused();
     await toolbar.getByRole("button", { name: "Math", exact: true }).click();
-    await page.getByLabel("Math display").click(); await expectThemePopup();
+    await page.getByLabel("Math display").click(); await expectThemePopup("light");
     await page.screenshot({ path: testInfo.outputPath("math-menu-light.png") });
     await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
     await expect(editor).toBeFocused();

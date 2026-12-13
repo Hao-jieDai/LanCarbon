@@ -1,8 +1,10 @@
+import { ConfirmationDialog } from "./ConfirmationDialog";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import "katex/dist/katex.min.css";
 import { renderMystPreview } from "../preview/mystPreview";
 import type { AIChat as Conversation, AIMessage, AIProvider } from "../shared/ai";
 import { ChatIcon } from "./ChatIcon";
+import { ActivityMark } from "./ActivityMark";
 import { ChatSources } from "./ChatSources";
 import { emptyKnowledgeScope, selectedKnowledgeSources, type KnowledgeScope } from "../shared/knowledge";
 import { hasChatSources, citationLocation, citedLabels, mapCitations, type ChatSourceCatalogue, type CitationTarget } from "../shared/grounding";
@@ -10,6 +12,22 @@ import { ThemedSelect } from "./ThemedSelect";
 import { chatMarkdown } from "../shared/chatText";
 import type { WritingScope } from "../shared/writingWorkspace";
 import type { WorkspaceFile } from "../shared/types";
+
+// Only acknowledge a live reply. Opening an already completed conversation stays quiet.
+function ReplyActivity({ status }: { status: AIMessage["status"] }) {
+  const [live, setLive] = useState(status === "streaming");
+  useEffect(() => {
+    if (status !== "complete") {
+      setLive(status === "streaming");
+      return;
+    }
+    if (!live) return;
+    const timer = window.setTimeout(() => setLive(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [status, live]);
+  if (status === "streaming") return <ActivityMark kind="chat" size={18}/>;
+  return live && status === "complete" ? <ActivityMark kind="done" size={18}/> : null;
+}
 
 const Message = memo(function Message({ message, onCopy, onCitation }: { message: AIMessage; onCopy(text: string): void; onCitation(messageId: string, label: string): void }) {
   const evidence = message.grounding?.evidence ?? [], labels = citedLabels(message.content);
@@ -57,7 +75,8 @@ export function AIChat({ providers, chats, onChats, onSettings, draft, onDraft, 
   const options = providers.filter(provider => provider.hasKey).flatMap(provider => provider.models.filter(model => model.purpose === "chat").map(model => ({ value: JSON.stringify([provider.id, model.id]), label: `${provider.name} · ${model.name}` })));
   const savedChoice = chat ? JSON.stringify([chat.providerId, chat.modelId]) : "";
   const value = options.some(item => item.value === choice) ? choice : options.some(item => item.value === savedChoice) ? savedChoice : (chat?.messages.length ? undefined : options.find(item => { const [id, model] = JSON.parse(item.value); return providers.find(provider => provider.id === id)?.defaultModel === model; }))?.value ?? "";
-  const generating = chat?.messages.at(-1)?.status === "streaming";
+  const latest = chat?.messages.at(-1);
+  const generating = latest?.status === "streaming";
   const upsert = (next: Conversation) => onChats(previous => previous.some(item => item.id === next.id) ? previous.map(item => item.id === next.id ? next : item) : [next, ...previous]);
   const act = async (action: () => Promise<void>) => { setBusy(true); setError(""); setNotice(""); try { await action(); } catch (error) { setError(error instanceof Error ? error.message : String(error)); } finally { setBusy(false); } };
   const refreshSources = async () => { await beforeChange?.(); const result = await window.notesDesktop.ai!.sourceCatalogue(); if (!result.ok) throw Error(result.error); setCatalogue(result.catalogue); return result.catalogue; };
@@ -122,19 +141,34 @@ export function AIChat({ providers, chats, onChats, onSettings, draft, onDraft, 
           <textarea disabled={busy} aria-label="Chat message" placeholder={writing ? writing.inBook ? "Ask about this Book…" : "Ask about this Note…" : "Write a message…"} value={draft} maxLength={writing || hasChatSources(chat?.sourceScope) ? 1500 : 100000} onChange={event => onDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}/>
           <div className="ai-composer-actions">
             <ThemedSelect className="ai-composer-model" label="Chat model" value={value} placeholder="Choose a model" options={options} disabled={busy || generating} onChange={setChoice}/>
-            <div className="ai-actions">{chat?.messages.at(-1)?.role === "assistant" && ["stopped", "error"].includes(chat.messages.at(-1)!.status) && <button className="quiet-button chat-icon-button" title="Retry reply" aria-label="Retry reply" type="button" disabled={busy || !value} onClick={() => void act(() => send(true))}><ChatIcon name="retry"/></button>}{generating ? <button className="primary-button chat-icon-button" title="Stop generating" aria-label="Stop generating" type="button" disabled={busy} onClick={() => void act(async () => { const result = await window.notesDesktop.ai!.stop(chat!.id); if (!result.ok) throw new Error(result.error); })}><ChatIcon name="stop"/></button> : <button className="primary-button chat-icon-button" title="Send" aria-label="Send" type="submit" disabled={busy || !draft.trim() || !value}><ChatIcon name="send"/></button>}</div>
+            <div className="ai-actions">
+              {latest?.role === "assistant" && <ReplyActivity key={latest.id} status={latest.status}/>}
+              {latest?.role === "assistant" && ["stopped", "error"].includes(latest.status) && <button className="quiet-button chat-icon-button" title="Retry reply" aria-label="Retry reply" type="button" disabled={busy || !value} onClick={() => void act(() => send(true))}><ChatIcon name="retry"/></button>}
+              {generating ? <button className="primary-button chat-icon-button" title="Stop generating" aria-label="Stop generating" type="button" disabled={busy} onClick={() => void act(async () => { const result = await window.notesDesktop.ai!.stop(chat!.id); if (!result.ok) throw new Error(result.error); })}><ChatIcon name="stop"/></button> : <button className="primary-button chat-icon-button" title="Send" aria-label="Send" type="submit" disabled={busy || !draft.trim() || !value}><ChatIcon name="send"/></button>}
+            </div>
           </div>
         </div>}
         {(!pageHistory || chat) && <p className="ai-composer-shortcut">Enter to send · Shift+Enter for a new line</p>}
       </form>
     </div>
     {sourceDialog && <ChatSources catalogue={catalogue} initial={chat?.sourceScope} onSave={applySources} onClose={() => setSourceDialog(false)} onImport={scope => imported(undefined, scope)}/>}
-    {dialog && chat && <div className="modal-backdrop"><form className="settings-modal compact-modal" role="dialog" aria-modal="true" aria-label={dialog === "rename" ? "Rename conversation" : dialog === "pdf" ? "Export chat as PDF" : dialog === "note" ? "Export chat as Note" : "Delete conversation"} onSubmit={event => { event.preventDefault(); void act(async () => {
+    {dialog === "delete" && chat && <ConfirmationDialog key={chat.id} title="Delete conversation?" action="Delete conversation" onAnswer={async approved => {
+      if (approved) {
+        const result = await window.notesDesktop.ai!.deleteChat(chat.id);
+        if (!result.ok) throw new Error(result.error);
+        onChats(previous => previous.filter(item => item.id !== chat.id));
+        setSelected("");
+      }
+      setDialog(null);
+    }}>
+      <p>This deletes <strong>“{chat.title}”</strong> and its messages from this computer.</p>
+      <p className="confirmation-warning">This cannot be undone.</p>
+    </ConfirmationDialog>}
+    {dialog && dialog !== "delete" && chat && <div className="modal-backdrop"><form onKeyDown={event => { if (event.key === "Escape" && !busy) setDialog(null); }} className="settings-modal compact-modal" role="dialog" aria-modal="true" aria-label={dialog === "rename" ? "Rename conversation" : dialog === "pdf" ? "Export chat as PDF" : "Export chat as Note"} onSubmit={event => { event.preventDefault(); void act(async () => {
       if (dialog === "rename") { const result = await window.notesDesktop.ai!.renameChat(chat.id, title); if (!result.ok) throw new Error(result.error); upsert(result.chat); }
       else if (dialog === "pdf") { const result = await window.notesDesktop.ai!.exportPdf(chat.id, { includeThinking, includeEvidence }); if (!result.ok) { if (result.canceled) return; throw Error(result.error); } setNotice(`PDF saved: ${result.destination}${result.warnings.length ? ` · ${result.warnings.join(" ")}` : ""}`); }
       else if (dialog === "note") { await beforeChange?.(); const result = await window.notesDesktop.ai!.exportNote(chat.id, { includeThinking, includeEvidence }); if (!result.ok) throw Error(result.error); onNoteExported?.(result.workspace, result.noteId); }
-      else { const result = await window.notesDesktop.ai!.deleteChat(chat.id); if (!result.ok) throw new Error(result.error); onChats(previous => previous.filter(item => item.id !== chat.id)); setSelected(""); }
       setDialog(null);
-    }); }}><h2>{dialog === "rename" ? "Rename chat" : dialog === "pdf" ? "Export chat as PDF" : dialog === "note" ? "Export chat as Note" : "Delete chat?"}</h2>{dialog === "rename" ? <label>Chat name<input aria-label="Chat name" autoFocus value={title} maxLength={120} onChange={event => setTitle(event.target.value)}/></label> : (dialog === "pdf" || dialog === "note") ? <div className="chat-pdf-options"><p>Export the whole conversation with model names and source locations.</p><label><input type="checkbox" checked={includeThinking} onChange={event => setIncludeThinking(event.target.checked)}/>Include Thinking</label><label><input type="checkbox" checked={includeEvidence} onChange={event => setIncludeEvidence(event.target.checked)}/>Include cited evidence excerpts</label><p className="modal-help">Only saved content is exported. This does not call a model.</p></div> : <p>This deletes “{chat.title}” and its messages from this computer.</p>}{error && <p className="ai-error" role="alert">{error}</p>}<footer><button className="quiet-button" type="button" disabled={busy} onClick={() => setDialog(null)}>Cancel</button><button className="primary-button" disabled={busy || (dialog === "rename" && !title.trim()) || ((dialog === "pdf" || dialog === "note") && generating)} type="submit">{dialog === "rename" ? "Save name" : dialog === "pdf" ? busy ? "Exporting…" : "Export PDF" : dialog === "note" ? busy ? "Exporting…" : "Export to Note" : "Delete conversation"}</button></footer></form></div>}
+    }); }}><h2>{dialog === "rename" ? "Rename chat" : dialog === "pdf" ? "Export chat as PDF" : "Export chat as Note"}</h2>{dialog === "rename" ? <label>Chat name<input aria-label="Chat name" autoFocus value={title} maxLength={120} onChange={event => setTitle(event.target.value)}/></label> : <div className="chat-pdf-options"><p>Export the whole conversation with model names and source locations.</p><label><input type="checkbox" checked={includeThinking} onChange={event => setIncludeThinking(event.target.checked)}/>Include Thinking</label><label><input type="checkbox" checked={includeEvidence} onChange={event => setIncludeEvidence(event.target.checked)}/>Include cited evidence excerpts</label><p className="modal-help">Only saved content is exported. This does not call a model.</p></div>}{error && <p className="ai-error" role="alert">{error}</p>}<footer><button className="quiet-button" type="button" disabled={busy} onClick={() => setDialog(null)}>Cancel</button><button className="primary-button" disabled={busy || (dialog === "rename" && !title.trim()) || ((dialog === "pdf" || dialog === "note") && generating)} type="submit">{dialog === "rename" ? "Save name" : dialog === "pdf" ? busy ? "Exporting…" : "Export PDF" : busy ? "Exporting…" : "Export to Note"}</button></footer></form></div>}
   </div>;
 }

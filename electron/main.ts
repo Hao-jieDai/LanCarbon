@@ -22,7 +22,7 @@ import { knowledgeSnapshot } from "./knowledge-sources";
 import { LocalKnowledgeExtractor } from "./knowledge-extractor";
 import { OcrStore } from "./ocr-store";
 import type { KnowledgeScope } from "../src/shared/knowledge";
-import { MAX_ASSET_BYTES, resourceUsages, type AssetConflictChoice } from "../src/shared/assets";
+import { MAX_ASSET_BYTES, resourceUsages, type RemovalReview, type AssetConflictChoice } from "../src/shared/assets";
 import { exportChatPdf, exportPagePdf, pdfFileName } from "./pdf-exporter";
 import { chatNote } from "../src/shared/chatNote";
 import { withoutResources } from "../src/shared/removeResourceReferences";
@@ -368,11 +368,11 @@ app.whenReady().then(async () => {
       window.webContents.send("device-sync:prepare",id);
     }),
     settle:async()=>{await noteExports;const report=await syncEdits();if(report.errors.length)throw Error(report.errors.join("\n"));},
-    finished:()=>{mainWindow?.webContents.send("device-sync:finish");libraryChanged();}
+    finished:receiptSaved=>{mainWindow?.webContents.send("device-sync:finish", receiptSaved);libraryChanged();}
   };
   let lastPeer: "windows" | "tablet" = "windows";
   const makePeer = (name: typeof lastPeer) => new DeviceSyncPeer(configurationDirectory, {
-    ...deviceHooks, finished: () => { lastPeer = name; deviceHooks.finished(); }
+    ...deviceHooks, finished: receiptSaved => { lastPeer = name; deviceHooks.finished(receiptSaved); }
   }, undefined, name);
   const devicePeer = makePeer("windows");
   const tabletHost = new HarmonySyncHost(configurationDirectory, makePeer("tablet"), secretCodec);
@@ -528,15 +528,47 @@ app.whenReady().then(async () => {
       return { ok: true, batch };
     } catch (error) { return assetError(error); }
   });
-  ipcMain.handle("library:remove", async (_event, ids: string[]) => {
+  const workspaceWindow = (event: IpcMainInvokeEvent) => {
+    const win = mainWindow;
+    return win && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame ? win : undefined;
+  };
+  // Review the exact selection inside the store transaction. A lost frame cancels it.
+  let review: { id: string; owner: BrowserWindow; finish: (approved: boolean) => void } | undefined;
+  ipcMain.handle("removal:answer", (event, id: string, approved: boolean) => {
+    if (!review || review.id !== id || review.owner !== workspaceWindow(event) || typeof approved !== "boolean") return false;
+    review.finish(approved);
+    return true;
+  });
+  const reviewRemoval = (event: IpcMainInvokeEvent, details: Omit<RemovalReview, "id">) => {
+    const owner = workspaceWindow(event);
+    if (!owner || review) return Promise.resolve(false);
+    const contents = owner.webContents, id = randomUUID();
+    return new Promise<boolean>(resolve => {
+      const cancel = () => finish(false);
+      const finish = (approved: boolean) => {
+        if (review?.id !== id) return;
+        review = undefined;
+        owner.removeListener("closed", cancel);
+        contents.removeListener("render-process-gone", cancel);
+        contents.removeListener("did-start-loading", cancel);
+        resolve(approved);
+      };
+      review = { id, owner, finish };
+      owner.once("closed", cancel);
+      contents.once("render-process-gone", cancel);
+      contents.once("did-start-loading", cancel);
+      try { contents.send("removal:review", { ...details, id }); } catch { cancel(); }
+    });
+  };
+  ipcMain.handle("library:remove", async (event, ids: string[]) => {
     try {
       await syncEdits(); let workspace: WorkspaceFile | undefined, warning: string | undefined;
       const result = await libraryStore().remove(ids, async (entries, resourceIds) => {
-        if (!mainWindow) return false;
-        const refs = await describeUses(resourceIds), versions = entries.reduce((total, entry) => total + (entry.versions?.length ?? entry.version ?? 1), 0);
-        const choice = await dialog.showMessageBox(mainWindow, { type: "warning", title: "Delete Library files", message: `Permanently delete ${entries.length} file${entries.length === 1 ? "" : "s"}?`,
-          detail: `${entries.map(entry => entry.name).join("\n")}\n\nAll ${versions} stored versions will be deleted.\n\n${refs.length ? `These ${refs.length} references across ALL Notes and Books will also be removed:\n${refs.map(ref => `${ref.location} / ${ref.title}${ref.line ? ` · line ${ref.line}` : ""}`).join("\n")}` : "No current references."}\n\nFiles shared by other resources are kept. Open file tabs will close. This cannot be undone.`, buttons: ["Delete permanently", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
-        return choice.response === 0;
+        return reviewRemoval(event, {
+          kind: "library", files: entries.map(({ name, location }) => ({ name, location })),
+          versions: entries.reduce((total, entry) => total + (entry.versions?.length ?? entry.version ?? 1), 0),
+          uses: await describeUses(resourceIds)
+        });
       }, async resourceIds => {
         const previous = (await store.loadWorkspace()).workspace;
         workspace = withoutResources(previous, resourceIds); await store.saveWorkspace(workspace);
@@ -609,15 +641,14 @@ app.whenReady().then(async () => {
     if (!pending || pending.sender !== event.sender.id || !["replace", "keep", "cancel"].includes(choice)) return { ok: false, error: "This resource conflict is no longer active" };
     pendingConflicts.delete(id); pending.resolve(choice); return { ok: true };
   });
-  ipcMain.handle("assets:remove", async (_event, ids: string[]) => {
+  ipcMain.handle("assets:remove", async (event, ids: string[]) => {
     try {
       let workspace: WorkspaceFile | undefined;
-      const removed = await assetStore().remove(ids,async assets => {
-        if (!mainWindow) return false;
-        const refs = await describeUses(assets.map(a=>a.id));
-        const result = await dialog.showMessageBox(mainWindow,{type:"warning",title:"Delete resources",message:`Permanently delete ${assets.length} resource${assets.length === 1 ? "" : "s"}?`,
-          detail:`${assets.map(a=>a.name).join("\n")}\n\n${refs.length ? `These ${refs.length} references across ALL Notes and Books will be removed together with the resource:\n` + refs.map(ref=>`${ref.location} / ${ref.title}${ref.line ? ` — line ${ref.line}` : ""}`).join("\n") : "No current references. Ordinary resources and their versions are removed from disk. Linked originals stay in Library/Imports."}\n\nLinked Library originals remain in Imports when their writing resource is removed.\n\nThis cannot be undone.`,buttons:["Delete permanently","Cancel"],defaultId:1,cancelId:1,noLink:true});
-        return result.response === 0;
+      const removed = await assetStore().remove(ids, async assets => {
+        return reviewRemoval(event, {
+          kind: "resources", files: assets.map(({ name }) => ({ name })),
+          uses: await describeUses(assets.map(asset => asset.id))
+        });
       },async () => {
         const previous=(await store.loadWorkspace()).workspace;
         workspace=withoutResources(previous,ids);
@@ -674,17 +705,13 @@ app.whenReady().then(async () => {
     catch (error) { return assetError(error); }
   });
   let bookMarkdownSelection: { token: string; files: string[]; owner: number; directory: string } | undefined;
-  const importWindow = (event: IpcMainInvokeEvent) => {
-    const win = mainWindow;
-    return win && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame ? win : undefined;
-  };
   const chooseMarkdownFiles = (win: BrowserWindow) => dialog.showOpenDialog(win, {
     title: "Import Markdown", buttonLabel: "Import", properties: ["openFile", "multiSelections"],
     filters: [{ name: "Markdown notes", extensions: ["md", "markdown"] }]
   });
 
   ipcMain.handle("book:prepare-markdown-import", async (event): Promise<BookMarkdownSelection> => {
-    const win = importWindow(event);
+    const win = workspaceWindow(event);
     if (!win) return { ok: false, error: "The Book window is unavailable." };
     if (syncing || importingMarkdown) return { ok: false, error: "Wait for the current operation to finish." };
     importingMarkdown = true;
@@ -701,11 +728,11 @@ app.whenReady().then(async () => {
     } finally { importingMarkdown = false; }
   });
   ipcMain.handle("book:cancel-markdown-import", (event, token: string) => {
-    if (importWindow(event) && bookMarkdownSelection?.token === token) bookMarkdownSelection = undefined;
+    if (workspaceWindow(event) && bookMarkdownSelection?.token === token) bookMarkdownSelection = undefined;
   });
   ipcMain.handle("book:confirm-markdown-import", async (event, token: string, target: BookImportTarget): Promise<MarkdownImportResult> => {
     const selection = bookMarkdownSelection;
-    if (!importWindow(event) || !selection || selection.token !== token || selection.owner !== event.sender.id || selection.directory !== dataDirectory)
+    if (!workspaceWindow(event) || !selection || selection.token !== token || selection.owner !== event.sender.id || selection.directory !== dataDirectory)
       return { ok: false, error: "Please choose the Markdown files again." };
     if (!target || typeof target.bookId !== "string" || (target.parentPageId !== undefined && typeof target.parentPageId !== "string")
       || (target.placement !== "append" && target.placement !== "numbered")) return { ok: false, error: "Choose a valid Book destination." };
@@ -721,7 +748,7 @@ app.whenReady().then(async () => {
     } finally { importingMarkdown = false; }
   });
   ipcMain.handle("workspace:import-markdown", async (event): Promise<MarkdownImportResult> => {
-    const win = importWindow(event);
+    const win = workspaceWindow(event);
     if (!win) return { ok: false, error: "The Notes window is unavailable." };
     if (syncing || importingMarkdown) return { ok: false, error: "Wait for the current operation to finish." };
     importingMarkdown = true;

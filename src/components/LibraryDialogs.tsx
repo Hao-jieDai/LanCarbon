@@ -1,3 +1,4 @@
+import { ConfirmationDialog } from "./ConfirmationDialog";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { folderLocation, orderedFolders, type LibraryBatchResult, type LibraryEntry, type LibraryFolder, type ResourceVersion } from "../shared/library";
@@ -48,10 +49,13 @@ export function LibraryVersionsDialog({ entry, onClose }: { entry: LibraryEntry;
 }
 
 export function LibraryDeleteFolderDialog({ folder, folders, onClose, onDeleted }: { folder: LibraryFolder; folders: LibraryFolder[]; onClose(): void; onDeleted(parentId: string | null): Promise<void> }) {
-  const [busy,setBusy]=useState(false),[error,setError]=useState("");
-  return createPortal(<div className="modal-backdrop"><form className="settings-modal compact-modal" role="dialog" aria-modal="true" aria-label="Delete Library folder" onKeyDown={event=>{if(event.key==="Escape"&&!busy)onClose();}} onSubmit={event=>{event.preventDefault();setBusy(true);setError("");void window.notesDesktop.library!.deleteFolder(folder.id).then(async result=>{if(!result.ok)throw Error(result.error);await onDeleted(result.parentId);}).catch(error=>setError(error.message)).finally(()=>setBusy(false));}}>
-    <header><h2>Delete folder</h2><button type="button" className="icon-button" disabled={busy} aria-label="Close delete folder" onClick={onClose}>×</button></header>
-    <p>Delete “{folder.name}”?</p><p className="modal-help">Files and subfolders will move to <strong>{folderLocation(folders,folder.parentId)}</strong>. Names already in use will be numbered. No files will be deleted.</p>
-    {error&&<p role="alert">{error}</p>}<footer><button autoFocus type="button" className="text-button modal-button" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="new-note compact" disabled={busy}>{busy?"Deleting…":"Delete folder"}</button></footer>
-  </form></div>,document.body);
+  return <ConfirmationDialog title="Delete folder?" label="Delete Library folder" action="Delete folder" role="dialog" onAnswer={async approved => {
+    if (!approved) return onClose();
+    const result = await window.notesDesktop.library!.deleteFolder(folder.id);
+    if (!result.ok) throw Error(result.error);
+    await onDeleted(result.parentId);
+  }}>
+    <p>Files and subfolders in <strong>“{folder.name}”</strong> will move to <strong>{folderLocation(folders, folder.parentId)}</strong>.</p>
+    <p>Names already in use will be numbered. No files will be deleted.</p>
+  </ConfirmationDialog>;
 }

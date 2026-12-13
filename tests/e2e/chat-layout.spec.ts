@@ -45,6 +45,22 @@ test("compact Chat layouts keep controls usable and separate page chats that can
       await expect(page.getByRole("menuitem",{name:"Page discussion",exact:true})).toBeVisible();
       await expect(page.getByRole("menuitem",{name:"Independent discussion",exact:true})).toHaveCount(0);
       await right.getByRole("button",{name:"Chat history",exact:true}).press("Escape");
+      const send = right.locator(".ai-composer-actions button.primary-button");
+      const [surface, fill] = await page.evaluate(() => ["--surface", "--accent-fill"].map(name => {
+        const probe = document.createElement("div");
+        probe.style.backgroundColor = "var(" + name + ")";
+        document.body.append(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      }));
+      await expect(send).toBeDisabled();
+      await expect(send).toHaveCSS("background-color", surface);
+      await right.getByLabel("Chat message").fill("Draft");
+      await expect(send).toBeEnabled();
+      await expect(send).toHaveCSS("background-color", fill);
+      await right.getByLabel("Chat message").fill("");
+      await expect(send).toHaveCSS("background-color", surface);
       await right.getByLabel("Chat message").click();
       await page.screenshot({path:info.outputPath(`sidebar-${width}-${theme}.png`)});
     }

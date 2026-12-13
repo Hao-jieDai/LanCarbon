@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { resourceUsages, type ResourceUsage } from "../shared/assets";
 import { isDocumentFormat, LibraryImportLimit, folderLocation, materialEntry, type LibraryBatchResult, type LibraryCollection, type LibraryEntry, type LibraryFolder, type LibraryFormat, type LibraryImportItem, type LibraryImportResult } from "../shared/library";
 import type { Book, Note, WorkspaceFile } from "../shared/types";
@@ -9,6 +9,7 @@ import { ThemedSelect } from "./ThemedSelect";
 import { SidebarIcon, DeleteIcon } from "./Icons";
 import { ChatIcon } from "./ChatIcon";
 import { WorkspaceIcon } from "./WorkspaceIcon";
+import "../library-selection.css";
 const typeLabels: Record<LibraryFormat, string> = { pdf: "PDF", epub: "EPUB", pptx: "PPTX", image: "Image", attachment: "Attachment" };
 const sizeLabel = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${(bytes / 1024).toFixed(1)} KB`;
 export function LibraryWorkspace({ notes, books, collection, onCollectionChange, folderId = null, onFolderChange, onFoldersChange, selectedId, onSelect, onNavigate, onOpenSidebar, beforeChange, onResourcesChanged }: {
@@ -25,7 +26,8 @@ export function LibraryWorkspace({ notes, books, collection, onCollectionChange,
   const [renaming, setRenaming] = useState<LibraryEntry | null>(null), [moving, setMoving] = useState<{ entry: LibraryEntry; target?: string | null } | null>(null), [versionEntry, setVersionEntry] = useState<LibraryEntry | null>(null);
   const [editingFolder,setEditingFolder]=useState<LibraryFolder|null>(null),[deletingFolder,setDeletingFolder]=useState<LibraryFolder|null>(null);
   const [checked, setChecked] = useState<string[]>([]), [busy, setBusy] = useState(false), [batchMoving, setBatchMoving] = useState(false);
-  const [selecting, setSelecting] = useState(false);
+  const [batchMode, setBatchMode] = useState(false);
+  const anchor = useRef<string | null>(null);
   const batchLock = useRef(false), selectAll = useRef<HTMLInputElement>(null);
   const importLock = useRef(false), dragDepth = useRef(0);
   const reload = useCallback(async () => {
@@ -45,11 +47,62 @@ export function LibraryWorkspace({ notes, books, collection, onCollectionChange,
   const refs = (entry: LibraryEntry) => usageMap.get(entry.assetId ?? entry.id) ?? [];
   const collected = entries.filter(entry => collection === "all" || collection === "materials" && entry.source === "existing-resource" || collection === "imports" && entry.source === "import" && (!!query || (entry.folderId ?? null) === folderId));
   const visible = collected.filter(entry => entry.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()) && (format === "all" || entry.format === format)).sort((a, b) => sort === "name" ? a.name.localeCompare(b.name, undefined, { numeric: true }) : b.createdAt.localeCompare(a.createdAt) || a.name.localeCompare(b.name));
-  const selectable = visible.filter(entry => !entry.systemManaged), checkedEntries = visible.filter(entry => checked.includes(entry.id));
+  const selectable = visible.filter(entry => !entry.systemManaged);
+  const checkedIds = new Set(checked);
+  const checkedEntries = selectable.filter(entry => checkedIds.has(entry.id));
+  const selecting = batchMode || checkedEntries.length > 0;
+  const selectionDisabled = !api || loading || busy || importing;
   const canMove = checkedEntries.length > 0 && checkedEntries.every(entry => entry.source === "import");
-  useEffect(() => { setChecked([]); }, [query, format, collection, folderId]);
-  useEffect(() => { setChecked(previous => previous.filter(id => entries.some(entry => entry.id === id && !entry.systemManaged))); }, [entries]);
+  const clearChecks = useCallback(() => { anchor.current = null; setChecked([]); }, []);
+  useEffect(clearChecks, [clearChecks, query, format, collection, folderId]);
+  useEffect(() => {
+    const eligible = new Set(entries.filter(entry => !entry.systemManaged).map(entry => entry.id));
+    setChecked(previous => previous.filter(id => eligible.has(id)));
+    if (anchor.current && !eligible.has(anchor.current)) anchor.current = null;
+  }, [entries]);
   useEffect(() => { if (selectAll.current) selectAll.current.indeterminate = checkedEntries.length > 0 && checkedEntries.length < selectable.length; }, [checkedEntries.length, selectable.length, selecting]);
+  useEffect(() => {
+    if (selectionDisabled) return;
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey) return;
+      const all = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "a";
+      if (!(all && selectable.length) && !(event.key === "Escape" && selecting)) return;
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest("textarea,input:not([type=checkbox]),select,[contenteditable=true],[role=combobox],.modal-backdrop,dialog")) return;
+      // The Library stays mounted behind the document reader and modal dialogs.
+      if (document.querySelector(".app-shell.reader-active, .app-shell[inert], dialog[open], .modal-backdrop, .themed-select-popup")) return;
+      if (target !== document.body && !target.closest(".library-workspace, .library-sidebar, .workspace-tabs [aria-current=page], .reader-workspace-tab")) return;
+      event.preventDefault();
+      if (all) setChecked(selectable.map(entry => entry.id));
+      else { clearChecks(); setBatchMode(false); }
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, [clearChecks, selectable, selecting, selectionDisabled]);
+  const pick = (entry: LibraryEntry, event: Pick<ReactMouseEvent, "ctrlKey" | "metaKey" | "shiftKey">, checkbox = false) => {
+    if (busy) return;
+    const additive = event.ctrlKey || event.metaKey;
+    if (!checkbox && !batchMode && !additive && !event.shiftKey) {
+      if (selecting) clearChecks();
+      anchor.current = entry.systemManaged ? null : entry.id;
+      onSelect(entry.id);
+      return;
+    }
+    if (selectionDisabled || entry.systemManaged) return;
+    const start = selectable.findIndex(item => item.id === anchor.current);
+    if (event.shiftKey && start !== -1) {
+      const end = selectable.indexOf(entry);
+      const range = selectable.slice(Math.min(start, end), Math.max(start, end) + 1).map(item => item.id);
+      setChecked(additive ? Array.from(new Set([...checked, ...range])) : range);
+      return;
+    }
+    // A normal row click previews a single file. The first Ctrl-click extends that selection.
+    const next = new Set(checked);
+    if (!checkbox && additive && !selecting && start !== -1) next.add(selectable[start].id);
+    if (next.has(entry.id)) next.delete(entry.id); else next.add(entry.id);
+    anchor.current = next.size ? entry.id : null;
+    setChecked([...next]);
+  };
   const selected = collected.find(entry => entry.id === selectedId), selectedUsages = selected ? refs(selected) : [];
   const destination = collection === "imports" ? folderId : null;
   const currentFolder = destination ? folders.find(folder=>folder.id===destination) : undefined;
@@ -107,14 +160,74 @@ export function LibraryWorkspace({ notes, books, collection, onCollectionChange,
       {!!report.length && <details className="library-import-report" open={report.some(item => item.status !== "imported" || item.numbered)}><summary>Import details</summary><div>{report.map((item, index) => <p key={index}><span>{item.incomingName ?? item.entry.name} → <strong>{item.entry.name}</strong> · {item.entry.location ?? "Imports"}{item.status === "existing" ? ` · Already exists${item.matchedVersion ? ` as version ${item.matchedVersion}` : ""}` : item.numbered ? " · Renamed to keep both" : item.status === "repaired" ? " · Repaired" : " · Imported"}{item.matchedVersion && item.matchedVersion !== item.entry.version ? ` (current: version ${item.entry.version})` : ""}</span><button className="text-button" onClick={() => locate(item.entry)}>Locate</button>{item.status === "existing" && item.entry.source === "import" && (item.entry.folderId ?? null) !== (item.targetFolderId ?? null) && <button className="text-button" onClick={() => setMoving({ entry: item.entry, target: item.targetFolderId ?? null })}>Move to {folderLocation(folders, item.targetFolderId)}</button>}</p>)}</div></details>}
       {!!failures.length && <div role="alert" className="library-import-failures"><strong>{failures.length} file{failures.length === 1 ? "" : "s"} could not be processed</strong>{failures.map((failure, index) => <p key={index}>{failure.name}: {failure.error}</p>)}</div>}
       {!!editErrors.length && <details className="library-import-failures" open><summary>Library needs attention</summary>{editErrors.map((message, index) => <p key={index}>{message}</p>)}</details>}
-      <div className="library-heading"><span>{query || format !== "all" ? `${visible.length} of ` : ""}{collected.length} files</span><div><button className="text-button" disabled={!api || loading || busy || importing} aria-pressed={selecting} onClick={() => { setChecked([]); setSelecting(previous => !previous); }}>{selecting ? "Exit selection" : "Batch select"}</button><button className="text-button" aria-label="Refresh Library" onClick={() => void action(async () => { setEntries(await reload()); return { ok: true }; })} title="Refresh Library"><ChatIcon name="retry"/></button></div></div>
-      {selecting && <div className="library-batch-toolbar" role="group" aria-label="Library selection">
-        <label className="library-check-all"><input ref={selectAll} type="checkbox" aria-label="Select all visible Library files" disabled={!api || busy || importing || !selectable.length} checked={!!selectable.length && checkedEntries.length === selectable.length} onChange={event => setChecked(event.target.checked ? selectable.map(entry => entry.id) : [])}/>Select visible</label>
-        <span className="library-selection-count" role="status">{checkedEntries.length} selected</span>
-        {!!checkedEntries.length && <><button className="toolbar-text-button" disabled={busy} onClick={() => setChecked([])}>Clear selection</button><div className="library-batch-actions"><button className="toolbar-text-button" disabled={busy || importing || !canMove} title={canMove ? "Move selected files" : "Only imported originals can be moved"} onClick={() => setBatchMoving(true)}>Move selected</button><button className="toolbar-text-button" disabled={busy || importing} onClick={() => void exportFiles()}>Export selected</button><button className="toolbar-text-button danger-text" disabled={busy || importing} onClick={() => void removeFiles(checkedEntries.map(entry => entry.id))}>Delete selected</button></div></>}
-      </div>}
-      <div className="library-column-heading" aria-hidden="true">{selecting && <span aria-hidden="true"></span>}<span>File name</span><span className="library-size">Size</span><span className="library-reference-column">References</span><span>Actions</span></div>
-      <div className="library-resource-list" role="region" aria-label="Library files">{loading ? <p role="status">Loading resources…</p> : visible.map(entry => <div className={`library-resource ${entry.id === selectedId ? "selected" : ""}`} data-resource-id={entry.id} key={entry.id} onClick={() => onSelect(entry.id)} onDoubleClick={event => { if (!busy && !(event.target as Element).closest(".library-row-actions, .library-check")) open(entry); }}>{selecting && <input className="library-check" type="checkbox" aria-label={`Select ${entry.name}`} disabled={!api || busy || importing || entry.systemManaged} title={entry.systemManaged ? "Built-in tutorial resource" : "Select file"} checked={checked.includes(entry.id)} onClick={event => event.stopPropagation()} onChange={event => setChecked(previous => event.target.checked ? [...previous, entry.id] : previous.filter(id => id !== entry.id))}/>}<button className="library-select" disabled={busy} aria-label={entry.name} aria-pressed={entry.id === selectedId} title={`${entry.name} · ${entry.location ?? "Source materials"}`} onClick={() => onSelect(entry.id)}><span className="library-file-kind" data-format={entry.format} aria-hidden="true">{entry.name.split(".").pop()?.toUpperCase().slice(0, 6) ?? "FILE"}</span><span className="library-file-label"><strong>{entry.name}</strong><small>{entry.location ?? "Source materials"}</small></span>{entry.missing ? <span className="library-missing" title={entry.syncError}>Missing</span> : entry.syncError && <span className="library-missing" title={entry.syncError}>Changed</span>}</button><span className="library-size">{sizeLabel(entry.size)}</span><span className="library-reference-column">{refs(entry).length}</span><div className="library-row-actions">{api && <button disabled={busy || entry.missing || !!entry.syncError} aria-label={`Open ${entry.name}`} title={isDocumentFormat(entry.format) ? "Read in LanCarbon" : "Open with your default app"} onClick={event => { event.stopPropagation(); open(entry); }}>Open</button>}<button disabled={busy || entry.missing || !api && !window.notesDesktop.assets?.reveal} aria-label={`Open folder for ${entry.name}`} title="Open containing folder" onClick={event => { event.stopPropagation(); void action(() => api ? api.reveal(entry.id) : window.notesDesktop.assets!.reveal!(entry.id)); }}><WorkspaceIcon name="folder"/></button>{api && entry.source === "import" && <button disabled={busy} aria-label={`Move ${entry.name}`} title="Move file" onClick={event => { event.stopPropagation(); setMoving({ entry }); }}><WorkspaceIcon name="move"/></button>}<button disabled={busy || entry.systemManaged || !api && !window.notesDesktop.assets?.rename} aria-label={`Rename ${entry.name}`} title={entry.systemManaged ? "Built-in tutorial resource" : "Rename resource"} onClick={event => { event.stopPropagation(); onSelect(entry.id); setRenaming(entry); }}><WorkspaceIcon name="rename"/></button>{api && <button className="danger-text" disabled={busy || importing || entry.systemManaged} aria-label={`Delete ${entry.name}`} title="Delete file" onClick={event => { event.stopPropagation(); void removeFiles([entry.id]); }}><DeleteIcon/></button>}</div></div>)}{!loading && !visible.length && <div className="library-empty">{query || format !== "all" ? "No matching resources." : collection === "materials" ? "Attachments and images added while writing appear here." : "Import PDF, EPUB or PPTX documents, or drop them here."}</div>}</div><p className="library-drop-hint">Drop PDF / EPUB / PPTX files here · Up to {LibraryImportLimit.MaxFiles} files, 100 MB each · Local copies</p>
+      <div className="library-heading">
+        {selecting ? (
+          <div className="library-batch-toolbar" role="group" aria-label="Library selection">
+            <label className="library-check-all" title="Select visible files (Ctrl+A)">
+              <input ref={selectAll} type="checkbox" aria-label="Select all visible Library files" aria-keyshortcuts="Control+A"
+                disabled={selectionDisabled || !selectable.length} checked={!!selectable.length && checkedEntries.length === selectable.length}
+                onChange={event => event.target.checked ? setChecked(selectable.map(entry => entry.id)) : clearChecks()}/>
+              <span>Select visible</span>
+            </label>
+            <span className="library-selection-count" role="status">{checkedEntries.length} selected</span>
+            {!!checkedEntries.length && <>
+              <button className="toolbar-text-button library-clear" aria-label="Clear selection" title="Clear selection" disabled={selectionDisabled} onClick={clearChecks}>Clear</button>
+              <div className="library-batch-actions">
+                <button className="toolbar-text-button" aria-label="Move selected" disabled={selectionDisabled || !canMove}
+                  title={canMove ? "Move selected files" : "Only imported originals can be moved"} onClick={() => setBatchMoving(true)}>
+                  <WorkspaceIcon name="move"/><span>Move</span>
+                </button>
+                <button className="toolbar-text-button" aria-label="Export selected" title="Export selected files" disabled={selectionDisabled} onClick={() => void exportFiles()}>
+                  <WorkspaceIcon name="download"/><span>Export</span>
+                </button>
+                <button className="toolbar-text-button danger-text" aria-label="Delete selected" title="Delete selected files"
+                  disabled={selectionDisabled} onClick={() => void removeFiles(checkedEntries.map(entry => entry.id))}>
+                  <DeleteIcon/><span>Delete</span>
+                </button>
+              </div>
+            </>}
+          </div>
+        ) : <span>{query || format !== "all" ? `${visible.length} of ` : ""}{collected.length} files</span>}
+        <div className="library-list-actions">
+          <button className="text-button" disabled={selectionDisabled} aria-pressed={selecting}
+            aria-label={selecting ? "Exit selection" : "Batch select"}
+            title={selecting ? "Exit selection (Esc)" : "Batch select (Ctrl+click or Shift+click)"}
+            onClick={() => { clearChecks(); setBatchMode(!selecting); }}>
+            {selecting ? <span aria-hidden="true">×</span> : "Batch select"}
+          </button>
+          <button className="text-button" aria-label="Refresh Library" disabled={selectionDisabled} onClick={() => void action(async () => { setEntries(await reload()); return { ok: true }; })} title="Refresh Library"><ChatIcon name="retry"/></button>
+        </div>
+      </div>
+      <div className="library-column-heading" aria-hidden="true">
+        <span/><span>File name</span><span className="library-size">Size</span><span className="library-reference-column">References</span><span>Actions</span>
+      </div>
+      <div className="library-resource-list" role="region" aria-label="Library files" aria-busy={loading}>
+        {loading ? <div className="library-skeleton" role="status" aria-label="Loading resources">
+          {[0, 1, 2, 3].map(key => <div key={key}/>)}
+        </div> : visible.map(entry => (
+          <div className={`library-resource${entry.id === selectedId ? " selected" : ""}${checkedIds.has(entry.id) && !entry.systemManaged ? " is-checked" : ""}`}
+            data-resource-id={entry.id} key={entry.id}
+            onClick={event => { if (!(event.target as Element).closest(".library-row-actions")) pick(entry, event); }}
+            onDoubleClick={event => {
+              if (!busy && !batchMode && !event.ctrlKey && !event.metaKey && !event.shiftKey && !(event.target as Element).closest(".library-row-actions, .library-file-check")) open(entry);
+            }}>
+            <input className={selecting ? "library-file-check library-check" : "library-file-check"} type="checkbox"
+              aria-label={`Select ${entry.name}`} disabled={selectionDisabled || entry.systemManaged}
+              title={entry.systemManaged ? "Built-in tutorial resource" : "Select file (Shift+click for a range)"}
+              checked={checkedIds.has(entry.id) && !entry.systemManaged}
+              onClick={event => event.stopPropagation()} onChange={event => pick(entry, event.nativeEvent as MouseEvent, true)}/>
+            <button className="library-select" disabled={busy} aria-label={entry.name} aria-pressed={entry.id === selectedId}
+              title={`${entry.name} · ${entry.location ?? "Source materials"}`}>
+              <span className="library-file-kind" data-format={entry.format} aria-hidden="true">{entry.name.split(".").pop()?.toUpperCase().slice(0, 6) ?? "FILE"}</span>
+              <span className="library-file-label"><strong>{entry.name}</strong><small>{entry.location ?? "Source materials"}</small></span>
+              {entry.missing ? <span className="library-missing" title={entry.syncError}>Missing</span> : entry.syncError && <span className="library-missing" title={entry.syncError}>Changed</span>}
+            </button>
+            <span className="library-size">{sizeLabel(entry.size)}</span>
+            <span className="library-reference-column">{refs(entry).length}</span>
+            <div className="library-row-actions">{api && <button disabled={busy || entry.missing || !!entry.syncError} aria-label={`Open ${entry.name}`} title={isDocumentFormat(entry.format) ? "Read in LanCarbon" : "Open with your default app"} onClick={event => { event.stopPropagation(); open(entry); }}>Open</button>}<button disabled={busy || entry.missing || !api && !window.notesDesktop.assets?.reveal} aria-label={`Open folder for ${entry.name}`} title="Open containing folder" onClick={event => { event.stopPropagation(); void action(() => api ? api.reveal(entry.id) : window.notesDesktop.assets!.reveal!(entry.id)); }}><WorkspaceIcon name="folder"/></button>{api && entry.source === "import" && <button disabled={busy} aria-label={`Move ${entry.name}`} title="Move file" onClick={event => { event.stopPropagation(); setMoving({ entry }); }}><WorkspaceIcon name="move"/></button>}<button disabled={busy || entry.systemManaged || !api && !window.notesDesktop.assets?.rename} aria-label={`Rename ${entry.name}`} title={entry.systemManaged ? "Built-in tutorial resource" : "Rename resource"} onClick={event => { event.stopPropagation(); onSelect(entry.id); setRenaming(entry); }}><WorkspaceIcon name="rename"/></button>{api && <button className="danger-text" disabled={busy || importing || entry.systemManaged} aria-label={`Delete ${entry.name}`} title="Delete file" onClick={event => { event.stopPropagation(); void removeFiles([entry.id]); }}><DeleteIcon/></button>}</div>
+          </div>
+        ))}
+        {!loading && !visible.length && <div className="library-empty">{query || format !== "all" ? "No matching resources." : collection === "materials" ? "Attachments and images added while writing appear here." : "Import PDF, EPUB or PPTX documents, or drop them here."}</div>}</div><p className="library-drop-hint">Drop PDF / EPUB / PPTX files here · Up to {LibraryImportLimit.MaxFiles} files, 100 MB each · Local copies</p>
       {selected && <section className="library-detail" aria-label="Selected resource"><div className="library-detail-heading"><h2 title={selected.name}>{selected.name}</h2>{api && <><button className="toolbar-text-button" disabled={selected.missing || !!selected.syncError} title={isDocumentFormat(selected.format) ? "Read in LanCarbon" : "Open with your default app"} onClick={() => open(selected)}>Open</button><button className="toolbar-text-button" onClick={() => setVersionEntry(selected)}>Versions</button></>}<button className="toolbar-text-button" disabled={selected.missing || !!selected.syncError} onClick={() => void action(() => api ? api.saveCopy(selected.id) : window.notesDesktop.assets!.saveCopy(selected.id))}>Save a copy</button></div><p className="library-resource-meta">{selected.location ?? (selected.source === "import" ? "Imports" : "Source materials")} · {typeLabels[selected.format]} · {sizeLabel(selected.size)} · Version {selected.version ?? 1}</p><div className="library-reference-list">{selectedUsages.map((usage, index) => <button key={index} className="library-reference" onClick={() => onNavigate(usage)}>{usage.location} / {usage.title}{usage.line ? ` · line ${usage.line}` : ""}<span aria-hidden="true">↗</span></button>)}{!selectedUsages.length && <p>No current references.</p>}</div></section>}
     </article>{dragging && <div className="library-drop-overlay" aria-hidden="true"><strong>Import to Library</strong><span>Drop PDF, EPUB or PPTX documents</span></div>}
     {batchMoving && <LibraryBatchMoveDialog entries={checkedEntries} folders={folders} onClose={() => setBatchMoving(false)} onMoved={async batch => { await completeBatch(batch, "moved"); setChecked(batch.failures.map(item => item.id)); setBatchMoving(false); }}/>}

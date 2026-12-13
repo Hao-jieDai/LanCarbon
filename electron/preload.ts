@@ -7,7 +7,7 @@ const api: NotesDesktopApi = {
     action: (action, invite) => ipcRenderer.invoke("device-sync:action", action, invite),
     onPrepare: fn => { const cb=(_:unknown,id:string)=>fn(id); ipcRenderer.on("device-sync:prepare",cb); return ()=>ipcRenderer.off("device-sync:prepare",cb); },
     ready: (id,error)=>ipcRenderer.send("device-sync:ready",id,error),
-    onFinish: fn=>{ const cb=()=>fn(); ipcRenderer.on("device-sync:finish",cb);return ()=>ipcRenderer.off("device-sync:finish",cb); }
+    onFinish: fn=>{ const cb=(_:unknown,receiptSaved:boolean)=>fn(receiptSaved); ipcRenderer.on("device-sync:finish",cb);return ()=>ipcRenderer.off("device-sync:finish",cb); }
   },
   retrieval: {
     models: (role, mode, providerId) => ipcRenderer.invoke("retrieval:models", role, mode, providerId),
@@ -155,6 +155,12 @@ const api: NotesDesktopApi = {
   exportPdf: noteId => ipcRenderer.invoke("page:export-pdf", noteId),
   onAssetConflict: callback => { const listener = (_event: Electron.IpcRendererEvent, request: Parameters<typeof callback>[0]) => callback(request); ipcRenderer.on("assets:conflict", listener); return () => ipcRenderer.removeListener("assets:conflict", listener); },
   resolveAssetConflict: (id, choice) => ipcRenderer.invoke("assets:resolve-conflict", id, choice),
+  onRemovalReview: callback => {
+    const listener = (_event: Electron.IpcRendererEvent, request: Parameters<typeof callback>[0]) => callback(request);
+    ipcRenderer.on("removal:review", listener);
+    return () => ipcRenderer.removeListener("removal:review", listener);
+  },
+  answerRemovalReview: (id, approved) => ipcRenderer.invoke("removal:answer", id, approved),
   validateBook: bookId => ipcRenderer.invoke("book:validate", bookId),
   inspectBuildEnvironment: () => ipcRenderer.invoke("book:build-environment"),
   inspectEnvironment: () => ipcRenderer.invoke("environment:inspect"),

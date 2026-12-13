@@ -1,0 +1,139 @@
+/* Reserve a fixed checkbox track so selecting a file never moves the name under the pointer. */
+.library-workspace .library-content :is(.library-column-heading, .library-resource) {
+  grid-template-columns: 16px minmax(0, 1fr) 76px 80px 150px;
+  user-select: none;
+}
+.library-workspace .library-resource .library-file-check {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent-fill);
+}
+.library-workspace .library-file-check:disabled { cursor: default; opacity: .4; }
+.library-workspace:not(.library-selecting) .library-resource:not(:hover):not(:focus-within) .library-file-check,
+.library-workspace:not(.library-selecting) .library-file-check:disabled { opacity: 0; }
+.library-file-check:focus-visible, .library-check-all input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.library-workspace .library-resource.selected:not(.is-checked) {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 44%, transparent);
+}
+.library-workspace .library-resource.is-checked {
+  background: color-mix(in srgb, var(--accent-soft) 72%, var(--paper));
+  box-shadow: inset 3px 0 var(--accent);
+}
+.library-workspace .library-resource.is-checked:hover { background: var(--accent-soft); }
+
+/* Reuse the row above the column headers. Stay within the catalog when it scrolls. */
+.library-workspace .library-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 40px;
+  gap: 8px;
+}
+.library-workspace .library-heading .library-batch-toolbar {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  flex-wrap: nowrap;
+  padding: 4px 6px 4px 12px;
+  gap: 10px;
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-soft) 58%, var(--paper));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 13%), 0 4px 12px var(--card-shadow);
+}
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+  @supports (backdrop-filter: blur(10px)) {
+    .library-workspace .library-heading .library-batch-toolbar {
+      background: color-mix(in srgb, var(--accent-soft) 55%, color-mix(in srgb, var(--paper) 75%, transparent));
+      backdrop-filter: blur(15px) saturate(1.1);
+    }
+  }
+}
+@media (forced-colors: active) {
+  .library-workspace .library-resource.selected { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .library-workspace .library-resource.is-checked { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+.library-workspace .library-check-all { gap: 8px; }
+.library-workspace .library-check-all input { width: 15px; height: 15px; }
+.library-workspace .library-check-all span,
+.library-workspace .library-selection-count {
+  font: 500 12px var(--sans);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.library-workspace .library-selection-count {
+  color: var(--accent-light);
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.library-workspace .library-batch-actions { flex-wrap: nowrap; gap: 2px; }
+.library-workspace .library-batch-toolbar .toolbar-text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 29px;
+  min-width: 29px;
+  padding: 4px 8px;
+  font: 500 12px var(--sans);
+  color: var(--ink);
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+}
+.library-workspace .library-batch-toolbar button > span { font: inherit; color: inherit; }
+.library-workspace .library-batch-toolbar .library-clear { color: var(--muted); }
+.library-workspace .library-batch-toolbar .toolbar-text-button.danger-text { color: var(--danger); }
+.library-workspace .library-batch-toolbar .danger-text svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.library-workspace .library-list-actions [aria-pressed="true"] { padding: 4px; width: 32px; }
+.library-workspace .library-list-actions [aria-pressed="true"] span { font: 18px/1 var(--sans); color: var(--accent); }
+.library-skeleton { padding: 10px 36px; }
+.library-skeleton > div {
+  width: min(60%, 400px);
+  height: 10px;
+  margin: 8px 0 36px;
+  border-radius: 6px;
+  background: linear-gradient(100deg, var(--surface) 30%, var(--line) 50%, var(--surface) 70%) 100% / 260% 100%;
+  box-shadow: 0 14px var(--surface);
+}
+.library-skeleton > div:nth-child(even) { width: min(42%, 260px); }
+@container catalog (max-width: 730px) {
+  .library-workspace .library-content :is(.library-column-heading, .library-resource) {
+    grid-template-columns: 16px minmax(0, 1fr) 58px 142px;
+  }
+  .library-workspace .library-batch-actions button > span { display: none; }
+  .library-workspace .library-batch-toolbar .toolbar-text-button { padding-inline: 6px; }
+}
+@container catalog (max-width: 485px) {
+  .library-workspace .library-content :is(.library-column-heading, .library-resource) {
+    grid-template-columns: 16px minmax(0, 1fr) 122px;
+  }
+  .library-workspace .library-heading .library-batch-toolbar { padding-inline: 6px; gap: 4px; flex-wrap: wrap; }
+  .library-workspace .library-check-all span { display: none; }
+  .library-workspace .library-selection-count { padding-inline-start: 4px; border: 0; }
+  .library-workspace .library-list-actions { flex-wrap: wrap; max-width: 70px; justify-content: flex-end; }
+  .library-workspace:not(.library-selecting) .library-list-actions { max-width: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .library-workspace .library-file-check { transition: opacity 100ms ease-out; }
+  .library-workspace .library-resource { transition: background-color 110ms ease-out; }
+  .library-workspace .library-batch-toolbar { animation: library-tools-in 150ms ease-out; }
+  .library-skeleton > div { animation: library-row-wash 1.5s linear 160ms infinite; }
+}
+@keyframes library-tools-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes library-row-wash { to { background-position: 0%; } }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EditorView } from "@codemirror/view";
 import { appendTranslationText, normalizeTranslationText, type TranslationResult } from "../shared/translation";
+import { ActivityMark } from "./ActivityMark";
 
 const EXCLUDED = '[data-translation-exclude],.ai-saved-key,[hidden]';
 export function translationSelection(origin: Element | null): string {
@@ -134,7 +135,14 @@ export function TranslationWidget({ scope, onSettings }: { scope: string; onSett
       {continuous && <p className="translation-append-hint">Select more text to append, including on the next PDF page. Each addition translates the combined passage. Z toggles this mode while selecting PDF text.</p>}
       {!source && !error && !selectionError && <p className="translation-empty">Select English text to translate.</p>}
       {source && <div key={source} className="translation-source" tabIndex={0} aria-label="Selected English">{source}</div>}
-      {busy && <div className="translation-progress"><p role="status">{result?.text ? "Translating…" : elapsed >= 15 ? "Still waiting for the translation service…" : "Waiting for translation…"} {elapsed}s</p><button className="text-button" onClick={() => { interrupt(); setError("Translation stopped. Partial text is not saved."); }}>Stop</button></div>}{result && <><div className="translation-result" tabIndex={0} aria-label="Chinese translation">{result.text}</div><p className="translation-model">{result.cached ? "Saved result · " : ""}{result.providerName} · {result.modelName}</p></>}
+      {busy && <div className="translation-progress">
+        <p role="status"><ActivityMark kind="translation"/>{result?.text ? "Translating…" : elapsed >= 15 ? "Still waiting for the translation service…" : "Waiting for translation…"} {elapsed}s</p>
+        <button className="text-button" onClick={() => { interrupt(); setError("Translation stopped. Partial text is not saved."); }}>Stop</button>
+      </div>}
+      {result && <>
+        <div className="translation-result" tabIndex={0} aria-label="Chinese translation">{result.text}</div>
+        <p className="translation-model">{!busy && !error && result.text && <ActivityMark kind="done" size={13}/>}{result.cached ? "Saved result · " : ""}{result.providerName} · {result.modelName}</p>
+      </>}
       {(selectionError || error) && <p role="alert" className="translation-error">{selectionError || error}</p>}
       {error && !selectionError && source && !busy && <button className="text-button" onClick={() => void translate(source)}>Retry translation</button>}
     </section>}

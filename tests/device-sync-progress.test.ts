@@ -46,10 +46,11 @@ async function machine(guest = false) {
   const roots = { data: path.join(root, "Data"), library: path.join(root, "Library"), systemAssets: new Set<string>() };
   const store = new NotesStore(roots.data);
   const socket = new Socket();
+  const finished = vi.fn();
   const peer = new DeviceSyncPeer(root, {
     location: () => ({ roots, store }),
     flush: async () => {}, settle: async () => { if (guest) vi.advanceTimersByTime(12000); },
-    finished: () => {}, encrypt: async text => Buffer.from(text), decrypt: async bytes => bytes.toString()
+    finished, encrypt: async text => Buffer.from(text), decrypt: async bytes => bytes.toString()
   });
   cleanup.push(async () => {
     peer.close();
@@ -65,12 +66,12 @@ async function machine(guest = false) {
     await peer.join("LC1:127.0.0.1:45837:" + "b".repeat(64));
     socket.emit("secureConnect");
   } else peer.acceptTablet(socket as unknown as tls.TLSSocket, "b".repeat(64));
-  return { peer, socket, hash };
+  return { peer, socket, hash, finished };
 }
 const beginReply = () => ({ data: emptyData(), workspace: "test", pptx: true, syncReceipt: true });
 
 it("renews each sync phase only on progress and still waits for its final reply", async () => {
-  const { peer, socket } = await machine();
+  const { peer, socket, finished } = await machine();
   const result = peer.sync();
   for (const action of ["begin", "stage", "commit", "end"]) {
     const request = await socket.next();
@@ -83,11 +84,13 @@ it("renews each sync phase only on progress and still waits for its final reply"
       expect(socket.destroyed).toBe(false);
       expect(socket.frames).toHaveLength(0);
       expect(peer.status().busy).toBe(true);
+      expect(finished).not.toHaveBeenCalled();
     }
     socket.receive({ id: request.id, value: action === "begin" ? { ...beginReply(), progress: true } : undefined });
   }
   await result;
   expect(peer.status().busy).toBe(false);
+  expect(finished).toHaveBeenCalledWith(true);
 });
 
 it("keeps an older guest active beyond three minutes as it successfully requests file blocks", async () => {
@@ -114,7 +117,7 @@ it("keeps an older guest active beyond three minutes as it successfully requests
 });
 
 it("times out a stalled stage despite malformed progress, stale IDs or invalid chunks", async () => {
-  const { peer, socket } = await machine();
+  const { peer, socket, finished } = await machine();
   const result = expect(peer.sync()).rejects.toThrow(/3 minutes while checking and transferring files/);
   const begin = await socket.next();
   socket.receive({ id: begin.id, value: beginReply() });
@@ -129,10 +132,11 @@ it("times out a stalled stage despite malformed progress, stale IDs or invalid c
   expect(socket.destroyed).toBe(true);
   expect(peer.status().busy).toBe(false);
   expect(peer.status().message).toContain("checking and transferring files");
+  expect(finished).toHaveBeenCalledWith(false);
 });
 
 it.each([true, false])("sends guest progress only when negotiated by the host (%s)", async supported => {
-  const { socket } = await machine(true);
+  const { socket, finished } = await machine(true);
   socket.receive({ id: 1, action: "begin", value: supported ? { progress: true } : {} });
   if (supported) expect(await socket.next()).toEqual({ id: 1, progress: true });
   const ready = await socket.next();
@@ -140,4 +144,5 @@ it.each([true, false])("sends guest progress only when negotiated by the host (%
   expect(ready.value.progress).toBe(supported ? true : undefined);
   socket.receive({ id: 2, action: "end", value: "Done" });
   expect(await socket.next()).toEqual({ id: 2 });
+  expect(finished).toHaveBeenCalledWith(false);
 });

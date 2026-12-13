@@ -1,0 +1,26 @@
+.activity-mark { display: inline-block; flex: none; vertical-align: middle; pointer-events: none; }
+.activity-orbit { transform-origin: center; animation: activity-rotate 1.2s linear infinite; }
+.activity-sweep { animation: activity-sweep 1.25s ease-in-out infinite; }
+.activity-pulse circle { animation: activity-pulse 1.25s ease-in-out infinite; }
+.activity-pulse circle:nth-child(2) { animation-delay: .15s; }
+.activity-pulse circle:nth-child(3) { animation-delay: .30s; }
+.activity-tick { stroke-dasharray: 1; animation: activity-tick .3s ease-out; }
+@keyframes activity-rotate { to { transform: rotate(1turn); } }
+@keyframes activity-sweep { from { stroke-dashoffset: 32; } to { stroke-dashoffset: -100; } }
+@keyframes activity-pulse { 0%, 65%, 100% { opacity: .36; } 30% { opacity: 1; } }
+@keyframes activity-tick { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+.translation-progress [role="status"], .build-panel .build-progress, .build-panel .build-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.translation-window .activity-mark, .build-panel .activity-mark, .ai-composer-actions .activity-mark {
+  color: var(--accent);
+}
+.build-panel .activity-failed { color: var(--danger); }
+.translation-model .activity-mark { margin-inline-end: 5px; vertical-align: -.3em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-mark :is(g, circle, path) { animation: none; }
+}

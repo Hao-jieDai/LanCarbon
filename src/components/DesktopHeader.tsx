@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { WorkspaceMode } from "../shared/research";
 import type { Theme } from "../shared/types";
 import { WorkspaceIcon } from "./WorkspaceIcon";
+import { ActivityMark } from "./ActivityMark";
 
 const workspaces = [
   { mode: "notes", label: "Notes", icon: "note" },
@@ -17,6 +18,7 @@ interface Props {
   onModeChange(mode: WorkspaceMode): void;
   onThemeChange(theme: Theme): void;
   onSync(): void;
+  syncActivity?: "sync" | "done";
   onDevices(): void;
   onEnvironmentSetup(): void;
   onDataLocation(): void;
@@ -45,7 +47,10 @@ export function DesktopHeader(props: Props) {
     </nav>
     <div className="header-utilities">
       <span id="translation-toggle-slot" />
-      <span className="sync-control"><button title="Sync" onClick={props.onSync}><WorkspaceIcon name="sync"/><span>Sync</span></button>
+      <span className="sync-control"><button title="Sync" onClick={props.onSync} aria-label="Sync"
+          aria-busy={props.syncActivity === "sync"} data-activity={props.syncActivity}>
+          {props.syncActivity ? <ActivityMark kind={props.syncActivity}/> : <WorkspaceIcon name="sync"/>}<span>Sync</span>
+        </button>
         <button title="Devices" aria-label="Devices" onClick={props.onDevices}><WorkspaceIcon name="down"/></button></span>
       <div ref={toolsGroup} className="tools-group"
         onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setToolsOpen(false); }}

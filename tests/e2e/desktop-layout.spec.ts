@@ -36,8 +36,36 @@ test("workspace navigation, tabs and Book actions stay accessible in both themes
     for (const note of [review, lecture, field]) await button(note.title).click();
     await page.getByRole("tab", { name: new RegExp(review.title) }).click();
     await button("Preview").click();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     for (const theme of ["Light", "Dark"] as const) {
       await selectTheme(page, theme);
+      const create = button("New Note");
+      const fill = await page.locator("html").evaluate(el => {
+        const probe = window.document.createElement("div");
+        probe.style.backgroundColor = "var(--accent-fill)";
+        el.append(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      });
+      if (theme === "Dark") expect(fill).toBe("rgb(163, 95, 101)");
+      await expect(create).toHaveCSS("background-color", fill);
+      await create.hover();
+      if (theme === "Dark") await expect.poll(() => create.evaluate(node => {
+        const [r, g, b] = getComputedStyle(node).backgroundColor.match(/[\d.]+/g)!.map(Number);
+        return r > b && b > g && (b - g) / (r - g) < 0.12;
+      })).toBe(true);
+      await expect.poll(() => create.evaluate(node => getComputedStyle(node, "::before").animationName)).toBe("trace-rim");
+      await page.mouse.down();
+      await expect(create).toHaveCSS("scale", "0.975");
+      // Release outside the control so the test does not create another note.
+      await page.mouse.move(1, 1);
+      await page.mouse.up();
+      await expect(create).toHaveCSS("scale", "none");
+      await button("Workspace tools").click();
+      await expect(page.locator(".workspace-tools-menu")).toHaveCSS("backdrop-filter", /blur/);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".workspace-tools-menu")).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Research question", exact: true })).toBeVisible();
       await expect(page.getByLabel("On this note").locator("[aria-current]")).toHaveText("Research question");
       await expect(page.getByRole("tab", { name: new RegExp(review.title) })).toHaveAttribute("aria-selected", "true");
@@ -60,6 +88,8 @@ test("workspace navigation, tabs and Book actions stay accessible in both themes
       expect(sheet!.x + sheet!.width).toBeLessThanOrEqual(side!.x + 1);
       await expect(document.getByLabel("Note title")).toBeInViewport();
       await expect(button("Publish")).toBeInViewport();
+      await expect(button("Publish")).toHaveCSS("background-color", fill);
+      await expect(chat.locator(".ai-composer-actions button.primary-button")).toBeDisabled();
       await page.screenshot({ path: info.outputPath("book-chat-" + theme + ".png"), animations: "disabled" });
       await button("Publish").click();
       await expect(page.getByRole("heading", { name: "GitHub Publishing" })).toBeVisible();
@@ -72,6 +102,10 @@ test("workspace navigation, tabs and Book actions stay accessible in both themes
       await go("Notes");
       await page.getByRole("tab", { name: new RegExp(review.title) }).click();
     }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const create = button("New Note");
+    await create.hover();
+    expect(await create.evaluate(node => getComputedStyle(node, "::before").animationName)).toBe("none");
     await page.setViewportSize({ width: 900, height: 660 });
     for (const name of ["Notes", "Books", "Workshop", "Library"]) {
       await go(name);

@@ -16,6 +16,8 @@ beforeEach(() => {
     saveWorkspace: vi.fn().mockResolvedValue({ ok: true }),
     exportBook: vi.fn().mockResolvedValue({ ok: true, destination: "D:\\export" }),
     exportPdf: vi.fn().mockResolvedValue({ ok: true, destination: "D:\\export.pdf", warnings: [] }),
+    onRemovalReview: vi.fn().mockReturnValue(() => undefined),
+    answerRemovalReview: vi.fn().mockResolvedValue(true),
     onAssetConflict: vi.fn().mockReturnValue(() => undefined),
     resolveAssetConflict: vi.fn().mockResolvedValue({ ok: true }),
     validateBook: vi.fn().mockResolvedValue({ ok: true, issues: [] }),
@@ -249,6 +251,7 @@ describe("App", () => {
     const bookActions = within(container.querySelector<HTMLElement>(".writing-book-bar")!);
     await user.click(bookActions.getByRole("button", { name: "Book actions" })); await user.click(bookActions.getByRole("button", { name: "Export Book source" })); await waitFor(() => expect(api.exportBook).toHaveBeenCalledWith(book.id));
     await user.click(actions().getByRole("button", { name: "Return to Notes" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Return to Notes" }));
     expect(await actions().findByRole("button", { name: "Add to Book" })).toBeInTheDocument();
     expect(sidebar().getByRole("button", { name: /第一篇/ })).toBeInTheDocument();
   });
@@ -268,11 +271,13 @@ describe("App", () => {
       return pageStillInBook ? { ok: true } : { ok: false, error: "Could not save Book structure" };
     });
     await user.click(returnButton);
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Return to Notes" }));
     expect(await screen.findByText("Could not save Book structure")).toBeInTheDocument();
     expect(screen.getByDisplayValue("最新标题")).toBeInTheDocument();
     expect(toolbar().getByRole("button", { name: "Return to Notes" })).toBeEnabled();
     vi.mocked(api.saveWorkspace).mockResolvedValue({ ok: true });
     await user.click(returnButton);
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Return to Notes" }));
     expect(await toolbar().findByRole("button", { name: "Add to Book" })).toBeInTheDocument();
     expect(screen.getByDisplayValue("最新标题")).toBeInTheDocument();
   });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Book, BookCheckIssue, BookWebsiteResult, BuildBookResult, BuildEnvironmentCheck } from "../shared/types";
+import { ActivityMark } from "./ActivityMark";
 
 function IssueList({ issues, onNavigate }: { issues: BookCheckIssue[]; onNavigate(issue: BookCheckIssue): void }) {
   if (!issues.length) return <div className="build-pass"><strong>Preflight passed</strong><span>No problems were found.</span></div>;
@@ -34,9 +35,15 @@ export function BookBuildPanel(props: { book: Book; onClose(): void; onNavigate(
   return <div className="modal-backdrop" role="presentation"><section className="settings-modal build-panel" aria-label="Check and Build Book">
     <header><h2>Check and Build</h2><button type="button" className="icon-button" aria-label="Close Book build" onClick={props.onClose} disabled={state === "building"}>×</button></header>
     <p className="modal-help">LanCarbon checks the whole Book first, then runs <code>jupyter book build --html --strict --ci</code> in a managed folder. A failed build keeps the previous successful website intact.</p>
-    {state === "checking" && <div className="build-progress"><span className="status-dot" />Checking pages, references and resources…</div>}
+    {state === "checking" && <div className="build-progress" role="status"><ActivityMark kind="build"/>Checking pages, references and resources…</div>}
     {state !== "checking" && <><div className="build-environment" aria-label="Build environment checks">{environment.map(check => <div className={`environment-check ${check.status}`} key={check.id}><span aria-hidden="true">{check.status === "pass" ? "✓" : "×"}</span><div><strong>{check.label}</strong><small>{check.detail}</small></div></div>)}</div>{environmentError && <p className="insert-error">{environmentError}</p>}<p className="build-requirement-hint">Build requires Python 3, Node.js and Jupyter Book 2. Use Environment Setup to install or repair them, then refresh this panel.</p>{props.onEnvironmentSetup && <button type="button" className="build-action github-inline-action" onClick={props.onEnvironmentSetup}>Open Environment Setup</button>}</>}
-    {state !== "checking" && <div className="build-summary"><strong>{errors} errors · {warnings} warnings</strong><span>{state === "building" ? "Building with Jupyter Book…" : state === "success" ? `Completed in ${((result?.ok ? result.durationMs : 0) / 1000).toFixed(1)} seconds` : state === "failed" && result ? "Jupyter Book build failed" : "Preflight result"}</span></div>}
+    {state !== "checking" && <div className="build-summary">
+      <strong>{errors} errors · {warnings} warnings</strong>
+      <span className="build-status" role="status">
+        {state !== "ready" && <ActivityMark kind={state === "building" ? "build" : state === "success" ? "done" : "failed"}/>}
+        {state === "building" ? "Building with Jupyter Book…" : state === "success" ? `Completed in ${((result?.ok ? result.durationMs : 0) / 1000).toFixed(1)} seconds` : state === "failed" && result ? "Jupyter Book build failed" : "Preflight result"}
+      </span>
+    </div>}
     {state !== "checking" && <IssueList issues={issues} onNavigate={props.onNavigate} />}
     {result && !result.ok && !result.canceled && !issues.length && <p className="insert-error">{result.error}</p>}
     {savedWebsite && <div className="build-output"><span>Book content status</span><strong>{savedWebsite.sourceStatus === "current" ? "Build is up to date" : "Book changed — rebuild required"}</strong>{savedWebsite.builtAt && <><span>Last successful build</span><strong>{new Date(savedWebsite.builtAt).toLocaleString()}</strong></>}<span>Local website</span>{savedWebsite.running && savedWebsite.url ? <button type="button" className="build-url" onClick={() => void openWebsite()}>{savedWebsite.url}</button> : <strong>Stopped — start it to get a local address</strong>}<span>Saved files</span><strong>{savedWebsite.htmlPath}</strong></div>}

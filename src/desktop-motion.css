@@ -1,0 +1,98 @@
+/* Keep the reading surface still. Only the controls respond to the pointer. */
+@property --rim-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+:root {
+  --frost-light: rgb(255 241 231 / 8%);
+  --rim-light: rgb(255 236 225 / 46%);
+}
+:root[data-theme=light] {
+  --frost-light: rgb(255 255 255 / 85%);
+  --rim-light: rgb(255 245 235 / 80%);
+}
+
+/* The inset rim costs no space and follows the button's own corner radius. */
+button:is(.new-note, .writing-publish, .library-import-button, .build-primary,
+    .github-publish-button, .primary-button):enabled {
+  position: relative;
+  box-shadow: inset 0 1px 0 rgb(255 245 230 / 19%), inset 0 -1px 0 rgb(35 10 20 / 18%),
+              0 1px 3px var(--card-shadow);
+}
+button:is(.new-note, .writing-publish, .library-import-button, .build-primary,
+    .github-publish-button, .primary-button):enabled::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  padding: 1px;
+  background: conic-gradient(from var(--rim-turn), transparent 0deg 216deg, var(--rim-light) 290deg, transparent 358deg);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(.desktop-head, .book-rail, .writing-book-bar, .library-row-actions,
+      .device-sync-panel, .settings-modal footer, .library-toolbar-actions,
+      .translation-window, .ai-composer, .note-create-actions) button,
+  button:where(.icon-button, .text-button, .quiet-button, .toolbar-text-button,
+      .primary-button, .new-note, .themed-select-trigger) {
+    transition: background-color 140ms, color 140ms, border-color 140ms, box-shadow 140ms,
+                scale 185ms cubic-bezier(.22, 1.5, .44, 1), translate 185ms cubic-bezier(.22, 1.5, .44, 1);
+    &:enabled:active {
+      scale: .975;
+      translate: 0 1px;
+      transition-duration: 65ms;
+    }
+  }
+  .desktop-head .workspace-tabs [aria-current=page]::after {
+    animation: underline-in 170ms ease-out;
+  }
+  @media (hover: hover) {
+    button:is(.new-note, .writing-publish, .library-import-button, .build-primary,
+        .github-publish-button, .primary-button):enabled:hover {
+      box-shadow: inset 0 1px 0 rgb(255 245 230 / 24%), inset 0 -1px 0 rgb(35 10 20 / 14%),
+                  0 2px 6px var(--shadow);
+      &::before { animation: trace-rim 840ms ease-in-out; }
+      &:active { box-shadow: inset 0 2px 4px rgb(38 12 20 / 22%); }
+    }
+  }
+}
+@keyframes trace-rim {
+  from { --rim-turn: 0deg; opacity: 0; }
+  18%, 70% { opacity: 1; }
+  to { --rim-turn: 1turn; opacity: 0; }
+}
+@keyframes underline-in { from { scale: .65 1; opacity: .45; } }
+
+.desktop-head .sync-control button[data-activity] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.sync-progress [role=status] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 550 14px/1.5 var(--sans);
+}
+.sync-progress .activity-mark { color: var(--accent); }
+
+/* Opaque base styles remain available when transparency is off. */
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+  @supports (backdrop-filter: blur(1px)) {
+    .workspace-tools-menu, .writing-book-menu, .themed-select-popup, .translation-window {
+      background: color-mix(in srgb, var(--paper) 86%, transparent);
+      backdrop-filter: blur(18px) saturate(115%);
+      box-shadow: inset 0 1px 0 var(--frost-light), 0 2px 5px var(--card-shadow), 0 12px 34px var(--shadow);
+    }
+    .translation-window {
+      background: color-mix(in srgb, var(--sidebar) 83%, transparent);
+      border-radius: 15px;
+    }
+    .translation-window > header { background: transparent; }
+  }
+}

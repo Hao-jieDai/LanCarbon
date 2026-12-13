@@ -37,7 +37,9 @@ it("keeps Workshop, page history and orphan page chats separate through live upd
   expect(screen.getByText("Content of Deleted page")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "More chat actions" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Delete chat" }));
-  fireEvent.click(screen.getByRole("button", { name: "Delete conversation" }));
+  const deletion = screen.getByRole("alertdialog", { name: "Delete conversation?" });
+  expect(within(deletion).getByRole("button", { name: "Cancel" })).toHaveFocus();
+  await act(async () => { fireEvent.click(within(deletion).getByRole("button", { name: "Delete conversation" })); });
   await screen.findByText("Content of Page A");
   emit(conversation("Page B", "page-b"));
   fireEvent.click(screen.getByRole("button", { name: "Workshop chats" }));

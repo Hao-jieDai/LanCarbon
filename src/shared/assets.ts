@@ -1,3 +1,10 @@
+export interface RemovalReview {
+  id: string;
+  kind: "library" | "resources";
+  files: { name: string; location?: string }[];
+  versions?: number;
+  uses: ResourceUsage[];
+}
 export interface Asset {
   syncError?: string;
   documentId?: string;

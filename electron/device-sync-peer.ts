@@ -140,6 +140,7 @@ type Session = {
   directory: string;
   target?: SyncData;
   committed?: boolean;
+  receiptSaved?: boolean;
 };
 export interface DeviceSyncHooks {
   acquire?(): () => void;
@@ -149,7 +150,7 @@ export interface DeviceSyncHooks {
   };
   flush(): Promise<void>;
   settle(): Promise<void>;
-  finished(): void;
+  finished(receiptSaved: boolean): void;
   encrypt(text: string): Promise<Buffer>;
   decrypt(bytes: Buffer): Promise<string>;
 }
@@ -327,7 +328,7 @@ export class DeviceSyncPeer {
     }
     catch (e) {
       this.release?.(); this.release = undefined;
-      this.hooks.finished();
+      this.hooks.finished(false);
       throw e;
     }
     finally {
@@ -343,7 +344,7 @@ export class DeviceSyncPeer {
       }
       finally {
         this.release?.(); this.release = undefined;
-        this.hooks.finished();
+        this.hooks.finished(session.receiptSaved === true);
       }
   }
   private async stage(target: SyncData, progress?: Progress) {
@@ -429,9 +430,15 @@ export class DeviceSyncPeer {
     if (action === "commit")
       return this.commit(progress);
     if (action === "end") {
-      const receipt = this.session?.committed ? syncReceipt(value) : undefined;
+      const session = this.session;
+      const receipt = session?.committed ? syncReceipt(value) : undefined;
       this.last = receipt?.message ?? (typeof value === "string" ? value : "Sync finished");
-      try { if (receipt) await this.history.set(this.session!.roots.data, receipt.completedAt); } finally { await this.end(); }
+      try {
+        if (session && receipt) {
+          await this.history.set(session.roots.data, receipt.completedAt);
+          session.receiptSaved = true;
+        }
+      } finally { await this.end(); }
       return;
     }
     throw Error("Unknown sync request.");
@@ -475,6 +482,7 @@ export class DeviceSyncPeer {
       await peer.request("end", remote.syncReceipt === true ? receipt : this.last);
       ended = true;
       await this.history.set(s.roots.data, completedAt);
+      s.receiptSaved = true;
     }
     catch (e) {
       this.last = "Sync failed: " + reason(e);

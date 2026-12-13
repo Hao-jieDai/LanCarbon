@@ -9,19 +9,23 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.6.3";
+export const RELEASE_VERSION = "2.6.4";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
 
-- Large libraries can keep syncing beyond three minutes while files are being checked, transferred or saved. If a sync stalls, the error identifies which step stopped responding.
+- In **Library**, hold **Ctrl** and click files to toggle them individually. Use **Shift** to select a range, **Ctrl+A** to select all eligible files in the current view and **Esc** to clear the selection. The floating toolbar lets you export or delete selected files and move imported documents.
+- Before deleting one or more **Library** files or attachments, review the affected references and any stored versions. The confirmation opens with **Cancel** focused. Press **Esc** to back out. These dialogs follow your light or dark theme, as do confirmations for **Return to Notes**, chat deletion and Library folder deletion. File and folder pickers still use Windows dialogs.
+- **Translate**, **AI Chat**, **Sync** and **Build** show when work is in progress and when it finishes. Buttons respond to hover and press, and the translation panel and some menus have a frosted background. Dark mode uses a muted, deep rose for primary buttons.
 
 ---
 
 ## 主要更新
 
-- 同步大型资料库时，只要文件校验、传输或保存仍有进展，超过三分钟也会继续。如果同步停滞，错误提示会指出未响应的步骤。`;
+- 在 **Library** 中，按住 **Ctrl** 点击文件可逐个选中或取消，按住 **Shift** 点击可连续选择。按 **Ctrl+A** 全选当前列表中可操作的文件，按 **Esc** 取消选择。使用浮动工具栏批量导出、删除文件或移动导入的文档。
+- 删除单个或多个 **Library** 文件及附件前，可先核对受影响的引用位置和相关版本。确认窗口默认选中 **Cancel**，按 **Esc** 即可取消。删除文件、附件、聊天和 Library 文件夹，以及将书页退回 Notes 时，确认窗口都会跟随浅色或深色主题。选择文件和目录仍使用 Windows 系统窗口。
+- **Translate、AI Chat、Sync、Build** 显示任务进行中和完成时的状态。按钮在悬停和按下时有轻微反馈，翻译浮窗和部分菜单采用磨砂背景。深色模式的主按钮统一为低饱和度的暗红粉色。`;
 
 export function makeId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

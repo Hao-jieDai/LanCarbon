@@ -2,6 +2,8 @@ import { isDocumentFormat } from "./shared/library";
 import { useColorTheme } from "./components/ThemeSwitch";
 import type { CitationTarget } from "./shared/grounding";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ActivityMark } from "./components/ActivityMark";
 import { BookSettingsDialog, ChooseBookDialog, CreateBookDialog, DataLocationDialog, PagePropertiesDialog } from "./components/BookDialogs";
 import { BookBuildPanel } from "./components/BookBuildPanel";
 import { GitHubPublishingPanel } from "./components/GitHubPublishingPanel";
@@ -20,7 +22,8 @@ import { BatchAddNotesToBook } from "./components/BatchAddNotesToBook";
 import { BookPageActions } from "./components/BookPageActions";
 import type { ImportPlacement } from "./components/BookImportDestination";
 import { AssetConflictDialog } from "./components/AssetConflictDialog";
-import type { AssetConflictRequest, ResourceUsage, EditorNavigation } from "./shared/assets";
+import { ConfirmationDialog, RemovalDialog } from "./components/ConfirmationDialog";
+import type { RemovalReview, AssetConflictRequest, ResourceUsage, EditorNavigation } from "./shared/assets";
 import { addNotesToBook, addNoteToBook, createBook, createEmptyWorkspace, getBookForNote, isValidExportPath, movePage, removeBookLanguageHeadings, removePageFromBook, returnPageToNotes, updatePageMetadata } from "./shared/books";
 import { createInitialNotes, createNote, ensureReleaseReadme, parseTags, RELEASE_README_ID, sortNotes } from "./shared/notes";
 import { MANAGED_TUTORIAL_BOOK_ID } from "./shared/managedTutorial";
@@ -125,8 +128,11 @@ export function App() {
   const [showBookBuild, setShowBookBuild] = useState(false);
   const [showGitHubPublishing, setShowGitHubPublishing] = useState(false);
   const [showDevices,setShowDevices]=useState(false);
+  const [syncFeedback, setSyncFeedback] = useState<HTMLDialogElement | "done" | null>(null);
   const [syncRevision,setSyncRevision]=useState(0);
   const [showEnvironmentSetup, setShowEnvironmentSetup] = useState(false);
+  const [removal, setRemoval] = useState<RemovalReview | null>(null);
+  const [returnRequest, setReturnRequest] = useState<string | null>(null);
   const [assetConflict, setAssetConflict] = useState<AssetConflictRequest | null>(null);
   const [pdfExporting, setPdfExporting] = useState(false);
   const [pdfNotice, setPdfNotice] = useState("");
@@ -179,6 +185,7 @@ export function App() {
     return () => { cancelled = true; clearTimeout(saveTimer.current); clearTimeout(toastTimer.current); };
   }, [persist, showToast]);
 
+  useEffect(() => window.notesDesktop.onRemovalReview?.(setRemoval), []);
   useEffect(() => window.notesDesktop.onAssetConflict?.(setAssetConflict), []);
   useEffect(() => { try { localStorage.setItem(NOTES_SORT_KEY, notesSort); localStorage.setItem(BOOKS_SORT_KEY, booksSort); } catch { /* optional preferences */ } }, [notesSort, booksSort]);
   useEffect(() => {
@@ -192,6 +199,11 @@ export function App() {
   }, [loaded, loadError, mode, activeId, activeBookId, activePageId, researchPage, libraryAssetId, libraryCollection, libraryFolderId, pdfId, readerTabs, writingTabs]);
 
   useEffect(() => {
+    if (syncFeedback !== "done") return;
+    const timer = setTimeout(() => setSyncFeedback(null), 1800);
+    return () => clearTimeout(timer);
+  }, [syncFeedback]);
+  useEffect(() => {
     const api=window.notesDesktop.deviceSync;
     if(!api || !loaded || loadError) return;
     let barrier:HTMLDialogElement|undefined;
@@ -200,25 +212,33 @@ export function App() {
       try {
         if(document.querySelector(".app-shell[inert]")) throw Error("Wait for the current save to finish.");
         if(barrier || document.querySelector('[role="dialog"]:not(.device-sync-panel), dialog[open]')) throw Error("Close the open dialog before syncing.");
-        barrier=document.createElement("dialog");barrier.className="sync-progress";barrier.textContent="Syncing devices…";document.body.append(barrier);barrier.showModal();
+        barrier=document.createElement("dialog");barrier.className="sync-progress";
+        barrier.setAttribute("aria-label", "Syncing devices");
+        document.body.append(barrier);barrier.showModal();
+        setSyncFeedback(barrier);
         barrier.addEventListener("cancel",e=>e.preventDefault());
         barrier.addEventListener("keydown",e=>e.stopPropagation());
         const saved=await saveNow();if(!saved.ok)throw Error(saved.error);savedForSync=true;api.ready(id);
       } catch(e){api.ready(id,e instanceof Error?e.message:String(e));}
     });
-    const finish=api.onFinish(async ()=>{
+    const finish=api.onFinish(async receiptSaved=>{
       if(!barrier)return;
-      if(!savedForSync){barrier.remove();barrier=undefined;return;}
+      if(!savedForSync){barrier.remove();barrier=undefined;setSyncFeedback(null);return;}
       savedForSync=false;
+      let completed = false;
       try {
         const result=await window.notesDesktop.loadWorkspace();
         if(!result.ok){setLoadError(result.error);return;}
         const next=result.workspace;
         clearTimeout(saveTimer.current);workspaceRef.current=next;setWorkspace(next);setSaveState("saved");setSyncRevision(n=>n+1);
+        completed = receiptSaved;
         const status=await api.action("status");if(status.ok){const message=status.status.lastSyncMessage??status.status.message;if(message)showToast(message); }
-      } finally{barrier?.remove();barrier=undefined;}
+      } finally{
+        barrier?.remove();barrier=undefined;
+        setSyncFeedback(completed ? "done" : null);
+      }
     });
-    return ()=>{unsubscribe();finish();barrier?.remove();};
+    return ()=>{unsubscribe();finish();barrier?.remove();if(barrier)setSyncFeedback(null);};
   },[loaded,loadError,saveNow,showToast]);
   async function syncNow(){
     const api=window.notesDesktop.deviceSync;if(!api)return;
@@ -398,8 +418,6 @@ export function App() {
 
   const returnActiveToNotes = async () => {
     if (returningToNotes || !activeBook || !activePage || activePage.id === activeBook.homePageId || activeBook.id === MANAGED_TUTORIAL_BOOK_ID) return;
-    const childrenMessage = activePage.children.length ? " Its child pages will stay in this Book and move up one level." : "";
-    if (!window.confirm(`Return “${activeNote?.title || "Untitled"}” to Notes?${childrenMessage}`)) return;
     setReturningToNotes(true);
     try {
       const draft = await saveNow();
@@ -540,7 +558,10 @@ export function App() {
   if (loadError) return <div className="loading-screen"><section className="foundation-card" role="alert"><h1>Workspace unavailable</h1><p>{loadError}</p><p>Your workspace is protected. Close LanCarbon and choose a compatible version or recover your backup.</p></section></div>;
   return <>
     {showDevices && <DeviceSync onClose={()=>setShowDevices(false)}/>}
+    {syncFeedback && syncFeedback !== "done" && createPortal(
+      <div role="status"><ActivityMark kind="sync" size={22}/>Syncing devices…</div>, syncFeedback)}
     <DesktopHeader inert={returningToNotes} mode={mode} theme={theme} onModeChange={next => { switchMode(next); if (window.innerWidth > 760) openSidebar(); }}
+      syncActivity={syncFeedback === "done" ? "done" : syncFeedback ? "sync" : undefined}
       onDevices={() => setShowDevices(true)} onSync={() => void syncNow()} onEnvironmentSetup={() => setShowEnvironmentSetup(true)} onDataLocation={() => setShowDataLocation(true)}
       onThemeChange={value => { setTheme(value); showToast(value === "light" ? "Switched to light theme" : "Switched to dark theme"); }}/>
     <main className={`app-shell desktop-workspaces mode-${mode}${readerTabs.length || writingTabs.length ? " has-reader-tabs" : ""}${activeReader ? " reader-active" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}${showRight ? " right-sidebar-open" : ""}`} inert={returningToNotes} aria-label="LanCarbon application">
@@ -556,7 +577,7 @@ export function App() {
           settings: () => setShowBookSettings(true), exportSource: () => void exportBook(), deleteBook
         } : undefined}
         pageLocation={mode === "book" && activePage && activeBook ? (activePage.id === activeBook.homePageId ? "Home" : activeBook.rootPageIds.includes(activePage.id) ? "Section" : "Child page") : undefined}
-        session={activeNoteId ? sessionFor(activeNoteId) : undefined} rightOpen={showRight} onToggleChat={() => changeRightOpen(!showRight)} navigation={editorNavigation?.noteId === activeNoteId ? editorNavigation : null} onNavigated={() => setEditorNavigation(null)} onExportPdf={() => void exportPdf()} pdfExporting={pdfExporting} pdfNotice={pdfNotice} onDismissPdfNotice={() => setPdfNotice("")} bibliographyBook={mode === "book" ? activeBook ?? undefined : undefined} onBibliographyBookChange={updated => persist({...workspaceRef.current,books:workspaceRef.current.books.map(book=>book.id===updated.id?updated:book)})} onResourcesChanged={next => { clearTimeout(saveTimer.current); workspaceRef.current = next; setWorkspace(next); setSaveState("saved"); }} resourceBooks={workspace.books} beforeResourceChange={async () => { const result = await saveNow(); if (!result.ok) throw new Error(result.error); }} resourceNotes={workspace.notes} key={`${mode}:${activeNoteId ?? "empty"}`} previewDocuments={previewDocuments} previewNavigation={previewNavigation} onPreviewNavigate={navigatePreview} onPreviewNavigated={() => setPreviewNavigation(null)} note={activeNote} saveState={saveState} theme={theme} viewMode={viewMode} onViewModeChange={setViewMode} booksAvailable={workspace.books.length > 0} onChange={updateActive} onNew={mode === "book" ? () => setShowCreateBook(true) : addOrdinaryNote} onPin={togglePin} onDelete={deleteActive} onAddToBook={mode === "notes" ? addActiveToBook : undefined} onReturnToNotes={mode === "book" && activeBook && activePage && activeBook.id !== MANAGED_TUTORIAL_BOOK_ID && activePage.id !== activeBook.homePageId ? returnActiveToNotes : undefined} onPageProperties={mode === "book" && activePage ? () => setShowPageProperties(true) : undefined} onOpenSidebar={openSidebar} />}
+        session={activeNoteId ? sessionFor(activeNoteId) : undefined} rightOpen={showRight} onToggleChat={() => changeRightOpen(!showRight)} navigation={editorNavigation?.noteId === activeNoteId ? editorNavigation : null} onNavigated={() => setEditorNavigation(null)} onExportPdf={() => void exportPdf()} pdfExporting={pdfExporting} pdfNotice={pdfNotice} onDismissPdfNotice={() => setPdfNotice("")} bibliographyBook={mode === "book" ? activeBook ?? undefined : undefined} onBibliographyBookChange={updated => persist({...workspaceRef.current,books:workspaceRef.current.books.map(book=>book.id===updated.id?updated:book)})} onResourcesChanged={next => { clearTimeout(saveTimer.current); workspaceRef.current = next; setWorkspace(next); setSaveState("saved"); }} resourceBooks={workspace.books} beforeResourceChange={async () => { const result = await saveNow(); if (!result.ok) throw new Error(result.error); }} resourceNotes={workspace.notes} key={`${mode}:${activeNoteId ?? "empty"}`} previewDocuments={previewDocuments} previewNavigation={previewNavigation} onPreviewNavigate={navigatePreview} onPreviewNavigated={() => setPreviewNavigation(null)} note={activeNote} saveState={saveState} theme={theme} viewMode={viewMode} onViewModeChange={setViewMode} booksAvailable={workspace.books.length > 0} onChange={updateActive} onNew={mode === "book" ? () => setShowCreateBook(true) : addOrdinaryNote} onPin={togglePin} onDelete={deleteActive} onAddToBook={mode === "notes" ? addActiveToBook : undefined} onReturnToNotes={mode === "book" && activeBook && activePage && activeBook.id !== MANAGED_TUTORIAL_BOOK_ID && activePage.id !== activeBook.homePageId ? () => setReturnRequest(activePage.id) : undefined} onPageProperties={mode === "book" && activePage ? () => setShowPageProperties(true) : undefined} onOpenSidebar={openSidebar} />}
       <ResearchWorkspace onNoteExported={(next, noteId) => { clearTimeout(saveTimer.current); workspaceRef.current = next; setWorkspace(next); setSaveState("saved"); setPdfId(null); setActiveId(noteId); setMode("notes"); setViewModes(previous => ({ ...previous, [noteId]: "preview" })); }} beforeChange={async()=>{const result=await saveNow();if(!result.ok)throw Error(result.error);}} onCitationOpen={target=>{if(target.source.kind==="file"){window.dispatchEvent(new CustomEvent("lancarbon:open-pdf",{detail:{id:target.source.entityId,citation:target}}));}else{const location=target.source.locations[0];void navigateResource({id:target.source.entityId,noteId:location.noteId??target.source.entityId,bookId:location.bookId,title:target.source.title,location:location.label,line:target.anchor.line??1});}}} key={`research:${dataLocation}`} visible={mode === "research"} page={researchPage} onPageChange={setResearchPage} onOpenSidebar={openSidebar} />
       {mode === "library" && <LibraryWorkspace beforeChange={async () => { const result = await saveNow(); if (!result.ok) throw Error(result.error); }} onResourcesChanged={next => { clearTimeout(saveTimer.current); workspaceRef.current = next; setWorkspace(next); setSaveState("saved"); }} folderId={libraryFolderId} onFolderChange={setLibraryFolderId} onFoldersChange={setLibraryFolders} collection={libraryCollection} onCollectionChange={setLibraryCollection} onNavigate={usage => void navigateResource(usage)} key={dataLocation+syncRevision} notes={workspace.notes} books={workspace.books} selectedId={libraryAssetId} onSelect={setLibraryAssetId} onOpenSidebar={openSidebar} />}
       {!!(readerTabs.length || writingTabs.length)&&<div className="reader-tab-bar" data-translation-exclude><button className="icon-button reader-sidebar-toggle" title="Show sidebar" aria-label="Open workspace list" onClick={openSidebar}><SidebarIcon/></button><div className="reader-tabs-scroll" role="tablist" aria-label="Open files" onKeyDown={event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;const tabs=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="tab"]')),index=tabs.indexOf(event.target as HTMLButtonElement);if(index<0)return;event.preventDefault();const next=event.key==="Home"?0:event.key==="End"?tabs.length-1:(index+(event.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;tabs[next].focus();tabs[next].click();}} data-translation-exclude>{!writingActive && <button role="tab" className="reader-workspace-tab" aria-selected={!activeReader && !writingActive} onClick={()=>setPdfId(null)}>Workspace</button>}{writingTabs.map(id => { const target = writingLocation(workspace, id); if (!target) return null; const name = target.note.title || "Untitled"; return <div className={`writing-tab${writingActive && activeNoteId === id ? " selected" : ""}`} key={id}><button role="tab" aria-selected={writingActive && activeNoteId === id} title={target.book ? `${target.book.settings.title} / ${name}` : name} onClick={() => void selectWriting(id)}><WorkspaceIcon name={target.book ? "book" : "note"}/><span className="reader-tab-name">{name}</span></button><button className="reader-tab-close" aria-label={`Close page ${name}`} onClick={() => void closeWriting(id)}>×</button></div>; })}{readerTabs.map(tab=><div className={pdfId===tab.id?"reader-tab selected":"reader-tab"} key={tab.id}><button role="tab" aria-selected={pdfId===tab.id} title={tab.name} onClick={()=>setPdfId(tab.id)}><span className="reader-tab-format" aria-hidden="true">{tab.format.toUpperCase()}</span><span className="reader-tab-name">{tab.name}</span></button><button className="reader-tab-close" aria-label={`Close ${tab.name}`} title="Close file" onClick={()=>closeReaderTab(tab.id)}>×</button></div>)}</div></div>}
@@ -571,6 +592,18 @@ export function App() {
     <button className="sidebar-backdrop" aria-label="Close notes list" onClick={() => document.body.classList.remove("sidebar-open")} />
     <div className={`toast ${toast ? "show" : ""}`} role="status" aria-live="polite">{toast}</div>
     {showCreateBook && <CreateBookDialog onClose={() => setShowCreateBook(false)} onCreate={createNewBook} />}
+    {removal && <RemovalDialog request={removal} key={removal.id} onAnswer={async approved => {
+      const accepted = await window.notesDesktop.answerRemovalReview(removal.id, approved);
+      setRemoval(null);
+      if (!accepted) showToast("This request has expired. Refresh the list and try again.");
+    }}/>}
+    {returnRequest && <ConfirmationDialog title="Return to Notes" destructive={false} action="Return to Notes" onAnswer={approved => {
+      setReturnRequest(null);
+      if (approved && activePage?.id === returnRequest) void returnActiveToNotes();
+    }}>
+      <p>Move <strong>“{activeNote?.title || "Untitled"}”</strong> out of this Book and back to Notes?</p>
+      {!!activePage?.children.length && <p>Its child pages will stay in this Book and move up one level.</p>}
+    </ConfirmationDialog>}
     {assetConflict && <AssetConflictDialog key={assetConflict.id} request={assetConflict} onChoice={async choice => {
       const result = await window.notesDesktop.resolveAssetConflict(assetConflict.id, choice);
       if (!result.ok) throw new Error(result.error);

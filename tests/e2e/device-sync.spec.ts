@@ -24,17 +24,31 @@ test("pair through the sidebar and sync from either packaged window",async()=>{
     await expect(home.getByRole("dialog",{name:"Device sync"}).getByText("Connected",{exact:true})).toBeVisible();
     for(const page of [home,tablet])await page.getByRole("dialog",{name:"Device sync"}).getByRole("button",{name:"Close",exact:true}).click();
     await tablet.getByRole("button",{name:"Sync",exact:true}).click();
+    const syncControl = home.getByRole("button", { name: "Sync", exact: true });
+    await expect(syncControl).toHaveAttribute("data-activity", "done");
     const read=async(label:string)=>JSON.parse(await fs.readFile(path.join(temp,label,"Data","notes.json"),"utf8"));
     for(const label of ["Laptop","Tablet"])await expect.poll(async()=>(await read(label)).notes.filter((n:{id:string})=>["Laptop","Tablet"].includes(n.id)).length).toBe(2);
     for(const page of [home,tablet])await expect(page.getByLabel("Device sync status")).toContainText("Synced at");
+    const receiptFor = async (side: string) => {
+      const receipts = JSON.parse(await fs.readFile(path.join(temp,side,"Config","sync-history-windows.json"),"utf8"));
+      return receipts[path.join(temp,side,"Data")] as string;
+    };
+    const firstTime = await receiptFor("Tablet");
+    expect(await receiptFor("Laptop")).toBe(firstTime);
+    await expect(syncControl).not.toHaveAttribute("data-activity", "done");
     await tablet.getByRole("button",{name:/Laptop/}).first().click();
     const editor=tablet.locator(".cm-content[contenteditable=true]").first();
     await editor.click();await editor.press("Control+End");await editor.press("End");await editor.press("A");
     await home.getByRole("button",{name:"Sync",exact:true}).click();
+    await expect(tablet.locator(".sync-control .activity-done")).toBeVisible();
     await expect.poll(async()=>(await read("Laptop")).notes.find((n:{id:string})=>n.id==="Laptop").content).toMatch(/a$/i);
+    // Writes precede the receipt. Verify the second sync actually finished before testing persistence.
+    await expect.poll(async () => Date.parse(await receiptFor("Tablet"))).toBeGreaterThan(Date.parse(firstTime));
+    await expect.poll(() => receiptFor("Laptop")).toBe(await receiptFor("Tablet"));
     const receipt=JSON.parse(await fs.readFile(path.join(temp,"Tablet","Config","sync-history-windows.json"),"utf8"));
     await b.close();b=await launch("Tablet",false);const reopened=await b.firstWindow();
     await expect(reopened.getByLabel("Device sync status")).toContainText("Synced at");
+    await expect(reopened.locator(".sync-control .activity-done")).toHaveCount(0);
     expect(JSON.parse(await fs.readFile(path.join(temp,"Tablet","Config","sync-history-windows.json"),"utf8"))).toEqual(receipt);
     await reopened.getByRole("button",{name:"Devices",exact:true}).click();
     await expect(reopened.getByRole("dialog",{name:"Device sync"}).getByText("Connected",{exact:true})).toBeVisible({timeout:15000});

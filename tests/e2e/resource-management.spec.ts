@@ -39,20 +39,17 @@ test("image settings, duplicate choices and cross-Book deletion filters",async({
     await page.screenshot({path:info.outputPath("image-settings.png")});await page.getByRole("button",{name:"Cancel",exact:true}).click();
     await page.getByLabel("Note content").press("Control+End");
     await page.getByLabel("Note content").press("Enter");
-    const mock=async(response:number)=>app.evaluate(({dialog},args)=>{
-      dialog.showOpenDialog=(async()=>({canceled:false,filePaths:[args.input]})) as typeof dialog.showOpenDialog;
-      dialog.showMessageBox=(async(...values:unknown[])=>{(globalThis as unknown as {lastDialog:unknown}).lastDialog=values.at(-1);return {response:args.response,checkboxChecked:false};}) as typeof dialog.showMessageBox;
-    },{response,input});
-    const details=()=>app.evaluate(()=>(globalThis as unknown as {lastDialog?:{detail:string}}).lastDialog?.detail);
-    await mock(2);await page.getByRole("button",{name:"Attach file",exact:true}).click();
+    await app.evaluate(({dialog},file)=>{
+      dialog.showOpenDialog=(async()=>({canceled:false,filePaths:[file]})) as typeof dialog.showOpenDialog;
+    },input);
+    await page.getByRole("button",{name:"Attach file",exact:true}).click();
     const conflict=page.getByRole("dialog",{name:"A resource with this name already exists"});
     await expect(conflict).toContainText("Book B");await expect(conflict).toContainText("Ordinary note");
     await conflict.getByRole("button",{name:"Cancel",exact:true}).click();await expect(conflict).not.toBeVisible();
     await expect(page.getByRole("button",{name:"Attach file",exact:true})).toBeEnabled();
     expect(await userAssets()).toHaveLength(3);
-    expect(await details()).toBeUndefined(); // Duplicate imports no longer enter a Windows message-box loop.
-    await mock(1);await page.getByRole("button",{name:"Attach file",exact:true}).click();await conflict.getByRole("button",{name:"Keep both",exact:true}).click();await expect(page.getByLabel("Note content")).toContainText("shared (2).txt");
-    await fs.writeFile(input,"replacement");await mock(0);await page.getByRole("button",{name:"Attach file",exact:true}).click();
+    await page.getByRole("button",{name:"Attach file",exact:true}).click();await conflict.getByRole("button",{name:"Keep both",exact:true}).click();await expect(page.getByLabel("Note content")).toContainText("shared (2).txt");
+    await fs.writeFile(input,"replacement");await page.getByRole("button",{name:"Attach file",exact:true}).click();
     await conflict.getByRole("button",{name:"Replace existing",exact:true}).click();
     await expect(page.getByRole("button",{name:"Attach file",exact:true})).toBeEnabled();
     await expect.poll(async()=>(await store.read(shared.id).catch(()=>({bytes:Buffer.alloc(0)}))).bytes.toString()).toBe("replacement");
@@ -64,7 +61,10 @@ test("image settings, duplicate choices and cross-Book deletion filters",async({
     await expect(conflict).toBeVisible();await page.keyboard.press("Escape");await expect(conflict).not.toBeVisible();
     await expect(page.getByLabel("Note content")).toBeFocused();
     await expect(page.getByLabel("Note content")).not.toHaveCSS("cursor","none");
-    await page.mouse.move(700,400);await page.getByLabel("Note content").press("End");await page.keyboard.type(" after duplicate drop");
+    // Synthetic drops have no pointer coordinates. The caret can land on the first
+    // line, where appending test text would invalidate the figure's asset path.
+    const editor=page.getByLabel("Note content");
+    await page.mouse.move(700,400);await editor.press("Control+End");await editor.press("Enter");await page.keyboard.type("after duplicate drop");
     await expect(page.getByLabel("Note content")).toContainText("after duplicate drop");
     const differentImage=Buffer.concat([await fs.readFile("resources/starter-content/assets/32a3e216430183b9d8a8b7f239b26b4b0fb164fff5b42f399d119d880c23eb77.png"),Buffer.from("different-resource-fixture")]);
     await page.getByLabel("Note content").evaluate((element,base64)=>{
@@ -72,21 +72,39 @@ test("image settings, duplicate choices and cross-Book deletion filters",async({
       element.dispatchEvent(new DragEvent("drop",{dataTransfer:transfer,bubbles:true,cancelable:true}));
     },differentImage.toString("base64"));
     await expect(conflict).toContainText("image.png");await page.keyboard.press("Escape");await expect(conflict).not.toBeVisible();
-    await expect(page.getByLabel("Note content")).toBeFocused();await page.getByLabel("Note content").press("End");await page.keyboard.type(" after duplicate image");
+    await expect(editor).toBeFocused();await editor.press("Control+End");await editor.press("Enter");await page.keyboard.type("after duplicate image");
     await expect(page.getByLabel("Note content")).toContainText("after duplicate image");
+    await expect(editor.locator(".cm-line").first()).toHaveText(`\`\`\`{figure} assets/${image.id}`);
+    const kept=(await userAssets()).find(asset=>asset.name==="shared (2).txt");
+    expect(kept).toBeDefined();
+    await expect(editor).toContainText(assetMarkdown(kept!));
     await page.getByRole("button",{name:"Resources",exact:true}).click();
     await page.getByLabel("Resource scope").selectOption(`book:${second.book.id}`);
     await expect(page.locator(".asset-row")).toHaveCount(1);
-    await mock(1);await page.locator(".asset-row").getByRole("button",{name:"Delete",exact:true}).click();
-    await expect.poll(details).toContain("Ordinary note");expect(await userAssets()).toHaveLength(4);
+    const deletion=page.getByRole("alertdialog",{name:"Delete resources",exact:true});
+    const permanent=deletion.getByRole("button",{name:"Delete permanently",exact:true});
+    await page.locator(".asset-row").getByRole("button",{name:"Delete",exact:true}).click();
+    await expect(deletion.getByRole("button",{name:"Cancel",exact:true})).toBeFocused();
+    for (const label of ["shared.txt","Ordinary note","Book A","Book B"]) await expect(deletion).toContainText(label);
+    await page.screenshot({path:info.outputPath("resource-delete.png"),animations:"disabled"});
+    await page.keyboard.press("Escape");
+    await expect(deletion).not.toBeVisible();
+    await expect(page.getByRole("dialog",{name:"Resources",exact:true})).toBeVisible();
+    expect(await userAssets()).toHaveLength(4);
     await page.getByLabel("Resource scope").selectOption("unused");
-    await expect(page.locator(".asset-row")).toHaveCount(1);await expect(page.locator(".asset-row")).toContainText("unused.txt");
-    await page.getByLabel("Select all visible resources").check();await mock(0);
+    await expect(page.locator(".asset-row strong")).toHaveText(["unused.txt"]);
+    await page.getByLabel("Select all visible resources").check();
     await page.getByRole("button",{name:"Delete selected (1)",exact:true}).click();
+    await expect(deletion).toContainText("unused.txt");
+    await expect(deletion).not.toContainText("Ordinary note");
+    await permanent.click();
     await expect(page.locator(".asset-row")).toHaveCount(0);
     await page.getByLabel("Resource scope").selectOption("notes");await expect(page.locator(".asset-row")).toHaveCount(1);
     await page.screenshot({path:info.outputPath("resource-filters.png")});
-    await page.locator(".asset-row").getByRole("button",{name:"Delete",exact:true}).click();await expect(page.locator(".asset-row")).toHaveCount(0);
+    await page.locator(".asset-row").getByRole("button",{name:"Delete",exact:true}).click();
+    await expect(deletion).toContainText("Ordinary note");
+    await permanent.click();
+    await expect(page.locator(".asset-row")).toHaveCount(0);
     await expect(store.read(shared.id)).rejects.toThrow("not in the asset catalog");
     await page.getByLabel("Close resources").click();await expect(page.getByLabel("Note content")).not.toContainText(shared.id);
     const saved=JSON.parse(await fs.readFile(path.join(dir,"notes.json"),"utf8"));

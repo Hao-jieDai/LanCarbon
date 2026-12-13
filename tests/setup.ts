@@ -13,6 +13,12 @@ if (typeof window !== "undefined" && !window.PointerEvent) {
   Object.defineProperty(window, "PointerEvent", { configurable: true, value: TestPointerEvent });
 }
 
+// jsdom has no top layer. Electron tests exercise native focus trapping and Esc.
+if (typeof HTMLDialogElement !== "undefined") {
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function () { this.open = false; };
+}
+
 if (typeof Range !== "undefined") {
   Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
   Range.prototype.getBoundingClientRect ??= () => new DOMRect();

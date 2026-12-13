@@ -196,7 +196,7 @@ export interface NotesDesktopApi {
     action(name:"status"|"host"|"join"|"forget"|"sync"|"tablet-invite"|"tablet-sync"|"tablet-forget", invite?:string): Promise<{ok:true;status:DeviceSyncStatus}|{ok:false;error:string}>;
     onPrepare(fn:(id:string)=>void):()=>void;
     ready(id:string,error?:string):void;
-    onFinish(fn:()=>void):()=>void;
+    onFinish(fn:(receiptSaved:boolean)=>void):()=>void;
   };
   annotations?: import("./annotations").AnnotationApi;
   reader?: import("./pdfReader").PdfReaderApi;
@@ -226,6 +226,8 @@ export interface NotesDesktopApi {
   exportBook(bookId: string): Promise<ExportBookResult>;
   exportPdf(noteId: string): Promise<ExportPdfResult>;
   onAssetConflict(callback: (request: import("./assets").AssetConflictRequest) => void): () => void;
+  onRemovalReview(callback: (request: import("./assets").RemovalReview) => void): () => void;
+  answerRemovalReview(id: string, approved: boolean): Promise<boolean>;
   resolveAssetConflict(id: string, choice: import("./assets").AssetConflictChoice): Promise<OperationResult>;
   validateBook(bookId: string): Promise<ValidateBookResult>;
   inspectBuildEnvironment(): Promise<BuildEnvironmentResult>;

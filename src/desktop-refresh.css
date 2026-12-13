@@ -4,18 +4,19 @@
   --sidebar: #252123;
   --paper: #2b2728;
   --surface: #322c2e;
-  --surface-hover: #3d3437;
+  --surface-hover: #3c3335;
   --ink: #f0e7e1;
   --muted: #b8aaab;
   --line: #474042;
-  --accent: #c79ca6;
-  --accent-light: #d8b2bc;
-  --accent-fill: #855463;
-  --accent-soft: #423238;
-  --button-ink: #fff4f4;
-  --selection: #4c3740;
-  --danger: #e3a1a9;
-  --danger-soft: #4b3036;
+  --accent: #cf9a9e;
+  --accent-light: #dfb2b5;
+  --accent-fill: #a35f65;
+  --accent-soft: #443133;
+  --button-ink: #fffbfb;
+  --selection: #4e3739;
+  --danger: #e4a3a8;
+  --danger-soft: #4b3035;
+  --danger-fill: #93555b;
   --shadow: rgb(16 13 16 / 40%);
   --card-shadow: rgb(16 13 16 / 12%);
   --filter-active-ink: var(--ink);
@@ -47,6 +48,7 @@
   --selection: #ecd9dd;
   --danger: #a23c51;
   --danger-soft: #f6e5e6;
+  --danger-fill: var(--danger);
   --shadow: rgb(57 35 45 / 14%);
   --card-shadow: rgb(57 35 45 / 7%);
   --filter-active-ink: var(--ink);
@@ -72,6 +74,7 @@ body input:is([type="checkbox"], [type="radio"]), body progress {
 }
 .settings-modal h2 { font: 650 18px/1.35 var(--sans); }
 .modal-backdrop, dialog::backdrop { background: rgb(28 21 25 / 48%); }
+:root[data-theme="dark"] .new-note,
 .settings-modal :is(.build-primary, footer .primary-button),
 .github-binding .github-publish-button, .ai-panel .primary-button,
 .date-picker-days button[aria-selected="true"] {
@@ -79,6 +82,7 @@ body input:is([type="checkbox"], [type="radio"]), body progress {
   border-color: var(--accent-fill);
   color: var(--button-ink);
 }
+:root[data-theme="dark"] .new-note:hover:not(:disabled),
 .settings-modal .build-primary:hover:not(:disabled),
 .github-binding .github-publish-button:hover:not(:disabled),
 .ai-panel .primary-button:hover:not(:disabled) {
