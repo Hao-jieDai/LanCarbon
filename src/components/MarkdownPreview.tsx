@@ -63,7 +63,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps) {
   useEffect(() => {
     if (visible && navigation && navigation.noteId === current?.id && rendered) { scrollTo(navigation.anchor); onNavigated?.(); }
   }, [visible, navigation, current?.id, rendered, onNavigated]);
-  return <div className="content-input markdown-preview" hidden={!visible} ref={host} aria-label="Rendered preview">
+  return <div className="content-input markdown-preview" data-tutorial-home={current?.id === "tutorial-note-home" || undefined} hidden={!visible} ref={host} aria-label="Rendered preview">
     {rendered?.error ? <div role="alert" className="preview-error"><strong>Preview unavailable</strong><p>{rendered.error}</p><p>Your source is unchanged. Return to Edit to correct it.</p></div> : <>
       {!!rendered?.warnings.length && <details className="preview-diagnostics"><summary>Preview notices ({rendered.warnings.length})</summary><ul>{rendered.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></details>}
       {linkMessage && <p className="preview-link-message" role="status">{linkMessage}</p>}

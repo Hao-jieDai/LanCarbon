@@ -9,11 +9,16 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.6.4";
+export const RELEASE_VERSION = "2.6.5";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
+
+- The new Logo appears in the workspace, Windows app icon, installer and built-in guide. The top bar follows your light or dark theme.
+- Rebuild a Book to use the new default tab icon on its website. Publish again to update a live site. Custom logos and favicons stay unchanged.
+
+## 2.6.4
 
 - In **Library**, hold **Ctrl** and click files to toggle them individually. Use **Shift** to select a range, **Ctrl+A** to select all eligible files in the current view and **Esc** to clear the selection. The floating toolbar lets you export or delete selected files and move imported documents.
 - Before deleting one or more **Library** files or attachments, review the affected references and any stored versions. The confirmation opens with **Cancel** focused. Press **Esc** to back out. These dialogs follow your light or dark theme, as do confirmations for **Return to Notes**, chat deletion and Library folder deletion. File and folder pickers still use Windows dialogs.
@@ -22,6 +27,11 @@ export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 ---
 
 ## 主要更新
+
+- 工作区、Windows 应用图标、安装程序和内置教程已换用新版 Logo。顶栏图标随浅色和深色主题切换。
+- 重新 Build 后，书籍网站会使用新版默认标签页图标。已上线的网站需要再次 Publish 才能更新。自定义 Logo 和 favicon 保持不变。
+
+## 2.6.4
 
 - 在 **Library** 中，按住 **Ctrl** 点击文件可逐个选中或取消，按住 **Shift** 点击可连续选择。按 **Ctrl+A** 全选当前列表中可操作的文件，按 **Esc** 取消选择。使用浮动工具栏批量导出、删除文件或移动导入的文档。
 - 删除单个或多个 **Library** 文件及附件前，可先核对受影响的引用位置和相关版本。确认窗口默认选中 **Cancel**，按 **Esc** 即可取消。删除文件、附件、聊天和 Library 文件夹，以及将书页退回 Notes 时，确认窗口都会跟随浅色或深色主题。选择文件和目录仍使用 Windows 系统窗口。

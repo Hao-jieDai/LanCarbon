@@ -5,6 +5,7 @@ import path from "node:path";
 import { createBook } from "../../src/shared/books";
 import { createNote } from "../../src/shared/notes";
 import type { WorkspaceFile } from "../../src/shared/types";
+import { selectTheme } from "./theme";
 
 test("upgrades the system tutorial while preserving user Notes and Books", async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "lancarbon-tutorial-upgrade-"));
@@ -42,6 +43,11 @@ test("upgrades the system tutorial while preserving user Notes and Books", async
       await image.scrollIntoViewIfNeeded();
       await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0)).toBe(true);
     }
+    const logo = page.getByLabel("Rendered preview").getByAltText("LanCarbon logo");
+    await selectTheme(page, "Dark");
+    await expect(logo).toHaveCSS("content", /logo-dark\.png/);
+    await selectTheme(page, "Light");
+    await expect(logo).toHaveCSS("content", "normal");
     await page.getByLabel("Rendered preview").getByRole("link", { name: "Workshop", exact: true }).first().click();
     await expect(page.getByLabel("Note title")).toHaveValue("7. Workshop");
     await page.getByRole("button", { name: "Notes", exact: true }).click();

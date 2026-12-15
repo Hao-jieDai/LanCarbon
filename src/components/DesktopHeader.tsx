@@ -37,7 +37,7 @@ export function DesktopHeader(props: Props) {
     return () => document.removeEventListener("pointerdown", outside);
   }, [toolsOpen]);
   return <header className="desktop-head" inert={props.inert} data-translation-exclude>
-    <div className="brand"><img className="brand-mark" src="./icon.png" alt="" /><strong>LanCarbon</strong></div>
+    <div className="brand"><img className="brand-mark" src={props.theme === "dark" ? "./icon-dark.png" : "./icon.png"} alt="" /><strong>LanCarbon</strong></div>
     <nav className="workspace-tabs" aria-label="Workspace mode">
       {workspaces.map(({mode, label, icon}) => <button key={mode} aria-pressed={props.mode === mode} aria-current={props.mode === mode ? "page" : undefined}
         aria-keyshortcuts={mode === "book" || mode === "notes" ? "Control+Q" : undefined}

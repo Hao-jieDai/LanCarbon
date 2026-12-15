@@ -23,6 +23,7 @@ import { MarkdownEditor } from "../components/MarkdownEditor";
 import { BookNavigation } from "./BookNavigation";
 import { FolderDialog, type FolderAction, LibraryDeleteDialog } from "./LibraryNavigation";
 import logo from "../../build/icon.png";
+import darkLogo from "../../public/icon-dark.png";
 import { TabletLibrary, LibrarySidebar, defaultFilters, type LibraryLocation } from "./TabletLibrary";
 import { folderLocation } from "../shared/library";
 import { createLibraryFolder, moveDocument } from "./folders";
@@ -520,7 +521,7 @@ export function TabletApp() {
       initialSlide={resume.position(readerKey).index} onTurn={index => resume.update(readerKey, { index, fraction: 0 })}/></Suspense> :
     <p role="status">{readerFile?.error ?? "Opening presentation…"}</p>;
   return <div className="tablet-app">
-    <header><div className="tablet-brand"><img src={logo} alt=""/><strong>LanCarbon</strong></div>{storage.available && <button disabled={locked} title={storage.root || undefined} onClick={() => storage.root && loaded ? setNotice(storage.root) : run(() => directoryJob("choose"))}>{storage.root && loaded ? "Workspace folder" : "Choose workspace folder"}</button>}<span className="save-status" role="status">{saved ? "Saved" : "Pending changes"}</span></header>
+    <header><div className="tablet-brand"><img src={theme === "dark" ? darkLogo : logo} alt=""/><strong>LanCarbon</strong></div>{storage.available && <button disabled={locked} title={storage.root || undefined} onClick={() => storage.root && loaded ? setNotice(storage.root) : run(() => directoryJob("choose"))}>{storage.root && loaded ? "Workspace folder" : "Choose workspace folder"}</button>}<span className="save-status" role="status">{saved ? "Saved" : "Pending changes"}</span></header>
     <div className="tablet-body" inert={locked}><aside className="tablet-sidebar"><nav>{["notes", "books", "library"].map(s => <button key={s} className={section === s ? "selected" : ""} disabled={!loaded} onClick={() => selectSection(s)}>{s === "notes" ? "Notes" : s === "books" ? "Books" : "Library"}</button>)}</nav>
       {section === "books" ? <>
         <button disabled={!loaded || locked} onClick={addBook}>＋ New Book</button>

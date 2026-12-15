@@ -21,7 +21,7 @@ export async function exportBookToDirectory(workspace: WorkspaceFile, bookId: st
   const resources = new Map<string, Buffer>();
   const required = new Set<string>();
   for (const [name, content] of project.files) {
-    if (name.endsWith(".md") && name !== "README.md") project.files.set(name, mapAssetLinks(content, id => {
+    if (typeof content === "string" && name.endsWith(".md") && name !== "README.md") project.files.set(name, mapAssetLinks(content, id => {
       required.add(id);
       return path.posix.relative(path.posix.dirname(name), `assets/${id}`);
     }));
@@ -43,7 +43,7 @@ export async function exportBookToDirectory(workspace: WorkspaceFile, bookId: st
       const topLevel = relativePath.split("/")[0];
       createdTopLevels.add(topLevel);
       await fs.mkdir(path.dirname(target), { recursive: true });
-      await fs.writeFile(target, content, { encoding: "utf8", flag: "wx" });
+      await fs.writeFile(target, content, { flag: "wx" });
     }
     for (const [relativePath, bytes] of resources) {
       createdTopLevels.add("assets");

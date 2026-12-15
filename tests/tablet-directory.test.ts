@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { expect, test, vi } from "vitest";
 import { createNote } from "../src/shared/notes";
 import { createBook, addNoteToBook } from "../src/shared/books";
+import { WEBSITE_FAVICON_PATH, WEBSITE_FAVICON } from "../src/shared/websiteTheme";
 import { DirectoryStorage } from "../src/tablet/directory";
 import { exportWriting } from "../src/tablet/export";
 import { emptyData, type TabletData } from "../src/tablet/model";
@@ -125,6 +126,7 @@ test("offline Book export contains the table of contents, child page and its por
   const storage = env.open(); await storage.bind();
   await exportWriting(original, book.id, "book", storage);
   expect(env.files.has("Exports/export-test/myst.yml")).toBe(true);
+  expect(env.files.get(`Exports/export-test/${WEBSITE_FAVICON_PATH}`)).toEqual(Buffer.from(WEBSITE_FAVICON));
   expect(env.files.has("Exports/export-test/index.md")).toBe(true);
   expect(env.files.get("Exports/export-test/assets/" + id)).toEqual(bytes);
   expect(env.files.get("Exports/export-test/course/labs/reading.md")?.toString()).toContain("../../assets/" + id);

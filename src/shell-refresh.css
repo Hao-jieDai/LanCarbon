@@ -1,5 +1,9 @@
 :root { --desktop-head-size: 54px; }
 
+@media screen {
+  html[data-theme="dark"] .markdown-preview[data-tutorial-home] img[alt="LanCarbon logo"] { content: url("/logo-dark.png"); }
+}
+
 .desktop-head {
   height: var(--desktop-head-size);
   display: flex;
@@ -12,9 +16,9 @@
   position: relative;
   z-index: 5;
 }
-.desktop-head .brand { gap: 8px; }
-.desktop-head .brand-mark { width: 31px; height: 31px; object-fit: contain; box-shadow: none; border-radius: 0; }
-.desktop-head .brand strong { font: 600 22px/1 var(--ui-serif); letter-spacing: -.045em; }
+.desktop-head .brand { gap: 7px; }
+.desktop-head .brand-mark { width: 40px; height: 40px; object-fit: contain; box-shadow: none; border-radius: 0; }
+.desktop-head .brand strong { font: 600 22px/1 var(--ui-serif); letter-spacing: -.035em; }
 .desktop-head svg, .book-rail svg, .desktop-workspaces .sidebar svg, .desktop-workspaces .reader-tab-bar svg {
   width: 17px; height: 17px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
 }

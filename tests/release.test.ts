@@ -94,16 +94,25 @@ describe("release metadata", () => {
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(path.parse(file).name);
     }
     const logo = assets.assets.find((asset: { id: string }) => asset.id === "8405f88769f513467cc1aa25973fa97e6ad60427ff943279ab2d299a3d70ca75.png");
-    expect(logo.file).toBe("467222c73878df59bdeebc7e74c0aebc63d96432aff2264fa24635a625ee0231.png");
+    expect(home.content).toContain("assets/" + logo.id);
+    expect(home.content).toContain(":alt: LanCarbon logo");
     const tourImage = /!\[LanCarbon main workspace\]\(assets\/([a-f\d]+\.png)\)/u.exec(
       starter.notes.find((note: { id: string }) => note.id === "tutorial-note-s1-interface").content
     );
     expect(tourImage).toBeTruthy();
     const mainWorkspace = assets.assets.find((asset: { id: string }) => asset.id === tourImage![1]);
     const readme = readFileSync(path.join(process.cwd(), "README.md"), "utf8");
-    expect(readme).toContain('<img src="build/icon.png" alt="LanCarbon"');
+    expect(readme).toContain(`<img src="resources/starter-content/assets/${logo.file}" alt="LanCarbon"`);
+    expect(readme).toContain('srcset="public/logo-dark.png"');
     expect(readme).toContain(`resources/starter-content/assets/${mainWorkspace.file}`);
-    expect(readFileSync(path.join(process.cwd(), "public", "icon.png"))).toEqual(readFileSync(path.join(process.cwd(), "build", "icon.png")));
+    const light = readFileSync("public/icon.png");
+    const dark = readFileSync("public/icon-dark.png");
+    expect(light.equals(readFileSync("build/icon.png"))).toBe(true);
+    expect(light.equals(readFileSync("harmony/AppScope/resources/base/media/app_icon.png"))).toBe(true);
+    expect(light.equals(dark)).toBe(false);
+    for (const png of [light, dark, readFileSync("public/logo-dark.png"), readFileSync(path.join("resources/starter-content/assets", logo.file))]) {
+      expect(png[25]).toBe(6); // PNG truecolor with alpha
+    }
     const ico = readFileSync(path.join(process.cwd(), "build", "icon.ico"));
     expect(ico.readUInt16LE(4)).toBe(7);
     expect(Array.from({ length: 7 }, (_, index) => ico[6 + index * 16] || 256)).toEqual([16, 24, 32, 48, 64, 128, 256]);

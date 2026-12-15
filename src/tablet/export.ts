@@ -1,5 +1,5 @@
 import { assetId, mapAssetLinks } from "../shared/assets";
-import { generateBookProject } from "../shared/jupyter-book";
+import { generateBookProject, type GeneratedBookProject } from "../shared/jupyter-book";
 import { validateBookCitations } from "../shared/bibliography";
 import { safeName, type DirectoryStorage } from "./directory";
 import type { TabletData } from "./model";
@@ -7,7 +7,7 @@ import type { TabletData } from "./model";
 export async function exportWriting(data: TabletData, id: string, kind: "note" | "book", storage: DirectoryStorage) {
   const required = new Set<string>(), output = new Map<string, Uint8Array>();
   const encoder = new TextEncoder();
-  let files: Map<string, string>, title: string;
+  let files: GeneratedBookProject["files"], title: string;
   if (kind === "book") {
     const book = data.books.find(b => b.id === id);
     if (!book) throw Error("Book no longer exists.");
@@ -24,6 +24,7 @@ export async function exportWriting(data: TabletData, id: string, kind: "note" |
   }
   for (const [path, text] of files) {
     if (path.split("/").some(part => !part || part === "." || part === ".." || /[\\\x00-\x1f]/.test(part))) throw Error("Invalid export path.");
+    if (typeof text !== "string") { output.set(path, text); continue; }
     const content = path.endsWith(".md") ? mapAssetLinks(text, id => {
       required.add(id); return "../".repeat(path.split("/").length - 1) + "assets/" + id;
     }) : text;

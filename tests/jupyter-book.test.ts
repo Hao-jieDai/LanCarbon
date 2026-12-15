@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import YAML from "yaml";
 import { addNoteToBook, createBook } from "../src/shared/books";
@@ -60,13 +61,32 @@ describe("Jupyter Book 项目生成", () => {
   it("生成完整项目文件集合", () => {
     const { workspace } = fixture(); const project = generateBookProject(workspace, workspace.books[0].id);
     expect([...project.files.keys()]).toEqual(expect.arrayContaining(["myst.yml", "README.md", "index.md", "gcam/introduction.md", "lancarbon-theme.css"]));
-    const config = YAML.parse(project.files.get("myst.yml")!);
+    const config = YAML.parse(project.files.get("myst.yml")!.toString());
+    expect(config.site.options.favicon).toBe("images/favicon.ico");
+    expect(project.files.has("lancarbon-favicon.ico")).toBe(false);
     expect(project.files.has(config.site.options.style.replace(/^\.\//, ""))).toBe(true);
     expect(project.files.get("lancarbon-theme.css")).toContain("html:root.dark");
     expect(project.files.get("lancarbon-theme.css")).toContain('img[style*="margin-left: auto"][style*="margin-right: auto"] + figcaption { text-align: center; }');
     expect(project.files.get("lancarbon-theme.css")).toContain('img[style*="margin-left:auto"][style*="margin-right:0"] + figcaption');
     expect(project.files.get("lancarbon-theme.css")).not.toMatch(/@import|https?:\/\//);
     expect(project.files.get("README.md")).toContain("jupyter book start");
+  });
+
+  it("未指定网站图标时内嵌应用图标的 64px PNG，同时保留书籍自己的 Logo", () => {
+    const { book, workspace } = fixture();
+    delete book.settings.favicon;
+    const { files } = generateBookProject(workspace, book.id);
+    const config = YAML.parse(files.get("myst.yml")!.toString());
+    expect(config.site.options).toMatchObject({ logo: "images/logo.png", favicon: "./lancarbon-favicon.ico" });
+    const favicon = Buffer.from(files.get("lancarbon-favicon.ico")!);
+    const ico = readFileSync("build/icon.ico");
+    // ICO stores the image offset and length in each 16-byte directory entry.
+    const entries = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => 6 + i * 16);
+    const entry = entries.find(offset => ico[offset] === 64 && ico[offset + 1] === 64)!;
+    const start = ico.readUInt32LE(entry + 12);
+    const png = ico.subarray(start, start + ico.readUInt32LE(entry + 8));
+    expect([...favicon.subarray(0, 8)]).toEqual([0, 0, 1, 0, 1, 0, 64, 64]);
+    expect(favicon.subarray(favicon.readUInt32LE(18)).equals(png)).toBe(true);
   });
 
   it("空的提示性标题和页面路径使用稳定回退值导出", () => {
@@ -77,7 +97,7 @@ describe("Jupyter Book 项目生成", () => {
     const book = { ...bookWithPage, settings: { ...bookWithPage.settings, title: "" }, pages: { ...bookWithPage.pages, [page.id]: { ...page, exportPath: "" } } };
     const project = generateBookProject({ version: 2, notes: [homeNote, note], books: [book] }, book.id);
     expect(project.files.get("README.md")).toContain("# Untitled Book");
-    const config = YAML.parse(project.files.get("myst.yml")!);
+    const config = YAML.parse(project.files.get("myst.yml")!.toString());
     expect(project.files.has(config.site.options.favicon.replace(/^\.\//, ""))).toBe(true);
     expect(project.files.has(`page-${page.id.slice(0, 8)}.md`)).toBe(true);
   });

@@ -1,10 +1,10 @@
 import YAML from "yaml";
 import { collectPageIds, effectiveExportPath, validateWorkspace } from "./books";
 import type { Book, BookPage, Note, WorkspaceFile } from "./types";
-import { WEBSITE_THEME_CSS, WEBSITE_THEME_PATH, WEBSITE_FAVICON_PATH, WEBSITE_FAVICON_SVG } from "./websiteTheme";
+import { WEBSITE_THEME_CSS, WEBSITE_THEME_PATH, WEBSITE_FAVICON_PATH, WEBSITE_FAVICON } from "./websiteTheme";
 
 export interface GeneratedBookProject {
-  files: Map<string, string>;
+  files: Map<string, string | Uint8Array>;
 }
 
 const INTERNAL_FRONTMATTER = new Set([
@@ -87,10 +87,10 @@ export function generateBookProject(workspace: WorkspaceFile, bookId: string): G
   const book = workspace.books.find(item => item.id === bookId);
   if (!book) throw new Error("The Book to export was not found");
   const title = book.settings.title.trim() || "Untitled Book";
-  const files = new Map<string, string>();
+  const files: GeneratedBookProject["files"] = new Map();
   files.set("myst.yml", buildMystConfig(book));
   files.set(WEBSITE_THEME_PATH, WEBSITE_THEME_CSS);
-  if (!book.settings.favicon?.trim()) files.set(WEBSITE_FAVICON_PATH, WEBSITE_FAVICON_SVG);
+  if (!book.settings.favicon?.trim()) files.set(WEBSITE_FAVICON_PATH, WEBSITE_FAVICON);
   files.set("README.md", `# ${title}\n\nExported by LanCarbon for Jupyter Book 2 / MyST Markdown.\n\n## Preview / 预览\n\n\`\`\`bash\njupyter book start\n\`\`\`\n\n## Saved website / 保存网站\n\n\`\`\`bash\njupyter book build --html\npython -m http.server 8000 --bind 127.0.0.1 --directory _build/html\n\`\`\`\n\nOpen http://127.0.0.1:8000 while the server is running. Rebuild after changing source or styles.\n在服务运行期间访问上述网址；修改正文或样式后需要重新构建。\n\n## Website colors / 网站配色\n\nKeep ${WEBSITE_THEME_PATH} beside myst.yml. The website's Light/Dark button switches the LanCarbon rose palettes.\n请保留与 myst.yml 同目录的 ${WEBSITE_THEME_PATH}；网站的主题按钮可切换深浅玫瑰粉配色。\n`);
   collectPageIds(book).forEach(pageId => {
     const page = book.pages[pageId];

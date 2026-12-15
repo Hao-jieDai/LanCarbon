@@ -39,6 +39,9 @@ test("workspace navigation, tabs and Book actions stay accessible in both themes
     await page.emulateMedia({ reducedMotion: "no-preference" });
     for (const theme of ["Light", "Dark"] as const) {
       await selectTheme(page, theme);
+      const mark = page.locator(".desktop-head .brand-mark");
+      await expect(mark).toHaveAttribute("src", theme === "Dark" ? "./icon-dark.png" : "./icon.png");
+      await mark.evaluate((image: HTMLImageElement) => image.decode());
       const create = button("New Note");
       const fill = await page.locator("html").evaluate(el => {
         const probe = window.document.createElement("div");
