@@ -10,6 +10,8 @@
 
 类型检查、805 项离线测试、单独运行的 326 项 RAG 回归和打包版两项窗口测试通过。已核对主程序、安装包内七档图标和窗口资源，记录在 `acceptance/signature/`。Windows 安装包 `LanCarbon-2.6.6-x64-Setup.exe` 为 240,600,838 字节，SHA-256 为 `35CE301EC9F87BE385CF9A1D2DA8FC6E936DCB342EF87A5F82EC625B01C97FC1`。未创建 Tag 或 Release。
 
+已覆盖安装至 `D:\LanCarbon\Application`。安装版的两项窗口验收通过，主程序和卸载程序七档图标均与 `build/desktop.ico` 一致。开始菜单沿用现有入口。安装前后 Config、Data、Library 共 1,106 个文件摘要一致。`npm run clean:installers` 已保留 2.6.6、2.6.5、2.6.4 及配套 blockmap。平板端后续沿用私用分支 `codex/harmony-logo-0.2.4`，已构建，尚未真机安装。
+
 ## 2026-12-15 · Windows 2.6.5 新版 Logo
 
 本次本地更新沿用 `codex/windows-2.6.4` 分支，未创建 Tag 或 Release。顶栏和内置教程首页随主题切换新版 Logo。教程封面及四张截图保留原有资源 ID，随系统教程更新。Windows 图标包含从 16 到 256 像素的七档尺寸。网站默认标签页图标与应用图标共用 64 像素图像，导出为二进制 ICO。使用默认图标的既有站点需重新 Build，线上站点还需重新 Publish。用户设置的 Logo 和 favicon 保持不变。
