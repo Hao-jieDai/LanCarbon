@@ -108,13 +108,36 @@ describe("release metadata", () => {
     const light = readFileSync("public/icon.png");
     const dark = readFileSync("public/icon-dark.png");
     expect(light.equals(readFileSync("build/icon.png"))).toBe(true);
-    expect(light.equals(readFileSync("harmony/AppScope/resources/base/media/app_icon.png"))).toBe(true);
+    const signedLogo = readFileSync(path.join("resources/starter-content/assets", logo.file));
+    expect(signedLogo.equals(readFileSync("harmony/AppScope/resources/base/media/app_icon.png"))).toBe(true);
+    expect(signedLogo.equals(light)).toBe(false);
     expect(light.equals(dark)).toBe(false);
-    for (const png of [light, dark, readFileSync("public/logo-dark.png"), readFileSync(path.join("resources/starter-content/assets", logo.file))]) {
+    for (const png of [light, dark, readFileSync("public/logo-dark.png"), signedLogo]) {
       expect(png[25]).toBe(6); // PNG truecolor with alpha
     }
-    const ico = readFileSync(path.join(process.cwd(), "build", "icon.ico"));
-    expect(ico.readUInt16LE(4)).toBe(7);
-    expect(Array.from({ length: 7 }, (_, index) => ico[6 + index * 16] || 256)).toEqual([16, 24, 32, 48, 64, 128, 256]);
+  });
+
+  it("uses the signed artwork only for large shell icons and keeps the window icon separate", () => {
+    const { build } = JSON.parse(readFileSync("package.json", "utf8"));
+    expect(build.files).toContain("build/icon.ico");
+    expect(build.win.icon).toBe("build/desktop.ico");
+    const sizes = [16, 24, 32, 48, 64, 128, 256];
+    const frames = (ico: Buffer) => {
+      expect(ico.readUInt16LE(4)).toBe(sizes.length);
+      return sizes.map((size, index) => {
+        const entry = 6 + index * 16;
+        expect(ico[entry] || 256).toBe(size);
+        const start = ico.readUInt32LE(entry + 12);
+        const png = ico.subarray(start, start + ico.readUInt32LE(entry + 8));
+        expect(png.readUInt32BE(16)).toBe(size);
+        expect(png.readUInt32BE(20)).toBe(size);
+        expect(png[25]).toBe(6);
+        return png;
+      });
+    };
+    const plain = frames(readFileSync("build/icon.ico"));
+    frames(readFileSync(build.win.icon)).forEach((frame, index) => {
+      expect(frame.equals(plain[index])).toBe(sizes[index] < 48);
+    });
   });
 });

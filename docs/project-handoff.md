@@ -4,6 +4,12 @@
 
 本文面向阶段 4/5 接手。两阶段完成后可移除；先将仍有效的维护信息并入长期指南，并同步清理 AGENTS.md 及其他文档中的入口。过时状态由 Git 历史保存，不在本文继续堆叠。
 
+## 2026-12-15 · Windows 2.6.6 图标分尺寸显示
+
+本地分支 `codex/windows-2.6.4` 的 Windows 主程序和 NSIS 安装器使用 `build/desktop.ico`。16、24、32 像素直接复用 `build/icon.ico` 的纯图案，48、64、128、256 像素使用内置教程封面的透明手写版 Logo。窗口使用的 `build/icon.ico`、顶栏及 Book 默认 favicon 保留纯图案。Windows 根据系统缩放和快捷方式选择对应尺寸，固定项也可能沿用缓存。鸿蒙私用工程独立维护。
+
+类型检查、805 项离线测试、单独运行的 326 项 RAG 回归和打包版两项窗口测试通过。已核对主程序、安装包内七档图标和窗口资源，记录在 `acceptance/signature/`。Windows 安装包 `LanCarbon-2.6.6-x64-Setup.exe` 为 240,600,838 字节，SHA-256 为 `35CE301EC9F87BE385CF9A1D2DA8FC6E936DCB342EF87A5F82EC625B01C97FC1`。未创建 Tag 或 Release。
+
 ## 2026-12-15 · Windows 2.6.5 新版 Logo
 
 本次本地更新沿用 `codex/windows-2.6.4` 分支，未创建 Tag 或 Release。顶栏和内置教程首页随主题切换新版 Logo。教程封面及四张截图保留原有资源 ID，随系统教程更新。Windows 图标包含从 16 到 256 像素的七档尺寸。网站默认标签页图标与应用图标共用 64 像素图像，导出为二进制 ICO。使用默认图标的既有站点需重新 Build，线上站点还需重新 Publish。用户设置的 Logo 和 favicon 保持不变。

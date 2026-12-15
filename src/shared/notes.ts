@@ -9,11 +9,15 @@ export const MAX_TAGS = 12;
 export const MAX_TAG_LENGTH = 40;
 export const GUIDE_NOTE_ID = "lancarbon-usage-guide";
 export const RELEASE_README_ID = "lancarbon-release-readme";
-export const RELEASE_VERSION = "2.6.5";
+export const RELEASE_VERSION = "2.6.6";
 
 export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 
 ## What's new
+
+- The new Logo includes the handwritten LanCarbon name on desktop and installer icons at 48 pixels and larger. Smaller icons, the window, the top bar and the default Book website tab keep the artwork alone.
+
+## 2.6.5
 
 - The new Logo appears in the workspace, Windows app icon, installer and built-in guide. The top bar follows your light or dark theme.
 - Rebuild a Book to use the new default tab icon on its website. Publish again to update a live site. Custom logos and favicons stay unchanged.
@@ -27,6 +31,10 @@ export const RELEASE_README_CONTENT = `# LanCarbon ${RELEASE_VERSION}
 ---
 
 ## 主要更新
+
+- 桌面和安装程序的新版 Logo 在 48 像素及以上尺寸带有手写的 LanCarbon 字样。更小的图标、运行窗口、顶栏和 Book 网站默认标签页图标保留纯图案。
+
+## 2.6.5
 
 - 工作区、Windows 应用图标、安装程序和内置教程已换用新版 Logo。顶栏图标随浅色和深色主题切换。
 - 重新 Build 后，书籍网站会使用新版默认标签页图标。已上线的网站需要再次 Publish 才能更新。自定义 Logo 和 favicon 保持不变。
